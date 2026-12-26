@@ -55,7 +55,7 @@ export default function BankAccountPicker({ value, onChange, disabled }: Props) 
     return (
       <div className="flex items-center gap-2 h-10 px-3 text-sm text-muted-foreground border rounded-md border-dashed">
         <Landmark className="h-4 w-4" />
-        No bank accounts configured — ask an admin to add one.
+        No bank accounts yet. Ask an admin to add one under Admin, Bank accounts.
       </div>
     );
   }
@@ -63,11 +63,11 @@ export default function BankAccountPicker({ value, onChange, disabled }: Props) 
   return (
     <Select value={value || "__none__"} onValueChange={handleChange} disabled={disabled}>
       <SelectTrigger className="h-10">
-        <SelectValue placeholder="Select a bank account…" />
+        <SelectValue placeholder="Choose a bank account" />
       </SelectTrigger>
       <SelectContent>
         <SelectItem value="__none__">
-          <span className="text-muted-foreground">— No account (fill manually) —</span>
+          <span className="text-muted-foreground">No bank account</span>
         </SelectItem>
         {accounts.map((a) => (
           <SelectItem key={a.id} value={a.id}>

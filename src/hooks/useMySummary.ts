@@ -104,5 +104,7 @@ export function useMySummary() {
     week,
     missing,
     loading: profileQ.isLoading || leaveQ.isLoading,
+    /** The payslip is asked for once the profile is known, so it has its own flag. */
+    payslipLoading: profileQ.isLoading || payslipQ.isLoading,
   };
 }

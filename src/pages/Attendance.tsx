@@ -374,7 +374,7 @@ export default function Attendance() {
           await db.from('notifications').insert({
             user_id: a.user_id,
             title: 'Weekly attendance submitted',
-            message: `${who} submitted the attendance report for the week of ${format(parseISO(weekStart), 'd MMM yyyy')}.`,
+            message: `${who} submitted the attendance report for the week of ${format(parseISO(weekStart), 'dd MMM yyyy')}.`,
             type: 'attendance_report',
             related_id: args.weekId,
           });
@@ -390,7 +390,7 @@ export default function Attendance() {
           await db.from('notifications').insert({
             user_id: uid,
             title: 'Attendance published',
-            message: `Your attendance for the week of ${format(parseISO(range[0]), 'd MMM yyyy')} is now on your portal.`,
+            message: `Your attendance for the week of ${format(parseISO(range[0]), 'dd MMM yyyy')} is now on your portal.`,
             type: 'attendance',
           });
         }
@@ -419,7 +419,7 @@ export default function Attendance() {
       await db.from('notifications').insert({
         user_id: args.req.user_id,
         title: `Attendance review ${args.approve ? 'approved' : 'declined'}`,
-        message: `Your review request for ${day ? format(parseISO(day), 'd MMM yyyy') : 'a day'} was ${args.approve ? 'approved' : 'declined'}.${args.note.trim() ? ' ' + args.note.trim() : ''}`,
+        message: `Your review request for ${day ? format(parseISO(day), 'dd MMM yyyy') : 'a day'} was ${args.approve ? 'approved' : 'declined'}.${args.note.trim() ? ' ' + args.note.trim() : ''}`,
         type: 'attendance',
       });
     },
@@ -805,7 +805,7 @@ export default function Attendance() {
     </Dialog>
   );
 
-  const weekLabel = `${format(parseISO(weekStart), 'd MMM')} – ${format(parseISO(days[6]), 'd MMM yyyy')}`;
+  const weekLabel = `${format(parseISO(weekStart), 'd MMM')} – ${format(parseISO(days[6]), 'dd MMM yyyy')}`;
 
   return (
     <div className="space-y-6">
@@ -1050,7 +1050,7 @@ export default function Attendance() {
                     {weeks.map(w => (
                       <TableRow key={w.id}>
                         <TableCell className="font-medium whitespace-nowrap">
-                          {format(parseISO(w.week_start), 'd MMM')} – {format(parseISO(w.week_end), 'd MMM yyyy')}
+                          {format(parseISO(w.week_start), 'd MMM')} – {format(parseISO(w.week_end), 'dd MMM yyyy')}
                         </TableCell>
                         <TableCell>
                           <Badge variant="outline" className={`text-[10px] ${WEEK_STATUS_COLOR[w.status]}`}>
@@ -1179,7 +1179,7 @@ export default function Attendance() {
           {decision && (
             <div className="rounded-lg border bg-muted/30 p-3 space-y-2">
               <p className="text-xs font-medium">
-                Week of {format(parseISO(decision.week.week_start), 'd MMM')} – {format(parseISO(decision.week.week_end), 'd MMM yyyy')}
+                Week of {format(parseISO(decision.week.week_start), 'd MMM')} – {format(parseISO(decision.week.week_end), 'dd MMM yyyy')}
               </p>
               {decisionLoading ? (
                 <Skeleton className="h-10 w-full" />

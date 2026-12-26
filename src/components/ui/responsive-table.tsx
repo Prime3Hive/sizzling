@@ -1,5 +1,6 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
+import { useMediaQuery } from "@/hooks/use-media-query";
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
@@ -10,6 +11,9 @@ import {
 // A single column definition drives both a desktop <table> and a stacked
 // card layout on small screens, so every list in the app reads cleanly on a
 // phone without bespoke per-page markup.
+//
+// Only the layout that fits the screen is rendered. Drawing both and hiding
+// one with CSS doubled the DOM (and every cell renderer call) on list pages.
 // ─────────────────────────────────────────────────────────────────────────────
 
 export interface ResponsiveColumn<T> {
@@ -58,23 +62,17 @@ export function ResponsiveTable<T>({
   rowClassName,
   emptyState,
 }: ResponsiveTableProps<T>) {
+  // Tailwind's `md` breakpoint. Read with matchMedia, so the first paint is
+  // already the right layout and nothing flips after mount.
+  const wide = useMediaQuery("(min-width: 768px)");
+
   if (data.length === 0 && emptyState) {
     return <>{emptyState}</>;
   }
 
-  const primary = columns.find((c) => c.primary) ?? columns[0];
-  const footerCols = columns.filter((c) => c.mobileFooter);
-  const trailing = columns.find(
-    (c) => c !== primary && c.align === "right" && !c.mobileFooter && !c.hideOnMobile,
-  );
-  const bodyCols = columns.filter(
-    (c) => c !== primary && c !== trailing && !c.mobileFooter && !c.hideOnMobile,
-  );
-
-  return (
-    <>
-      {/* ── Desktop: table ── */}
-      <div className={cn("hidden md:block overflow-x-auto", className)}>
+  if (wide) {
+    return (
+      <div className={cn("overflow-x-auto", className)}>
         <Table>
           <TableHeader>
             <TableRow>
@@ -102,12 +100,24 @@ export function ResponsiveTable<T>({
           </TableBody>
         </Table>
       </div>
+    );
+  }
 
-      {/* ── Mobile: one card per row ──
-          The title leads, the row's headline figure (its first right-aligned
-          column — usually the amount) sits opposite it where the eye expects
-          a number, and the rest follow as labelled pairs. */}
-      <div className="md:hidden divide-y divide-border">
+  // ── Phone: one card per row ──
+  // The title leads, the row's headline figure (its first right-aligned
+  // column, usually the amount) sits opposite it where the eye expects a
+  // number, and the rest follow as labelled pairs.
+  const primary = columns.find((c) => c.primary) ?? columns[0];
+  const footerCols = columns.filter((c) => c.mobileFooter);
+  const trailing = columns.find(
+    (c) => c !== primary && c.align === "right" && !c.mobileFooter && !c.hideOnMobile,
+  );
+  const bodyCols = columns.filter(
+    (c) => c !== primary && c !== trailing && !c.mobileFooter && !c.hideOnMobile,
+  );
+
+  return (
+      <div className="divide-y divide-border">
         {data.map((row, i) => {
           const open = onRowClick ? () => onRowClick(row) : undefined;
           return (
@@ -162,6 +172,5 @@ export function ResponsiveTable<T>({
           );
         })}
       </div>
-    </>
   );
 }

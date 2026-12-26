@@ -1,10 +1,9 @@
-import React, { useState, useEffect } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
+import React, { useState, useEffect, useMemo } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { useToast } from '@/hooks/use-toast';
 import { formatNairaCompact } from '@/lib/currency';
-import { format } from 'date-fns';
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
 } from '@/components/ui/dialog';
@@ -15,10 +14,13 @@ import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { PackageCheck, AlertCircle, TrendingUp, TrendingDown } from 'lucide-react';
+import { Checkbox } from '@/components/ui/checkbox';
+import { PackageCheck, AlertCircle, AlertTriangle, TrendingUp, TrendingDown } from 'lucide-react';
 import type { LPO, LPOItem } from './LPOSheet';
 import { useItemUnits } from '@/hooks/useItemUnits';
 import { factorOf, fmtQty, normaliseUnit } from '@/lib/units';
+import { todayLagos } from '@/lib/dates';
+import { checkReceiptLine, usualReceipt, UNUSUAL_RECEIPT_FACTOR } from '@/lib/receiptChecks';
 
 interface ReceiveGoodsDialogProps {
   lpo: LPO | null;
@@ -47,26 +49,80 @@ export default function ReceiveGoodsDialog({ lpo, open, onOpenChange, onSuccess 
   const { toast } = useToast();
   const qc = useQueryClient();
 
-  const [receivedDate, setReceivedDate] = useState(format(new Date(), 'yyyy-MM-dd'));
+  const [receivedDate, setReceivedDate] = useState(todayLagos());
   const [notes, setNotes] = useState('');
   const [lines, setLines] = useState<ReceiveLine[]>([]);
   const [saving, setSaving] = useState(false);
+  // Nothing is saved until the person has confirmed what goes into stock, and
+  // has acknowledged each line that is far above the item's usual delivery.
+  const [confirmed, setConfirmed] = useState(false);
+  const [acknowledged, setAcknowledged] = useState<Record<string, boolean>>({});
   const { bySku: unitsBySku, ready: unitsReady } = useItemUnits();
 
   // The order line is in the purchase unit; stock is kept in the stock unit.
   const conv = (l: ReceiveLine) => {
     const u = l.sku_id ? unitsBySku.get(l.sku_id) : undefined;
     const unit = normaliseUnit(l.unit_of_measure);
-    const itemFactor = factorOf(u, unit) ?? 1;
+    const packFactor = factorOf(u, unit);   // null: this item has no such pack size
+    const itemFactor = packFactor ?? 1;
     const typed = parseFloat(l.factor);
     const factor = typed > 0 ? typed : itemFactor;
-    return { u, unit, itemFactor, factor, converts: !!u && unit !== u.stockUnit, stockUnit: u?.stockUnit ?? unit };
+    return {
+      u, unit, itemFactor, factor, converts: !!u && unit !== u.stockUnit, stockUnit: u?.stockUnit ?? unit,
+      // The conversion is known when the item has this pack size or one was typed for this delivery.
+      factorKnown: packFactor != null || typed > 0,
+    };
+  };
+
+  // Past deliveries of the items on this order, to tell a normal quantity from
+  // one that is probably in the wrong unit. Stock-ins only, in stock units.
+  const skuIds = useMemo(
+    () => [...new Set((lpo?.lpo_items ?? []).map(i => i.sku_id).filter(Boolean))] as string[],
+    [lpo],
+  );
+  const { data: pastReceipts } = useQuery<Record<string, number[]>>({
+    queryKey: ['past-receipts', skuIds],
+    enabled: open && skuIds.length > 0,
+    staleTime: 60_000,
+    queryFn: async () => {
+      const { data, error } = await (supabase as any).from('inventory_movements')
+        .select('quantity_change, created_at, products!inner(sku_id)')
+        .eq('movement_type', 'purchase').gt('quantity_change', 0)
+        .in('products.sku_id', skuIds)
+        .order('created_at', { ascending: false })
+        .limit(1000);
+      if (error) throw error;
+      const out: Record<string, number[]> = {};
+      for (const r of data ?? []) {
+        const id = r.products?.sku_id;
+        if (!id) continue;
+        // Deliveries from before the item changed unit are in another unit.
+        const reset = unitsBySku.get(id)?.resetAt;
+        if (reset && r.created_at < reset) continue;
+        (out[id] ??= []).push(Number(r.quantity_change));
+      }
+      return out;
+    },
+  });
+
+  const checkLine = (l: ReceiveLine) => {
+    const c = conv(l);
+    const usual = l.sku_id ? usualReceipt(pastReceipts?.[l.sku_id] ?? []) : null;
+    return {
+      ...checkReceiptLine({
+        qty: l.qty_receiving, unit: c.unit, stocked: !!l.sku_id, stockUnit: c.stockUnit,
+        factor: c.factor, factorKnown: c.factorKnown, usual,
+      }),
+      usual, unit: c.unit, stockUnit: c.stockUnit, factor: c.factor,
+    };
   };
 
   useEffect(() => {
     if (!lpo || !open) return;
-    setReceivedDate(format(new Date(), 'yyyy-MM-dd'));
+    setReceivedDate(todayLagos());
     setNotes('');
+    setConfirmed(false);
+    setAcknowledged({});
 
     const items: LPOItem[] = lpo.lpo_items ?? [];
     setLines(
@@ -91,8 +147,14 @@ export default function ReceiveGoodsDialog({ lpo, open, onOpenChange, onSuccess 
 
   const totalReceiving = lines.reduce((s, l) => s + l.qty_receiving * l.unit_price, 0);
 
-  const patchLine = (id: string, patch: Partial<ReceiveLine>) =>
+  const patchLine = (id: string, patch: Partial<ReceiveLine>) => {
     setLines(prev => prev.map(l => l.lpo_item_id === id ? { ...l, ...patch } : l));
+    // A changed quantity or conversion is a different receipt: confirm it again.
+    if ('qty_receiving' in patch || 'factor' in patch) {
+      setConfirmed(false);
+      setAcknowledged(a => ({ ...a, [id]: false }));
+    }
+  };
 
   const setQty = (id: string, raw: string) => {
     const max = lines.find(l => l.lpo_item_id === id)?.max_receivable ?? 0;
@@ -109,6 +171,21 @@ export default function ReceiveGoodsDialog({ lpo, open, onOpenChange, onSuccess 
     const activeLines = lines.filter(l => l.qty_receiving > 0);
     if (activeLines.length === 0) {
       toast({ title: 'No quantities entered', variant: 'destructive' });
+      return;
+    }
+    // The same checks the button enforces, in case the form is submitted another way.
+    const unconverted = activeLines.find(l => checkLine(l).needsFactor);
+    if (unconverted) {
+      const c = checkLine(unconverted);
+      toast({ title: 'Say how the unit converts', description: `${unconverted.item_name} is stocked in ${c.stockUnit}. Enter how many ${c.stockUnit} are in one ${c.unit}.`, variant: 'destructive' });
+      return;
+    }
+    if (activeLines.some(l => checkLine(l).unusual && !acknowledged[l.lpo_item_id])) {
+      toast({ title: 'Check the unusual quantities', description: 'Tick each line that is far above the usual delivery, or correct it.', variant: 'destructive' });
+      return;
+    }
+    if (!confirmed) {
+      toast({ title: 'Confirm what goes into stock', description: 'Tick the box under the list of quantities first.', variant: 'destructive' });
       return;
     }
     setSaving(true);
@@ -242,6 +319,15 @@ export default function ReceiveGoodsDialog({ lpo, open, onOpenChange, onSuccess 
   };
 
   if (!lpo) return null;
+
+  // The review of what goes into stock, and what still stands in the way of saving.
+  const activeReview = lines.filter(l => l.qty_receiving > 0).map(line => ({ line, check: checkLine(line) }));
+  const needsFactor = activeReview.some(r => r.check.needsFactor);
+  const unacknowledged = activeReview.filter(r => r.check.unusual && !acknowledged[r.line.lpo_item_id]).length;
+  const blocked = needsFactor || unacknowledged > 0;
+  const blockedReason = needsFactor
+    ? 'Enter the missing unit conversion first.'
+    : `Tick the ${unacknowledged === 1 ? 'line' : `${unacknowledged} lines`} above ${UNUSUAL_RECEIPT_FACTOR} times the usual delivery first, or correct ${unacknowledged === 1 ? 'it' : 'them'}.`;
 
   const hasPriceVariance = lines.some(l => l.unit_price !== l.lpo_unit_price && l.qty_receiving > 0);
   const lpoTotal = lines.reduce((s, l) => s + l.qty_receiving * l.lpo_unit_price, 0);
@@ -434,6 +520,67 @@ Quantities and prices are in the unit ordered. Stock is added in the item’s st
                 </div>
               </div>
 
+              {/* What this receipt adds to stock, in stock units, to be confirmed */}
+              {activeReview.length > 0 && (
+                <section className="space-y-3 rounded-lg border border-border/60 p-4" aria-label="Going into stock">
+                  <div>
+                    <h3 className="text-sm font-semibold">Going into stock</h3>
+                    <p className="text-xs text-muted-foreground">
+                      Stock is kept in each item's stock unit. Check these quantities against what was delivered.
+                    </p>
+                  </div>
+                  <ul className="divide-y rounded-md border">
+                    {activeReview.map(({ line, check }) => (
+                      <li key={line.lpo_item_id} className="space-y-1.5 px-3 py-2.5 text-sm">
+                        <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+                          <span className="font-medium">{line.item_name}</span>
+                          {!line.sku_id ? (
+                            <span className="text-xs text-muted-foreground">Not a stock item. Nothing is added to stock.</span>
+                          ) : check.needsFactor ? (
+                            <span className="text-xs font-medium text-destructive">
+                              Stocked in {check.stockUnit}. Enter how many {check.stockUnit} are in one {check.unit} on the line above.
+                            </span>
+                          ) : (
+                            <span className="tabular-nums">
+                              {check.converts && <span className="text-muted-foreground">{fmtQty(line.qty_receiving)} {check.unit} x {fmtQty(check.factor)} = </span>}
+                              <span className="font-semibold">+{fmtQty(check.stockQty)} {check.stockUnit}</span>
+                            </span>
+                          )}
+                        </div>
+                        {check.unusual && (
+                          <div className="rounded-md border border-amber-300 bg-amber-50 p-2.5 text-xs text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200">
+                            <p className="flex items-start gap-1.5 font-medium">
+                              <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                              {fmtQty(check.stockQty)} {check.stockUnit} is {check.timesUsual} times the usual delivery of {fmtQty(check.usual ?? 0)} {check.stockUnit}.
+                              Check the unit and the quantity.
+                            </p>
+                            <label className="mt-2 flex items-center gap-2">
+                              <Checkbox
+                                checked={!!acknowledged[line.lpo_item_id]}
+                                onCheckedChange={(v) => setAcknowledged(a => ({ ...a, [line.lpo_item_id]: v === true }))}
+                              />
+                              <span>This quantity is right</span>
+                            </label>
+                          </div>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                  <label className={`flex items-start gap-2 text-sm ${blocked ? 'opacity-60' : ''}`}>
+                    <Checkbox
+                      className="mt-0.5"
+                      checked={confirmed}
+                      disabled={blocked}
+                      onCheckedChange={(v) => setConfirmed(v === true)}
+                    />
+                    <span>
+                      I have checked these quantities against the delivery
+                      {blocked && <span className="block text-xs text-muted-foreground">{blockedReason}</span>}
+                    </span>
+                  </label>
+                </section>
+              )}
+
               <Separator />
 
               {/* Notes */}
@@ -456,11 +603,11 @@ Quantities and prices are in the unit ordered. Stock is added in the item’s st
           <Button
             form="receive-form"
             type="submit"
-            disabled={saving || totalReceiving === 0}
+            disabled={saving || totalReceiving === 0 || blocked || !confirmed}
             className="bg-emerald-600 hover:bg-emerald-700 text-white flex-1"
           >
             <PackageCheck className="h-4 w-4 mr-2" />
-            {saving ? 'Recording…' : 'Confirm Receipt'}
+            {saving ? 'Recording…' : !confirmed && totalReceiving > 0 ? 'Confirm the quantities to save' : 'Confirm Receipt'}
           </Button>
         </DialogFooter>
       </DialogContent>

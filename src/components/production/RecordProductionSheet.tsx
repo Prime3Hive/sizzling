@@ -15,6 +15,7 @@ import {
 } from '@/lib/production';
 import type { ProdItem, Recipe } from '@/hooks/useProductionData';
 import UnitSelect from './UnitSelect';
+import { todayLagos } from "@/lib/dates";
 
 interface InputRow {
   key: number;
@@ -32,7 +33,7 @@ interface CostRow { key: number; description: string; amount: string; edited: bo
 
 let seq = 0;
 const nextKey = () => ++seq;
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => todayLagos();
 const WAREHOUSE_AUTO = '__auto';
 
 export default function RecordProductionSheet({ open, onOpenChange, items, recipes, warehouses, onSaved, initialRecipeId }: {

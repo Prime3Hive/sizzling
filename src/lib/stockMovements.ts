@@ -1,4 +1,5 @@
 import { supabase } from '@/integrations/supabase/client';
+import { todayLagos } from "@/lib/dates";
 
 export type MovementType = 'purchase' | 'usage' | 'adjustment' | 'stock_take' | 'sale' | 'return';
 
@@ -46,7 +47,7 @@ export async function recordStockMovements(opts: {
     p_lines: opts.lines,
     p_movement_type: opts.type,
     p_note: opts.note ?? null,
-    p_occurred_on: opts.occurredOn ?? new Date().toISOString().slice(0, 10),
+    p_occurred_on: opts.occurredOn ?? todayLagos(),
     p_transaction_type: opts.transactionType ?? null,
     p_reference_type: opts.referenceType ?? 'manual',
     p_reference_id: opts.referenceId ?? null,

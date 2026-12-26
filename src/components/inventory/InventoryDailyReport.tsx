@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { CalendarDays, Download, Loader2 } from "lucide-react";
+import { todayLagos } from "@/lib/dates";
 
 interface Row {
   product_id: string;
@@ -33,7 +34,7 @@ export default function InventoryDailyReport({ open: openProp, onOpenChange }: {
   const controlled = openProp !== undefined;
   const open = controlled ? openProp : openState;
   const setOpen = (o: boolean) => (controlled ? onOpenChange?.(o) : setOpenState(o));
-  const [date, setDate] = useState(new Date().toISOString().split("T")[0]);
+  const [date, setDate] = useState(todayLagos());
 
   const { data, isLoading } = useQuery({
     queryKey: ["inventory-daily-report", date],

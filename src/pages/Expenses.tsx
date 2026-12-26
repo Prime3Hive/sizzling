@@ -11,7 +11,6 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import ExpenseFormDialog, { type EditingExpense } from '@/components/expenses/ExpenseFormDialog';
 import BulkExpenseDialog from '@/components/expenses/BulkExpenseDialog';
 import ExpenseRulesDialog from '@/components/expenses/ExpenseRulesDialog';
-import { RECEIPT_THRESHOLD_MINOR } from '@/lib/expenseConfig';
 import ExpenseFilters from '@/components/expenses/ExpenseFilters';
 import ExpenseTable, { type ExpenseRow } from '@/components/expenses/ExpenseTable';
 import ExpenseSummary from '@/components/expenses/ExpenseSummary';
@@ -19,6 +18,9 @@ import { useExpenseCategories } from '@/hooks/useExpenseReference';
 import { formatMinor, sumMinor } from '@/lib/money';
 import { FilterChips, PageHeader, StatTile } from '@/components/shell/ui';
 import ReceiveExpenseStock, { isStockCategory } from '@/components/expenses/ReceiveExpenseStock';
+import { todayLagos } from "@/lib/dates";
+import { ApproveExpenseDialog } from '@/components/expenses/ApproveExpenseDialog';
+import { exactDuplicates, needsReceiptReason } from '@/lib/expenseApproval';
 
 type StatusFilter = 'all' | 'pending' | 'approved' | 'rejected';
 type ReceiptFilter = 'all' | 'missing' | 'unexplained';
@@ -106,8 +108,8 @@ const Expenses = () => {
     return (id: string | null | undefined) => (id ? (map[id] ?? '—') : '—');
   }, [profiles]);
 
-  // The "no receipt" report: at or above the receipt threshold, nothing attached.
-  const noReceipt = (e: ExpenseRow) => !e.receipt_path && minorOf(e) >= RECEIPT_THRESHOLD_MINOR;
+  // The "no receipt" report: nothing attached, whatever the amount.
+  const noReceipt = (e: ExpenseRow) => !e.receipt_path;
   const noReceiptN = useMemo(() => expenses.filter(noReceipt).length, [expenses]);
   const unexplainedN = useMemo(() => expenses.filter((e) => noReceipt(e) && !e.no_receipt_reason).length, [expenses]);
 
@@ -139,7 +141,7 @@ const Expenses = () => {
   );
 
   const statusOf = (e: ExpenseRow) => e.status ?? 'approved';
-  const monthKey = new Date().toISOString().slice(0, 7);
+  const monthKey = todayLagos().slice(0, 7);
   const tiles = useMemo(() => {
     const pending = expenses.filter((e) => statusOf(e) === 'pending');
     const thisMonth = expenses.filter((e) => (e.date ?? '').startsWith(monthKey));
@@ -177,9 +179,11 @@ const Expenses = () => {
 
   // Maker-checker: an admin approves or rejects. A DB trigger posts the
   // journal on approval and refuses a non-admin status change.
+  const [approving, setApproving] = useState<ExpenseRow | null>(null);
   const setStatusMutation = useMutation({
-    mutationFn: async ({ id, status }: { id: string; status: 'approved' | 'rejected' }) => {
-      const { error } = await supabase.from('expenses').update({ status }).eq('id', id);
+    mutationFn: async ({ id, status, reason }: { id: string; status: 'approved' | 'rejected'; reason?: string | null }) => {
+      const patch = reason ? { status, no_receipt_reason: reason } : { status };
+      const { error } = await supabase.from('expenses').update(patch as any).eq('id', id);
       if (error) throw error;
       return status;
     },
@@ -295,11 +299,31 @@ const Expenses = () => {
         onAddExpense={() => {}}
         onEdit={(e) => { setEditingExpense(e as EditingExpense); setIsEditOpen(true); }}
         onDelete={(id) => setDeleteId(id)}
-        onSetStatus={isAdmin ? (id, status) => setStatusMutation.mutate({ id, status }) : undefined}
+        onSetStatus={isAdmin ? (id, status) => {
+          // An approval stops for a typed reason when there is no receipt, and
+          // for a warning when the expense looks like one already on file.
+          const target = status === 'approved' ? expenses.find((e) => e.id === id) : undefined;
+          if (target && (needsReceiptReason(target) || exactDuplicates(target as any, expenses as any).length > 0)) {
+            setApproving(target);
+          } else {
+            setStatusMutation.mutate({ id, status });
+          }
+        } : undefined}
         onReceiveStock={canReceiveStock ? (e) => setReceiving(e) : undefined}
         isStockPurchase={(e) => isStockCategory(e.category) && e.source !== 'grn' && (e.status ?? 'approved') !== 'rejected'}
         stockReceived={stockReceived}
         nameOf={nameOf}
+      />
+
+      <ApproveExpenseDialog
+        expense={approving as any}
+        needsReason={!!approving && needsReceiptReason(approving)}
+        duplicates={approving ? (exactDuplicates(approving as any, expenses as any) as any) : []}
+        onCancel={() => setApproving(null)}
+        onApprove={(reason) => {
+          if (approving) setStatusMutation.mutate({ id: approving.id, status: 'approved', reason });
+          setApproving(null);
+        }}
       />
 
       <ReceiveExpenseStock expense={receiving} onClose={() => setReceiving(null)} />

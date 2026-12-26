@@ -16,6 +16,7 @@ import { getCategoryColor, getCategoryLabel } from "@/lib/inventoryConstants";
 import { recordStockMovements } from "@/lib/stockMovements";
 import { useRoles } from "@/hooks/useRoles";
 import { fmtQty } from "@/lib/units";
+import { todayLagos } from "@/lib/dates";
 
 interface SKU {
   id: string;
@@ -116,7 +117,7 @@ export function StockReconciliation({ skus: allSkus, stockTakes, onComplete }: S
         .insert({
           user_id: user.id,
           created_by: user.id,
-          take_date: new Date().toISOString().split('T')[0],
+          take_date: todayLagos(),
           status: 'completed',
           notes,
           total_items_counted: skus.length,
@@ -237,7 +238,7 @@ export function StockReconciliation({ skus: allSkus, stockTakes, onComplete }: S
                     <CheckCircle className="h-4 w-4 text-green-500" />
                     <div>
                       <p className="font-medium text-sm">
-                        {format(new Date(take.take_date), 'MMM dd, yyyy')}
+                        {format(new Date(take.take_date), 'dd MMM yyyy')}
                       </p>
                       <p className="text-xs text-muted-foreground">
                         {take.total_items_counted} items counted
@@ -264,7 +265,7 @@ export function StockReconciliation({ skus: allSkus, stockTakes, onComplete }: S
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <ClipboardCheck className="h-5 w-5" />
-              Stock Take - {format(new Date(), 'MMM dd, yyyy')}
+              Stock Take - {format(new Date(), 'dd MMM yyyy')}
             </DialogTitle>
             <DialogDescription>
               Enter what is on the shelf, in each item’s stock unit. Leave a line alone if it matches.

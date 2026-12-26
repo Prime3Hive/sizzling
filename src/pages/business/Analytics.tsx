@@ -2,51 +2,34 @@ import { Button } from "@/components/ui/button";
 import { ArrowLeft } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { UsageAnalytics } from "@/components/inventory/UsageAnalytics";
-import { useQuery } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
+import { useUsageMovements } from "@/hooks/useUsageMovements";
 
 const Analytics = () => {
   const navigate = useNavigate();
-
-  const { data: skus = [] } = useQuery({
-    queryKey: ['skus-analytics'],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from('skus')
-        .select('*')
-        .order('name');
-      if (error) throw error;
-      return data;
-    },
-  });
-
-  const { data: transactions = [] } = useQuery({
-    queryKey: ['transactions-analytics'],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from('transactions')
-        .select('*')
-        .order('created_at', { ascending: false });
-      if (error) throw error;
-      return data;
-    },
-  });
+  // The same stock movements the Inventory page and the home alert read.
+  const { data: movements = [], isLoading, error } = useUsageMovements(30);
 
   return (
     <div className="space-y-6">
       <div className="flex items-center gap-4">
-        <Button variant="ghost" size="icon" onClick={() => navigate("/business")}>
+        <Button variant="ghost" size="icon" onClick={() => navigate("/business")} aria-label="Back">
           <ArrowLeft className="h-5 w-5" />
         </Button>
         <div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-foreground">Analytics & Reports</h1>
+          <h1 className="text-2xl sm:text-3xl font-bold text-foreground">Stock usage</h1>
           <p className="text-muted-foreground mt-1">
-            Real-time insights and performance dashboards
+            Stock used in the kitchen, in production and in sales over the last 30 days
           </p>
         </div>
       </div>
 
-      <UsageAnalytics transactions={transactions} skus={skus} />
+      {error ? (
+        <p className="text-sm text-destructive">Usage could not be loaded. Refresh the page to try again.</p>
+      ) : isLoading ? (
+        <p className="text-sm text-muted-foreground">Loading usage…</p>
+      ) : (
+        <UsageAnalytics movements={movements} />
+      )}
     </div>
   );
 };

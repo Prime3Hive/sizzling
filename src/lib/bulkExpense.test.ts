@@ -138,7 +138,8 @@ describe('receipt rule: one rule, with a typed reason as the only way round it',
     expect(fields({ no_receipt_reason: 'Roadside seller, no receipt book' })).toEqual([]);
     expect(fields({ no_receipt_reason: 'n/a' })).toEqual(['no_receipt_reason']);
   });
-  it('does not ask below the threshold', () => {
-    expect(fields({ amount: '9,999.99' })).toEqual([]);
+  it('asks below the threshold too, and takes a reason', () => {
+    expect(fields({ amount: '9,999.99' })).toEqual(['receipt']);
+    expect(fields({ amount: '9,999.99', no_receipt_reason: 'Roadside seller, no receipt book' })).toEqual([]);
   });
 });

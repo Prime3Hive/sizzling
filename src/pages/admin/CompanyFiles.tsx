@@ -488,7 +488,7 @@ export default function CompanyFiles() {
                               <p className="text-sm font-medium truncate">{file.name}</p>
                               <p className="text-xs text-muted-foreground mt-0.5">
                                 {formatBytes(file.file_size)} &middot;{' '}
-                                {format(new Date(file.created_at), 'MMM d, yyyy')}
+                                {format(new Date(file.created_at), 'dd MMM yyyy')}
                               </p>
                             </div>
                             <div className="flex gap-1 transition-opacity md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100">

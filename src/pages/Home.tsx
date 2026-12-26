@@ -15,6 +15,8 @@ import { needsReorder } from '@/lib/stockStatus';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { formatNairaShort, formatNairaCompact } from '@/lib/currency';
+import { USAGE_MOVEMENT_TYPES } from '@/lib/stockUsage';
+import { todayLagos } from '@/lib/dates';
 import { CASUAL_LIMIT } from '@/lib/leave';
 import { weekStartOf } from '@/lib/attendance';
 import { cn } from '@/lib/utils';
@@ -279,18 +281,18 @@ function LeadHome() {
   });
 
   // Stock figures are only right while usage keeps being recorded. Days since
-  // the last usage entry, stock count or production run.
+  // the last usage, counted the way Inventory > Analytics counts it.
   const { data: daysSinceUsage = null } = useQuery<number | null>({
     queryKey: ['home-last-usage'],
     queryFn: async () => {
       const { data, error } = await (supabase as any).from('inventory_movements')
         .select('occurred_on')
-        .in('movement_type', ['usage', 'stock_take', 'production_issue'])
+        .in('movement_type', [...USAGE_MOVEMENT_TYPES])
         .order('occurred_on', { ascending: false }).limit(1);
       if (error) return null;
       const last = data?.[0]?.occurred_on;
       if (!last) return null;
-      return Math.floor((Date.now() - new Date(`${last}T00:00:00`).getTime()) / 86_400_000);
+      return Math.round((Date.parse(todayLagos()) - Date.parse(last)) / 86_400_000);
     },
     enabled: canSeeStock,
     staleTime: 5 * 60_000,
@@ -473,11 +475,11 @@ function StaffHome() {
       />
 
       <div className="grid gap-3 sm:gap-4 md:grid-cols-3">
-        <StatTile label="Casual leave left" value={<>{casualLeft} <span className="text-base font-semibold text-muted-foreground">of {CASUAL_LIMIT} days</span></>}
+        <StatTile label="Casual leave left" loading={s.loading} value={<>{casualLeft} <span className="text-base font-semibold text-muted-foreground">of {CASUAL_LIMIT} days</span></>}
           sub={`${s.leave.sickRemaining} sick leave occurrence${s.leave.sickRemaining === 1 ? '' : 's'} left this year`}>
           <Meter value={(s.leave.casualDaysUsed / CASUAL_LIMIT) * 100} className="mt-1" />
         </StatTile>
-        <StatTile label="Latest payslip"
+        <StatTile label="Latest payslip" loading={s.payslipLoading}
           value={s.payslip ? formatNairaShort(Number(s.payslip.net_pay)) : '—'}
           sub={s.payslip ? `${s.payslip.salary_period ?? format(parseISO(s.payslip.period_start), 'MMMM yyyy')} · ${s.payslip.status}` : 'No payslip yet'}>
           <Button asChild variant="outline" size="sm" className="mt-1 self-start"><Link to="/my-payslip">View payslips</Link></Button>

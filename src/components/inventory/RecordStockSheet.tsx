@@ -12,6 +12,7 @@ import { cn } from '@/lib/utils';
 import { recordStockMovements, type StockLine } from '@/lib/stockMovements';
 import { useItemUnits, type ItemUnitInfo } from '@/hooks/useItemUnits';
 import { costPerStockUnit, factorOf, fmtQty, normaliseUnit, toStock, unusualUsage } from '@/lib/units';
+import { todayLagos, addDays } from "@/lib/dates";
 
 // One place to record stock: what was used, what came in, and corrections.
 // Every mode goes through record_stock_movements, so the movement history and
@@ -58,7 +59,7 @@ const NO_UNITS = new Map<string, ItemUnitInfo>();
 
 let seq = 0;
 const nextKey = () => ++seq;
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => todayLagos();
 const num = (s: string) => parseFloat(s) || 0;
 
 const selectCls = 'h-11 w-full min-w-0 rounded-md border border-input bg-background px-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
@@ -195,7 +196,7 @@ export default function RecordStockSheet({ open, onOpenChange, skus, allowNegati
   const fillUsualItems = async () => {
     setFilling(true);
     try {
-      const since = new Date(Date.now() - 30 * 86_400_000).toISOString().slice(0, 10);
+      const since = addDays(todayLagos(), -30);
       const { data } = await (supabase as any).from('inventory_movements')
         .select('product_id').in('movement_type', ['usage', 'production_issue']).gte('occurred_on', since).limit(5000);
       const used = new Set<string>((data ?? []).map((r: any) => r.product_id));

@@ -12,8 +12,9 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { formatMinor, sumMinor } from '@/lib/money';
-import { RECEIPT_THRESHOLD_MINOR } from '@/lib/expenseConfig';
 import { cn } from '@/lib/utils';
+import { useMediaQuery } from '@/hooks/use-media-query';
+import { Money } from "@/components/shell/ui";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // The expense list (§7).
@@ -224,7 +225,7 @@ export default function ExpenseTable({
   };
 
   const ReceiptCell = ({ e }: { e: ExpenseRow }) => {
-    const needed = minorOf(e) >= RECEIPT_THRESHOLD_MINOR;
+    const needed = true; // every expense needs a receipt or a typed reason
     if (e.receipt_path) {
       return (
         <div className="flex gap-1 justify-center">
@@ -249,7 +250,7 @@ export default function ExpenseTable({
             <TooltipContent className="max-w-xs">
               {e.no_receipt_reason
                 ? <>No receipt. Reason given: {e.no_receipt_reason}</>
-                : <>Receipt required at {formatMinor(RECEIPT_THRESHOLD_MINOR)} and above, none attached and no reason given</>}
+                : <>No receipt attached and no reason given</>}
             </TooltipContent>
           </Tooltip>
         </TooltipProvider>
@@ -257,6 +258,9 @@ export default function ExpenseTable({
     }
     return <span className="text-xs text-muted-foreground block text-center">—</span>;
   };
+
+  // One layout in the DOM, not both with one hidden. Tailwind's `sm` breakpoint.
+  const wide = useMediaQuery('(min-width: 640px)');
 
   if (expenses.length === 0) {
     return (
@@ -297,13 +301,13 @@ export default function ExpenseTable({
           <p className="text-xs uppercase tracking-wide text-muted-foreground">
             Total {hasActiveFilters ? 'shown' : ''}
           </p>
-          <p className="text-xl font-bold tabular-nums" role="status">{formatMinor(total)}</p>
+          <p className="text-xl font-bold tabular-nums" role="status"><Money amount={Number(total) / 100} /></p>
         </div>
       </CardHeader>
 
       <CardContent>
         {/* ── Desktop: sortable table ── */}
-        <div className="hidden sm:block overflow-x-auto">
+        {wide && <div className="overflow-x-auto">
           <Table>
             <TableHeader>
               <TableRow>
@@ -398,12 +402,12 @@ export default function ExpenseTable({
               ))}
             </TableBody>
           </Table>
-        </div>
+        </div>}
 
         {/* ── Mobile: cards grouped by day, not a scrolling table ──
             Grouping only applies to the date sort, where it reads as a
             diary; any other sort is one plain list in that order. */}
-        <div className="sm:hidden -mx-2">
+        {!wide && <div className="-mx-2">
           {mobileGroups.map((g) => (
             <section key={g.key} aria-label={g.label ?? undefined}>
               {g.label && (
@@ -443,12 +447,12 @@ export default function ExpenseTable({
                             <Paperclip className="h-3.5 w-3.5" aria-hidden />
                             Receipt
                           </button>
-                        ) : minorOf(e) >= RECEIPT_THRESHOLD_MINOR ? (
+                        ) : (
                           <span className="inline-flex min-h-[44px] shrink-0 items-center gap-1 text-amber-700 dark:text-amber-400">
                             <TriangleAlert className="h-3.5 w-3.5" aria-hidden />
                             No receipt
                           </span>
-                        ) : null}
+                        )}
                       </div>
 
                       {(onEdit || onDelete || (onSetStatus && st === 'pending') || (onReceiveStock && isStockPurchase?.(e) && !stockReceived?.has(e.id))) && (
@@ -486,7 +490,7 @@ export default function ExpenseTable({
               </div>
             </section>
           ))}
-        </div>
+        </div>}
       </CardContent>
     </Card>
   );

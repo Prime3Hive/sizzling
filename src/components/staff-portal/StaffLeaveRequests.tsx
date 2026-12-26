@@ -255,8 +255,8 @@ export default function StaffLeaveRequests() {
               ) : myRequests.map(r => (
                 <TableRow key={r.id}>
                   <TableCell className="font-medium capitalize">{(r.leave_type as string).replace(/_/g, ' ')}</TableCell>
-                  <TableCell>{format(new Date(r.start_date), 'MMM d, yyyy')}</TableCell>
-                  <TableCell>{format(new Date(r.end_date), 'MMM d, yyyy')}</TableCell>
+                  <TableCell>{format(new Date(r.start_date), 'dd MMM yyyy')}</TableCell>
+                  <TableCell>{format(new Date(r.end_date), 'dd MMM yyyy')}</TableCell>
                   <TableCell className="max-w-[200px] truncate">{r.reason || '—'}</TableCell>
                   <TableCell><Badge variant="outline" className={statusColors[r.status] || ''}>{r.status}</Badge></TableCell>
                   <TableCell className="max-w-[200px] truncate">{r.admin_response || '—'}</TableCell>
@@ -300,7 +300,7 @@ export default function StaffLeaveRequests() {
                       </TableCell>
                       <TableCell className="capitalize">{(r.leave_type as string).replace(/_/g, ' ')}</TableCell>
                       <TableCell className="text-sm text-muted-foreground whitespace-nowrap">
-                        {format(parseISO(r.start_date), 'MMM d')} – {format(parseISO(r.end_date), 'MMM d, yyyy')}
+                        {format(parseISO(r.start_date), 'MMM d')} – {format(parseISO(r.end_date), 'dd MMM yyyy')}
                       </TableCell>
                       <TableCell className="text-sm">{days} day{days !== 1 ? 's' : ''}</TableCell>
                       <TableCell>
@@ -359,15 +359,15 @@ export default function StaffLeaveRequests() {
                   </div>
                   <div className="space-y-1">
                     <p className="text-xs text-muted-foreground uppercase tracking-wide">Start Date</p>
-                    <p className="font-medium">{format(parseISO(r.start_date), 'EEEE, MMM d yyyy')}</p>
+                    <p className="font-medium">{format(parseISO(r.start_date), 'EEEE, dd MMM yyyy')}</p>
                   </div>
                   <div className="space-y-1">
                     <p className="text-xs text-muted-foreground uppercase tracking-wide">End Date</p>
-                    <p className="font-medium">{format(parseISO(r.end_date), 'EEEE, MMM d yyyy')}</p>
+                    <p className="font-medium">{format(parseISO(r.end_date), 'EEEE, dd MMM yyyy')}</p>
                   </div>
                   <div className="space-y-1 col-span-2">
                     <p className="text-xs text-muted-foreground uppercase tracking-wide">Submitted</p>
-                    <p className="font-medium">{format(parseISO(r.created_at), 'MMM d, yyyy – h:mm a')}</p>
+                    <p className="font-medium">{format(parseISO(r.created_at), 'dd MMM yyyy, HH:mm')}</p>
                   </div>
                 </div>
 
@@ -386,7 +386,7 @@ export default function StaffLeaveRequests() {
                     <p className="text-sm rounded-md bg-muted/40 border px-3 py-2 whitespace-pre-wrap">{r.admin_response}</p>
                     {r.responded_at && (
                       <p className="text-xs text-muted-foreground">
-                        Responded {format(parseISO(r.responded_at), 'MMM d, yyyy – h:mm a')}
+                        Responded {format(parseISO(r.responded_at), 'dd MMM yyyy, HH:mm')}
                       </p>
                     )}
                   </div>

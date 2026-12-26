@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Textarea } from "@/components/ui/textarea";
 import { Upload, FileText, Trash2, Download, Eye, File, Image, FileSpreadsheet } from "lucide-react";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { formatDate } from "@/lib/dates";
 
 interface StaffDocument {
   id: string;
@@ -248,7 +249,7 @@ const StaffDocuments = ({ staffProfileId, staffName }: StaffDocumentsProps) => {
                     <div className="flex items-center gap-2 text-xs text-muted-foreground">
                       <span>{formatFileSize(doc.file_size)}</span>
                       <span>•</span>
-                      <span>{new Date(doc.created_at).toLocaleDateString()}</span>
+                      <span>{formatDate(doc.created_at)}</span>
                       {doc.description && (
                         <>
                           <span>•</span>

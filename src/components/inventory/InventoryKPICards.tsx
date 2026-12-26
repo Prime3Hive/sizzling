@@ -2,6 +2,7 @@ import { needsReorder, stockStatus, stockValue } from '@/lib/stockStatus';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Package, AlertTriangle, TrendingUp, TrendingDown, DollarSign, BarChart3 } from "lucide-react";
 import { formatNairaCompact } from "@/lib/currency";
+import { Money } from "@/components/shell/ui";
 
 interface SKU {
   id: string;
@@ -115,7 +116,7 @@ export function InventoryKPICards({ skus, transactions, movements30d }: Inventor
           <DollarSign className="h-4 w-4 text-muted-foreground" />
         </CardHeader>
         <CardContent>
-          <div className="text-2xl font-bold">{formatNairaCompact(totalStockValue)}</div>
+          <div className="text-2xl font-bold"><Money amount={totalStockValue} /></div>
           <p className="text-xs text-muted-foreground">Total inventory</p>
         </CardContent>
       </Card>
@@ -126,7 +127,7 @@ export function InventoryKPICards({ skus, transactions, movements30d }: Inventor
           <TrendingUp className="h-4 w-4 text-green-500" />
         </CardHeader>
         <CardContent>
-          <div className="text-2xl font-bold text-green-600">{formatNairaCompact(totalPurchaseValue)}</div>
+          <div className="text-2xl font-bold text-green-600"><Money amount={totalPurchaseValue} /></div>
           <p className="text-xs text-muted-foreground">{purchaseCount} stock-ins</p>
         </CardContent>
       </Card>
@@ -137,7 +138,7 @@ export function InventoryKPICards({ skus, transactions, movements30d }: Inventor
           <TrendingDown className="h-4 w-4 text-blue-500" />
         </CardHeader>
         <CardContent>
-          <div className="text-2xl font-bold text-blue-600">{formatNairaCompact(totalSalesValue)}</div>
+          <div className="text-2xl font-bold text-blue-600"><Money amount={totalSalesValue} /></div>
           <p className="text-xs text-muted-foreground">{usageCount} issues &amp; sales</p>
         </CardContent>
       </Card>

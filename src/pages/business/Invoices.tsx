@@ -1,5 +1,6 @@
 import { useNewParam } from '@/hooks/useNewParam';
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
@@ -14,16 +15,23 @@ import { ResponsiveTable, type ResponsiveColumn } from "@/components/ui/responsi
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Plus, Search, X, FileText, ShoppingCart, CalendarDays,
-  TrendingUp, Clock, CheckCircle2, XCircle, Archive,
+  TrendingUp, Clock, CheckCircle2, XCircle, Archive, MoreHorizontal,
 } from "lucide-react";
-import { format } from "date-fns";
 import { formatNairaCompact } from "@/lib/currency";
+import { useReceivables } from "@/hooks/useReceivables";
+import { StatValue } from "@/components/shell/ui";
 import {
-  type Invoice, type InvoiceType, type InvoiceStatus,
+  type Invoice, type InvoiceType, type InvoiceStatus, type InvoiceDocumentKind,
   STATUS_LABELS, TYPE_LABELS, PAYMENT_STATUS_LABELS,
 } from "@/types/invoices";
 import InvoiceFormDialog from "@/components/invoices/InvoiceFormDialog";
 import InvoiceViewDialog from "@/components/invoices/InvoiceViewDialog";
+import InvoiceShareMenu from "@/components/invoices/InvoiceShareMenu";
+import { addDays, formatDate, todayLagos } from "@/lib/dates";
+import {
+  AGEING_LABELS, balanceDue, daysOverdue, invoiceDueDate, summariseAgeing, type AgeingBucket,
+} from "@/lib/invoiceAgeing";
+import { useToast } from "@/hooks/use-toast";
 
 const STATUS_BADGE: Record<string, string> = {
   quotation: "bg-amber-100 text-amber-700 border-amber-200",
@@ -45,23 +53,26 @@ const QUOTE_VALID_DAYS = 14;
 /** An open quotation past its validity date (or older than the default validity). */
 const isExpiredQuote = (inv: { status: string; valid_until?: string | null; issue_date: string }) => {
   if (inv.status !== "quotation") return false;
-  const today = format(new Date(), "yyyy-MM-dd");
+  const today = todayLagos();
   if (inv.valid_until) return inv.valid_until < today;
-  const limit = new Date(inv.issue_date);
-  limit.setDate(limit.getDate() + QUOTE_VALID_DAYS);
-  return format(limit, "yyyy-MM-dd") < today;
+  return addDays(inv.issue_date, QUOTE_VALID_DAYS) < today;
 };
 
 export default function Invoices() {
   const { user } = useAuth();
+  const { toast } = useToast();
+  // Each invoice has its own address: /business/invoices/<id> opens it here.
+  const { id: routeId } = useParams<{ id: string }>();
+  const navigate = useNavigate();
+  const location = useLocation();
 
   // Dialog state
-  const openOnArrival = !!useNewParam();
+  const newParam = useNewParam();
+  const openOnArrival = !!newParam;
   const [formOpen, setFormOpen] = useState(openOnArrival);
   const [formType, setFormType] = useState<InvoiceType | undefined>(undefined);
+  const [formKind, setFormKind] = useState<InvoiceDocumentKind>(newParam === "invoice" ? "invoice" : "quotation");
   const [editingInvoice, setEditingInvoice] = useState<Invoice | null>(null);
-  const [viewingInvoice, setViewingInvoice] = useState<Invoice | null>(null);
-  const [viewOpen, setViewOpen] = useState(false);
 
   // Filter state
   const [tab, setTab] = useState<TabValue>("all");
@@ -71,7 +82,7 @@ export default function Invoices() {
   const [paymentFilter, setPaymentFilter] = useState("all");
   const [showArchived, setShowArchived] = useState(false);
 
-  const { data: invoices = [], isLoading } = useQuery({
+  const { data: invoices = [], isLoading, isPending } = useQuery({
     queryKey: ["invoices"],
     queryFn: async () => {
       const { data: invData, error } = await supabase
@@ -98,6 +109,36 @@ export default function Invoices() {
     enabled: !!user,
   });
 
+  // The invoice named in the address, once the list has it.
+  const viewingInvoice = useMemo(
+    () => (routeId ? invoices.find((i) => i.id === routeId) ?? null : null),
+    [routeId, invoices],
+  );
+  const viewOpen = !!viewingInvoice;
+  const closeView = () => {
+    // Opened from the list: go back to it, so Back does not reopen the invoice.
+    // Opened from a link: there is nothing to go back to.
+    if ((location.state as any)?.fromList) navigate(-1);
+    else navigate("/business/invoices", { replace: true });
+  };
+  useEffect(() => {
+    if (routeId && !isLoading && user && !viewingInvoice) {
+      toast({ title: "That invoice was not found", description: "It may have been removed, or you may not have access to it.", variant: "destructive" });
+      navigate("/business/invoices", { replace: true });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [routeId, isLoading, viewingInvoice]);
+
+  // Overdue and ageing run from each invoice's due date, never its validity date.
+  const today = todayLagos();
+  const ageing = useMemo(
+    () => summariseAgeing(invoices.filter((i) => i.status === "invoice"), today),
+    [invoices, today],
+  );
+
+  // What customers owe, from the same source as the Finance overview and Books Check.
+  const receivables = useReceivables();
+
   // KPI stats
   const stats = useMemo(() => {
     const quotations = invoices.filter((i) => i.status === "quotation");
@@ -105,7 +146,7 @@ export default function Invoices() {
     const totalRevenue = active.reduce((s, i) => s + i.total_amount, 0);
     const outstanding = active
       .filter((i) => i.payment_status !== "paid")
-      .reduce((s, i) => s + (i.total_amount - i.amount_paid), 0);
+      .reduce((s, i) => s + Math.max(i.total_amount - i.amount_paid - Number((i as any).amount_credited ?? 0), 0), 0);
     const expired = quotations.filter(isExpiredQuote).length;
     return { quotations: quotations.length, expired, active: active.length, totalRevenue, outstanding };
   }, [invoices]);
@@ -134,11 +175,13 @@ export default function Invoices() {
 
       if (dateFrom && inv.issue_date < dateFrom) return false;
       if (dateTo && inv.issue_date > dateTo) return false;
-      if (paymentFilter !== "all" && inv.payment_status !== paymentFilter) return false;
+      if (paymentFilter === "overdue") {
+        if (daysOverdue(inv, today) <= 0) return false;
+      } else if (paymentFilter !== "all" && inv.payment_status !== paymentFilter) return false;
 
       return true;
     });
-  }, [invoices, tab, search, dateFrom, dateTo, paymentFilter]);
+  }, [invoices, tab, search, dateFrom, dateTo, paymentFilter, showArchived, today]);
 
   const clearFilters = () => {
     setSearch("");
@@ -154,8 +197,9 @@ export default function Invoices() {
     [invoices]
   );
 
-  const openCreate = (type?: InvoiceType) => {
+  const openCreate = (kind: InvoiceDocumentKind = "quotation", type?: InvoiceType) => {
     setEditingInvoice(null);
+    setFormKind(kind);
     setFormType(type);
     setFormOpen(true);
   };
@@ -166,10 +210,7 @@ export default function Invoices() {
     setFormOpen(true);
   };
 
-  const openView = (inv: Invoice) => {
-    setViewingInvoice(inv);
-    setViewOpen(true);
-  };
+  const openView = (inv: Invoice) => navigate(`/business/invoices/${inv.id}`, { state: { fromList: true } });
 
   const invoiceColumns: ResponsiveColumn<Invoice>[] = [
     {
@@ -198,8 +239,26 @@ export default function Invoices() {
       ),
     },
     { key: "customer", header: "Customer", cell: (inv) => <span className="font-medium">{inv.customer_name}</span> },
-    { key: "date", header: "Date", cell: (inv) => <span className="text-sm text-muted-foreground">{format(new Date(inv.issue_date), "dd MMM yyyy")}</span> },
-    { key: "valid", header: "Valid Until", hideOnMobile: true, cell: (inv) => <span className="text-sm text-muted-foreground">{inv.valid_until ? format(new Date(inv.valid_until), "dd MMM yyyy") : "—"}</span> },
+    { key: "date", header: "Date", cell: (inv) => <span className="text-sm text-muted-foreground">{formatDate(inv.issue_date)}</span> },
+    {
+      // An invoice is due; a quotation is valid until. They are different dates.
+      key: "due", header: "Due", hideOnMobile: true,
+      cell: (inv) => {
+        if (inv.status === "invoice") {
+          const late = daysOverdue(inv, today);
+          return (
+            <div>
+              <span className={`text-sm ${late > 0 ? "font-medium text-destructive" : "text-muted-foreground"}`}>{formatDate(invoiceDueDate(inv))}</span>
+              {late > 0 && <div className="text-[10px] text-destructive">{late} day{late === 1 ? "" : "s"} overdue</div>}
+            </div>
+          );
+        }
+        if (inv.status === "quotation" && inv.valid_until) {
+          return <span className="text-sm text-muted-foreground">Valid until {formatDate(inv.valid_until)}</span>;
+        }
+        return <span className="text-sm text-muted-foreground">—</span>;
+      },
+    },
     {
       key: "status", header: "Status",
       cell: (inv) => (
@@ -221,10 +280,43 @@ export default function Invoices() {
     {
       key: "payment", header: "Payment",
       cell: (inv) => inv.status === "invoice"
-        ? <Badge variant="outline" className={`text-xs ${PAYMENT_BADGE[inv.payment_status]}`}>{PAYMENT_STATUS_LABELS[inv.payment_status]}</Badge>
+        ? (
+          <div>
+            <Badge variant="outline" className={`text-xs ${PAYMENT_BADGE[inv.payment_status]}`}>{PAYMENT_STATUS_LABELS[inv.payment_status]}</Badge>
+            {daysOverdue(inv, today) > 0 && (
+              <div className="mt-0.5"><Badge variant="outline" className="text-[10px] border-red-300 bg-red-50 text-red-700 dark:bg-red-900/20 dark:text-red-300">Overdue</Badge></div>
+            )}
+          </div>
+        )
         : <span className="text-muted-foreground text-xs">—</span>,
     },
-    { key: "total", header: "Total", align: "right", cell: (inv) => <span className="font-semibold">{formatNairaCompact(inv.total_amount)}</span> },
+    {
+      key: "total", header: "Total", align: "right",
+      cell: (inv) => (
+        <div>
+          <span className="font-semibold">{formatNairaCompact(inv.total_amount)}</span>
+          {inv.status === "invoice" && inv.payment_status === "partial" && balanceDue(inv) > 0 && (
+            <div className="text-[10px] text-muted-foreground">{formatNairaCompact(balanceDue(inv))} due</div>
+          )}
+        </div>
+      ),
+    },
+    {
+      key: "actions", header: "", align: "right", mobileFooter: true,
+      cell: (inv) => (
+        // The row opens the invoice; this menu must not.
+        <div onClick={(e) => e.stopPropagation()}>
+          <InvoiceShareMenu
+            invoice={inv}
+            trigger={
+              <Button variant="ghost" size="sm" className="h-9 w-9 p-0" aria-label={`Share or download ${inv.invoice_number ?? inv.quotation_number}`}>
+                <MoreHorizontal className="h-4 w-4" />
+              </Button>
+            }
+          />
+        </div>
+      ),
+    },
   ];
 
   return (
@@ -238,14 +330,8 @@ export default function Invoices() {
           </p>
         </div>
         <div className="flex gap-2 flex-wrap">
-          <Button variant="outline" onClick={() => openCreate("daily_sales")}>
-            <ShoppingCart className="h-4 w-4 mr-1.5" /> Daily Sales
-          </Button>
-          <Button onClick={() => openCreate("event")}>
-            <CalendarDays className="h-4 w-4 mr-1.5" /> Event Invoice
-          </Button>
-          <Button variant="secondary" onClick={() => openCreate()}>
-            <Plus className="h-4 w-4 mr-1.5" /> New Quotation
+          <Button onClick={() => openCreate(formKind)}>
+            <Plus className="h-4 w-4 mr-1.5" /> New
           </Button>
         </div>
       </div>
@@ -261,7 +347,7 @@ export default function Invoices() {
           <CardContent>
             <div className="flex items-center gap-2">
               <Clock className="h-5 w-5 text-amber-500" />
-              <span className="text-2xl font-bold">{stats.quotations}</span>
+              <span className="text-2xl font-bold tabular-nums"><StatValue loading={isPending} value={stats.quotations} className="w-10" /></span>
               {stats.expired > 0 && (
                 <span className="ml-2 text-xs font-medium text-amber-700 dark:text-amber-400">{stats.expired} expired</span>
               )}
@@ -277,7 +363,7 @@ export default function Invoices() {
           <CardContent>
             <div className="flex items-center gap-2">
               <CheckCircle2 className="h-5 w-5 text-green-500" />
-              <span className="text-2xl font-bold">{stats.active}</span>
+              <span className="text-2xl font-bold tabular-nums"><StatValue loading={isPending} value={stats.active} className="w-10" /></span>
             </div>
           </CardContent>
         </Card>
@@ -290,24 +376,60 @@ export default function Invoices() {
           <CardContent>
             <div className="flex items-center gap-2">
               <TrendingUp className="h-5 w-5 text-blue-500" />
-              <span className="text-lg font-bold">{formatNairaCompact(stats.totalRevenue)}</span>
+              <span className="text-lg font-bold whitespace-nowrap tabular-nums"><StatValue loading={isPending} value={formatNairaCompact(stats.totalRevenue)} className="h-6 w-20" /></span>
             </div>
           </CardContent>
         </Card>
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-              Outstanding
+              Receivables
             </CardTitle>
           </CardHeader>
           <CardContent>
             <div className="flex items-center gap-2">
               <XCircle className="h-5 w-5 text-red-500" />
-              <span className="text-lg font-bold">{formatNairaCompact(stats.outstanding)}</span>
+              <span className="text-lg font-bold whitespace-nowrap tabular-nums"><StatValue loading={isPending} value={formatNairaCompact(receivables.data?.total ?? stats.outstanding)} className="h-6 w-20" /></span>
             </div>
+            {receivables.data && (receivables.data.salesOutstanding > 0 || receivables.data.njcOutstanding > 0) && (
+              <p className="mt-1 text-[11px] text-muted-foreground">
+                Invoices {formatNairaCompact(receivables.data.invoicesOutstanding)}
+                {receivables.data.salesOutstanding > 0 && <> · sales {formatNairaCompact(receivables.data.salesOutstanding)}</>}
+                {receivables.data.njcOutstanding > 0 && <> · NJC {formatNairaCompact(receivables.data.njcOutstanding)}</>}
+              </p>
+            )}
           </CardContent>
         </Card>
       </div>
+
+      {/* Ageing of what is owed on invoices, counted from each invoice's due date */}
+      {ageing.outstanding > 0 && (
+        <div className="rounded-lg border p-3">
+          <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+            <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Unpaid invoices by days past due</p>
+            {ageing.overdueCount > 0 && (
+              <button type="button" className="text-xs font-medium text-destructive underline-offset-2 hover:underline"
+                onClick={() => { setTab("invoice"); setPaymentFilter("overdue"); }}>
+                {ageing.overdueCount} overdue · {formatNairaCompact(ageing.overdueAmount)}
+              </button>
+            )}
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+            {(Object.keys(AGEING_LABELS) as AgeingBucket[]).map((b) => {
+              const bucket = ageing.buckets[b];
+              return (
+                <div key={b} className="rounded-md bg-muted/40 px-3 py-2">
+                  <p className="text-xs text-muted-foreground">{AGEING_LABELS[b]}</p>
+                  <p className={`text-sm font-semibold tabular-nums ${b !== "current" && bucket.count > 0 ? "text-destructive" : ""}`}>
+                    {formatNairaCompact(bucket.amount)}
+                  </p>
+                  <p className="text-[11px] text-muted-foreground">{bucket.count} invoice{bucket.count === 1 ? "" : "s"}</p>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* Tabs + filters */}
       <div className="space-y-3">
@@ -355,6 +477,7 @@ export default function Invoices() {
               <SelectItem value="unpaid">Unpaid</SelectItem>
               <SelectItem value="partial">Partial</SelectItem>
               <SelectItem value="paid">Paid</SelectItem>
+              <SelectItem value="overdue">Overdue</SelectItem>
             </SelectContent>
           </Select>
           {hasFilters && (
@@ -391,7 +514,7 @@ export default function Invoices() {
                 <FileText className="h-8 w-8 opacity-40" />
                 <p>No invoices found</p>
                 <Button size="sm" variant="outline" onClick={() => openCreate()}>
-                  <Plus className="h-3.5 w-3.5 mr-1" /> Create your first quotation
+                  <Plus className="h-3.5 w-3.5 mr-1" /> Create a quotation or invoice
                 </Button>
               </div>
             }
@@ -409,15 +532,13 @@ export default function Invoices() {
         onOpenChange={setFormOpen}
         editingInvoice={editingInvoice}
         defaultType={formType}
+        defaultKind={formKind}
       />
       <InvoiceViewDialog
         invoice={viewingInvoice}
         open={viewOpen}
-        onOpenChange={setViewOpen}
-        onEdit={(inv) => {
-          setViewOpen(false);
-          openEdit(inv);
-        }}
+        onOpenChange={(o) => { if (!o) closeView(); }}
+        onEdit={(inv) => openEdit(inv)}
       />
     </div>
   );

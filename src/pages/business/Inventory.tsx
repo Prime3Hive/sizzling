@@ -1,6 +1,6 @@
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -15,7 +15,6 @@ import {
   Plus, Package, Search, Edit2, Archive, ArchiveRestore, ShoppingCart, ArrowRightLeft, ClipboardCheck,
   History, LineChart, MoreHorizontal, ClipboardList, Settings2, AlertTriangle, CalendarDays, Download, Ruler,
 } from "lucide-react";
-import { format } from "date-fns";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useRoles } from "@/hooks/useRoles";
@@ -26,7 +25,7 @@ import { cn } from "@/lib/utils";
 import { INVENTORY_CATEGORIES, getCategoryLabel, MOVEMENT_META, movementMeta } from "@/lib/inventoryConstants";
 import { ResponsiveTable, type ResponsiveColumn } from "@/components/ui/responsive-table";
 import { TablePagination } from "@/components/ui/table-pagination";
-import { EmptyState, FilterChips, PageHeader, StatusPill } from "@/components/shell/ui";
+import { EmptyState, FilterChips, Money, PageHeader, StatusPill } from "@/components/shell/ui";
 import ReorderLevelsDialog, { setReorderLevels } from "@/components/inventory/ReorderLevelsDialog";
 import { InventoryKPICards, type KPIMovement } from "@/components/inventory/InventoryKPICards";
 import { CategoryBreakdown } from "@/components/inventory/CategoryBreakdown";
@@ -37,7 +36,10 @@ import RecordStockSheet, { type StockPrefill } from "@/components/inventory/Reco
 import { Switch } from "@/components/ui/switch";
 import { useInventorySettings } from "@/hooks/useInventorySettings";
 import { recordStockMovements, setProductCost } from "@/lib/stockMovements";
-import { stockStatus, stockValue } from "@/lib/stockStatus";
+import { isReorderTracked, needsReorder, stockStatus, stockValue } from "@/lib/stockStatus";
+import { fetchAll } from "@/lib/fetchAll";
+import { exportTable, type ExportFormat } from "@/lib/exportTable";
+import StockValuationDialog from "@/components/inventory/StockValuationDialog";
 import { useItemUnits } from "@/hooks/useItemUnits";
 import { allUnits, beforeUnitChange, movementQuantity, normaliseUnit, similarItems, withPurchaseEquivalent } from "@/lib/units";
 import {
@@ -45,6 +47,7 @@ import {
   STOCK_UNIT_RULE, type PackDraft,
 } from "@/components/inventory/ItemUnits";
 import { SearchableSelect } from "@/components/ui/searchable-select";
+import { todayLagos, addDays, formatDate } from "@/lib/dates";
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 interface SKU {
@@ -106,7 +109,7 @@ const EMPTY_TRANSACTIONS: Transaction[] = [];
 const EMPTY_STOCK_TAKES: StockTake[] = [];
 const EMPTY_MOVEMENTS: Movement[] = [];
 
-const todayISO = () => new Date().toISOString().slice(0, 10);
+const todayISO = () => todayLagos();
 
 type StockStatus = "all" | "low" | "out" | "archived";
 
@@ -188,8 +191,6 @@ export default function Inventory() {
     skus: SKU[];
     transactions: Transaction[];
     stockTakes: StockTake[];
-    movements: Movement[];
-    movements30d: KPIMovement[];
     pendingRequests: number;
   }
 
@@ -201,21 +202,12 @@ export default function Inventory() {
     queryKey: ["inventory-data", user?.id],
     enabled: !!user,
     queryFn: async () => {
-      const since = new Date(Date.now() - 30 * 86_400_000).toISOString().slice(0, 10);
-      const [skusRes, txRes, takesRes, moveRes, reqRes, move30Res] = await Promise.all([
+      const [skusRes, txRes, takesRes, reqRes] = await Promise.all([
         supabase.from("skus").select("*").order("name"),
         supabase.from("transactions").select("*, skus(name, unit_of_measure, category)")
           .order("created_at", { ascending: false }).limit(150),
         supabase.from("stock_takes").select("*").order("created_at", { ascending: false }).limit(10),
-        (supabase as any).from("inventory_movements")
-          .select("*, products(name, uom, category, sku_id)")
-          .order("occurred_on", { ascending: false }).order("created_at", { ascending: false })
-          .limit(1000),
         supabase.from("inventory_requests").select("id", { count: "exact", head: true }).eq("status", "pending"),
-        (supabase as any).from("inventory_movements")
-          .select("movement_type, quantity_change, unit_cost")
-          .gte("occurred_on", since)
-          .limit(10000),
       ]);
 
       if (skusRes.error) throw skusRes.error;
@@ -223,8 +215,6 @@ export default function Inventory() {
         skus: (skusRes.data || []) as SKU[],
         transactions: (txRes.data || []) as Transaction[],
         stockTakes: (takesRes.data || []) as StockTake[],
-        movements: ((moveRes as any).data || []) as Movement[],
-        movements30d: ((move30Res as any).data || []) as KPIMovement[],
         pendingRequests: reqRes.count ?? 0,
       };
     },
@@ -233,7 +223,48 @@ export default function Inventory() {
   const skus = inventoryData?.skus ?? EMPTY_SKUS;
   const transactions = inventoryData?.transactions ?? EMPTY_TRANSACTIONS;
   const stockTakes = inventoryData?.stockTakes ?? EMPTY_STOCK_TAKES;
-  const movements = inventoryData?.movements ?? EMPTY_MOVEMENTS;
+
+  // ── Movements: one page at a time, filtered by the database ──────────────────
+  // The list used to load the latest 1,000 movements and filter them in the
+  // browser, so anything older could not be found. Now the type, item and date
+  // filters go into the query and only the page on screen is fetched.
+  const MOVEMENT_PAGE_SIZE = 25;
+  const [movementPage, setMovementPage] = useState(1);
+  useEffect(() => { setMovementPage(1); }, [movementFilter, movementItem, movementFrom, movementTo]);
+  const movementQuery = useQuery<{ rows: Movement[]; total: number }>({
+    queryKey: ["inventory-movements", movementFilter, movementItem, movementFrom, movementTo, movementPage],
+    enabled: !!user && activeTab === "movements",
+    placeholderData: keepPreviousData,
+    queryFn: async () => {
+      const from = (movementPage - 1) * MOVEMENT_PAGE_SIZE;
+      // An item filter needs an inner join, or movements of other items come back with no product.
+      let q = (supabase as any).from("inventory_movements")
+        .select(`*, products${movementItem ? "!inner" : ""}(name, uom, category, sku_id)`, { count: "exact" });
+      if (movementFilter !== "all") q = q.eq("movement_type", movementFilter);
+      if (movementItem) q = q.eq("products.sku_id", movementItem);
+      if (movementFrom) q = q.gte("occurred_on", movementFrom);
+      if (movementTo) q = q.lte("occurred_on", movementTo);
+      const { data, error, count } = await q
+        .order("occurred_on", { ascending: false }).order("created_at", { ascending: false }).order("id", { ascending: false })
+        .range(from, from + MOVEMENT_PAGE_SIZE - 1);
+      if (error) throw error;
+      return { rows: (data ?? []) as Movement[], total: count ?? (data ?? []).length };
+    },
+  });
+  const movements = movementQuery.data?.rows ?? EMPTY_MOVEMENTS;
+  const movementTotal = movementQuery.data?.total ?? 0;
+
+  // ── Analytics: the last 30 days of movements, loaded only on that tab ────────
+  const { data: movements30d } = useQuery<KPIMovement[]>({
+    queryKey: ["inventory-movements-30d", todayLagos()],
+    enabled: !!user && activeTab === "analytics",
+    staleTime: 2 * 60_000,
+    queryFn: async () => fetchAll<KPIMovement>((from, to) => (supabase as any).from("inventory_movements")
+      .select("id, movement_type, quantity_change, unit_cost, occurred_on, created_at, product_id, products(name, category, sku_id)")
+      .gte("occurred_on", addDays(todayLagos(), -30))
+      .order("id")
+      .range(from, to)),
+  });
   const pendingRequests = inventoryData?.pendingRequests ?? 0;
 
   const { data: profiles = [] } = useQuery<{ user_id: string; full_name: string | null }[]>({
@@ -254,6 +285,7 @@ export default function Inventory() {
 
   const fetchData = async () => {
     refetchUnits();
+    if (activeTab === "movements") movementQuery.refetch();
     const { error } = await refetch();
     if (error) {
       console.error("Error fetching data:", error);
@@ -456,53 +488,46 @@ export default function Inventory() {
 
   const negativeSkus = useMemo(() => activeSkus.filter(s => Number(s.stock_quantity) < 0), [activeSkus]);
 
-  const filteredMovements = useMemo(() => movements.filter(m =>
-    (movementFilter === "all" || m.movement_type === movementFilter)
-    && (!movementItem || m.products?.sku_id === movementItem)
-    && (!movementFrom || m.occurred_on >= movementFrom)
-    && (!movementTo || m.occurred_on <= movementTo)),
-    [movements, movementFilter, movementItem, movementFrom, movementTo]);
   const movementFiltersOn = movementFilter !== "all" || !!movementItem || !!movementFrom || !!movementTo;
   const itemOptions = useMemo(() => skus.map(s => ({ value: s.id, label: s.name })), [skus]);
 
   const itemPages = usePagination(filteredSKUs, 25);
-  const movementPages = usePagination(filteredMovements, 25);
 
   const showList = (s: StockStatus) => { setActiveTab("items"); setStatus(s); };
 
-  const exportInventoryReport = () => {
-    const totalUnits = skus.reduce((s, it) => s + Number(it.stock_quantity), 0);
-    const totalValue = skus.reduce((s, it) => s + Number(it.stock_quantity) * Number(it.cost_per_unit || 0), 0);
-    const lowStock = skus.filter(s => s.stock_quantity <= s.reorder_level);
-    const lines: string[] = [
-      "Inventory Report",
-      `Generated,${format(new Date(), "yyyy-MM-dd HH:mm")}`,
-      "",
-      "Summary,Value",
-      `Distinct Items,${skus.length}`,
-      `Total Units,${totalUnits}`,
-      `Total Stock Value (NGN),${totalValue.toFixed(2)}`,
-      `Low Stock Items,${lowStock.length}`,
-      "",
-      "Item,Category,UoM,Quantity,Reorder Level,Cost/Unit,Stock Value,Status",
-    ];
-    skus.forEach((it) => {
-      const value = Number(it.stock_quantity) * Number(it.cost_per_unit || 0);
-      const status = it.stock_quantity <= 0 ? "OUT OF STOCK" : it.stock_quantity <= it.reorder_level ? "LOW STOCK" : "OK";
-      lines.push([
-        it.name, getCategoryLabel(it.category), it.unit_of_measure,
-        String(it.stock_quantity), String(it.reorder_level),
-        Number(it.cost_per_unit || 0).toFixed(2), value.toFixed(2), status,
-      ].map((c) => `"${String(c).replace(/"/g, '""')}"`).join(","));
-    });
-    const blob = new Blob([lines.join("\n")], { type: "text/csv" });
-    const url = window.URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `inventory-report-${format(new Date(), "yyyy-MM-dd")}.csv`;
-    a.click();
-    window.URL.revokeObjectURL(url);
-    toast({ title: `Inventory report exported · ${skus.length} items · ${formatNairaCompact(totalValue)}` });
+  // The stock list as PDF, Excel or CSV. Archived items are left out, and the
+  // status column uses the one shared rule (an item with no reorder level is
+  // never "low").
+  const [showValuation, setShowValuation] = useState(false);
+  const resetAtOf = useCallback((id: string) => unitsBySku.get(id)?.resetAt, [unitsBySku]);
+  const exportStockList = async (fmt: ExportFormat) => {
+    const statusOf = (it: SKU) => {
+      const st = stockState(it);
+      return st === "negative" ? "Below zero" : st === "out" ? "Out of stock" : st === "low" ? "Running low" : "In stock";
+    };
+    const valueOf = (it: SKU) => Math.max(Number(it.stock_quantity), 0) * Number(it.cost_per_unit || 0);
+    try {
+      await exportTable<SKU>(fmt, {
+        title: "Stock list",
+        subtitle: `${activeSkus.length} items. Stock value ${formatNairaCompact(counts.value)}. ${activeSkus.filter(needsReorder).length} to reorder.`,
+        fileName: `stock-list-${todayLagos()}`,
+        columns: [
+          { header: "Item", value: (it) => it.name, width: 3 },
+          { header: "Category", value: (it) => getCategoryLabel(it.category), width: 2 },
+          { header: "Unit", value: (it) => it.unit_of_measure },
+          { header: "On hand", value: (it) => Number(it.stock_quantity), kind: "number" },
+          { header: "Reorder at", value: (it) => (isReorderTracked(it) ? Number(it.reorder_level) : ""), kind: "number" },
+          { header: "Cost per unit", value: (it) => Number(it.cost_per_unit || 0), kind: "money" },
+          { header: "Value", value: valueOf, kind: "money" },
+          { header: "Status", value: statusOf, width: 2 },
+        ],
+        rows: activeSkus,
+        footer: ["Total", "", "", "", "", "", counts.value, ""],
+      });
+      toast({ title: `Stock list exported · ${activeSkus.length} items` });
+    } catch (e: any) {
+      toast({ title: "Export failed", description: e?.message ?? "The file could not be made. Try again.", variant: "destructive" });
+    }
   };
 
   // ── Items table columns ──────────────────────────────────────────────────────
@@ -542,7 +567,9 @@ export default function Inventory() {
     { key: "status", header: "Status", cell: statusPill },
     {
       key: "reorder", header: "Reorder at", align: "right", hideOnMobile: true,
-      cell: (sku) => <span className="tabular-nums text-muted-foreground">{qty(sku.reorder_level)} {sku.unit_of_measure}</span>,
+      cell: (sku) => isReorderTracked(sku)
+        ? <span className="tabular-nums text-muted-foreground">{qty(sku.reorder_level)} {sku.unit_of_measure}</span>
+        : <span className="text-xs text-muted-foreground">Not set</span>,
     },
     {
       key: "value", header: "Value", align: "right", hideOnMobile: true,
@@ -639,7 +666,7 @@ export default function Inventory() {
     },
     {
       key: "date", header: "Date",
-      cell: (m) => <span className="text-sm text-muted-foreground">{format(new Date(m.occurred_on), "d MMM yyyy")}</span>,
+      cell: (m) => <span className="text-sm text-muted-foreground">{formatDate(m.occurred_on)}</span>,
     },
     {
       key: "note", header: "Note", hideOnMobile: true,
@@ -694,8 +721,19 @@ export default function Inventory() {
               <DropdownMenuItem onClick={() => setShowDaily(true)}>
                 <CalendarDays className="mr-2 h-4 w-4" />Daily report
               </DropdownMenuItem>
-              <DropdownMenuItem onClick={exportInventoryReport}>
-                <Download className="mr-2 h-4 w-4" />Export stock list (CSV)
+              <DropdownMenuSeparator />
+              <DropdownMenuLabel className="text-xs text-muted-foreground">Export stock list</DropdownMenuLabel>
+              <DropdownMenuItem onClick={() => exportStockList("pdf")}>
+                <Download className="mr-2 h-4 w-4" />PDF
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => exportStockList("xlsx")}>
+                <Download className="mr-2 h-4 w-4" />Excel
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => exportStockList("csv")}>
+                <Download className="mr-2 h-4 w-4" />CSV
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setShowValuation(true)}>
+                <LineChart className="mr-2 h-4 w-4" />Stock valuation
               </DropdownMenuItem>
               {(canManage || isAdmin) && <DropdownMenuSeparator />}
               {(canManage || isAdmin) && <DropdownMenuLabel className="text-xs text-muted-foreground">Setup</DropdownMenuLabel>}
@@ -720,10 +758,11 @@ export default function Inventory() {
       />
 
       <ReorderLevelsDialog open={showReorder} onOpenChange={setShowReorder} items={activeSkus} onDone={fetchData} />
+      <StockValuationDialog open={showValuation} onOpenChange={setShowValuation} items={activeSkus} resetAt={resetAtOf} />
 
       {/* ── What needs attention ── */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Tile label="Stock value" value={formatNairaCompact(counts.value)} sub={`${activeSkus.length} items in stock list`} />
+        <Tile label="Stock value" value={<Money amount={counts.value} />} sub={`${activeSkus.length} items in stock list`} />
         <Tile label="Running low" value={counts.low} tone={counts.low ? "warn" : "neutral"}
           sub={counts.low ? "Tap to see them" : "Nothing at its reorder level"}
           onClick={counts.low ? () => showList("low") : undefined} />
@@ -789,7 +828,7 @@ export default function Inventory() {
         <TabsContent value="movements" className="space-y-4">
           <p className="text-sm text-muted-foreground">
             Every stock-in, use, sale and correction, newest first, in the unit it was typed in. Tap one to open the item.
-            {movements.length >= 1000 && " Showing the latest 1,000; open an item for its full history."}
+            {movementTotal > 0 && ` ${movementTotal.toLocaleString("en-NG")} ${movementFiltersOn ? "match these filters" : "in all"}.`}
           </p>
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-[13rem_minmax(0,1fr)_auto_auto_auto] xl:items-end">
             <div className="space-y-1.5">
@@ -824,14 +863,18 @@ export default function Inventory() {
           </div>
           <ResponsiveTable
             columns={movementColumns}
-            data={movementPages.pageData}
+            data={movements}
             rowKey={(m) => m.id}
             onRowClick={(m) => m.products?.sku_id && navigate(`/business/inventory/item/${m.products.sku_id}`)}
             mobileSubtitle={(m) => m.note || undefined}
-            emptyState={<EmptyState icon={History} tone="neutral" title={movementFiltersOn ? "No movements match these filters" : "No movements yet"} body={movementFiltersOn ? undefined : "Recorded stock will appear here."} />}
+            emptyState={movementQuery.isError
+              ? <EmptyState icon={History} tone="neutral" title="Movements could not be loaded" body="Check the connection and try again." />
+              : movementQuery.isPending
+                ? <EmptyState icon={History} tone="neutral" title="Loading movements" />
+                : <EmptyState icon={History} tone="neutral" title={movementFiltersOn ? "No movements match these filters" : "No movements yet"} body={movementFiltersOn ? undefined : "Recorded stock will appear here."} />}
           />
-          <TablePagination page={movementPages.page} pageCount={movementPages.pageCount} total={movementPages.total}
-            pageSize={movementPages.pageSize} onPageChange={movementPages.setPage} />
+          <TablePagination page={movementPage} pageCount={Math.max(1, Math.ceil(movementTotal / MOVEMENT_PAGE_SIZE))} total={movementTotal}
+            pageSize={MOVEMENT_PAGE_SIZE} onPageChange={setMovementPage} />
         </TabsContent>
 
         {/* ── Stock take ── */}
@@ -843,13 +886,14 @@ export default function Inventory() {
 
         {/* ── Analytics ── */}
         <TabsContent value="analytics" className="space-y-6">
-          <InventoryKPICards skus={activeSkus} transactions={transactions} movements30d={inventoryData?.movements30d} />
+          <InventoryKPICards skus={activeSkus} transactions={transactions} movements30d={movements30d} />
           <div className="grid gap-6 lg:grid-cols-3">
             <div className="lg:col-span-2"><UsageAnalytics
               // Entries from before an item's unit change or opening count
               // were in mixed units; they stay out of usage figures.
-              transactions={transactions.filter(t => !beforeUnitChange(t.created_at, unitsBySku.get(t.sku_id)?.resetAt))}
-              skus={skus} /></div>
+              movements={(movements30d ?? []).filter((m: any) =>
+                !beforeUnitChange(m.created_at, unitsBySku.get(m.products?.sku_id)?.resetAt)) as any}
+              /></div>
             <CategoryBreakdown skus={activeSkus} />
           </div>
         </TabsContent>

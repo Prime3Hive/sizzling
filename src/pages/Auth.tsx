@@ -8,6 +8,7 @@ import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/integrations/supabase/client';
 import { Turnstile } from '@marsidev/react-turnstile';
 import type { TurnstileInstance } from '@marsidev/react-turnstile';
+import { TURNSTILE_SITE_KEY } from '@/config/turnstile';
 import {
   Eye, EyeOff, Mail, Lock, User, ChevronLeft, CheckCircle2,
 } from 'lucide-react';
@@ -23,8 +24,32 @@ const rateLimitMessage = (msg: string) => {
   return 'Too many email requests. Please wait a few minutes before trying again.';
 };
 
-const TURNSTILE_SITE_KEY =
-  import.meta.env.VITE_CLOUDFLARE_TURNSTILE_SITE_KEY || '1x00000000000000000000AA';
+// The bot check. With no usable site key (a production build without
+// VITE_TURNSTILE_SITE_KEY) it draws a configuration message and never yields a
+// token, so every submit button on this page stays disabled.
+const BotCheck = React.forwardRef<TurnstileInstance, { onToken: (token: string) => void }>(
+  ({ onToken }, ref) => {
+    if (!TURNSTILE_SITE_KEY) {
+      return (
+        <div role="alert" className="rounded-lg border border-destructive/40 bg-destructive/5 px-4 py-3 text-left text-xs text-destructive space-y-1">
+          <p className="font-semibold">Sign-in is not set up</p>
+          <p>The security check is not configured. Ask an administrator to set VITE_TURNSTILE_SITE_KEY and redeploy.</p>
+        </div>
+      );
+    }
+    return (
+      <Turnstile
+        ref={ref}
+        siteKey={TURNSTILE_SITE_KEY}
+        onSuccess={onToken}
+        onExpire={() => onToken('')}
+        onError={() => onToken('')}
+        options={{ theme: 'auto', size: 'flexible' }}
+      />
+    );
+  },
+);
+BotCheck.displayName = 'BotCheck';
 
 const Auth = () => {
   const [mode, setMode] = useState<AuthMode>('signin');
@@ -306,14 +331,7 @@ const Auth = () => {
                   </div>
                 </div>
 
-                <Turnstile
-                  ref={signInRef}
-                  siteKey={TURNSTILE_SITE_KEY}
-                  onSuccess={setSignInToken}
-                  onExpire={() => setSignInToken('')}
-                  onError={() => setSignInToken('')}
-                  options={{ theme: 'auto', size: 'flexible' }}
-                />
+                <BotCheck ref={signInRef} onToken={setSignInToken} />
 
                 <Button
                   type="submit"
@@ -412,14 +430,7 @@ const Auth = () => {
                   </div>
                 </div>
 
-                <Turnstile
-                  ref={signUpRef}
-                  siteKey={TURNSTILE_SITE_KEY}
-                  onSuccess={setSignUpToken}
-                  onExpire={() => setSignUpToken('')}
-                  onError={() => setSignUpToken('')}
-                  options={{ theme: 'auto', size: 'flexible' }}
-                />
+                <BotCheck ref={signUpRef} onToken={setSignUpToken} />
 
                 <Button
                   type="submit"
@@ -464,14 +475,7 @@ const Auth = () => {
                   <p>Check your spam or junk folder. The link expires after 24 hours.</p>
                 </div>
 
-                <Turnstile
-                  ref={verifyRef}
-                  siteKey={TURNSTILE_SITE_KEY}
-                  onSuccess={setVerifyToken}
-                  onExpire={() => setVerifyToken('')}
-                  onError={() => setVerifyToken('')}
-                  options={{ theme: 'auto', size: 'flexible' }}
-                />
+                <BotCheck ref={verifyRef} onToken={setVerifyToken} />
 
                 <Button
                   className="w-full h-11"
@@ -552,14 +556,7 @@ const Auth = () => {
                       </div>
                     </div>
 
-                    <Turnstile
-                      ref={resetRef}
-                      siteKey={TURNSTILE_SITE_KEY}
-                      onSuccess={setResetToken}
-                      onExpire={() => setResetToken('')}
-                      onError={() => setResetToken('')}
-                      options={{ theme: 'auto', size: 'flexible' }}
-                    />
+                    <BotCheck ref={resetRef} onToken={setResetToken} />
 
                     <Button
                       type="submit"

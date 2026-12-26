@@ -29,6 +29,7 @@ import { parseMoney, isMoneyError, formatMinor } from '@/lib/money';
 import { useExpenseCategories } from '@/hooks/useExpenseReference';
 import { MoneyInput } from '@/components/ui/money-input';
 import { formatNairaCompact } from '@/lib/currency';
+import { todayLagos } from "@/lib/dates";
 
 interface Assignment { id: string; report_type: ReportType; cadence: string; due_time: string | null; active: boolean; }
 interface Product { id: string; name: string; uom: string | null; price: number | null; }
@@ -36,7 +37,7 @@ interface CreditLineForm { kind: CreditLineKind; product_id: string; item: strin
 const emptyCreditLine = (): CreditLineForm => ({ kind: 'product', product_id: '', item: '', qty: '', amount: '' });
 type Report = StaffReportRecord;
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => todayLagos();
 
 export default function MyReports() {
   const { user } = useAuth();

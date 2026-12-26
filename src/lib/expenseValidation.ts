@@ -263,14 +263,18 @@ export function validateExpenseLine(
     errors.push({ field: 'wht', message: 'WHT cannot be more than the amount.' });
   }
 
-  // ── Receipt above the threshold ──
+  // ── Receipt, or a typed reason ──
+  // Every expense needs one of the two before it can be approved, whatever
+  // its size. At the threshold and above the wording asks for the receipt.
   const receiptPath = input.receipt_path ?? null;
   const noReceiptReason = normaliseText(input.no_receipt_reason);
-  if (amountMinor >= RECEIPT_THRESHOLD_MINOR && !receiptPath && !input.receipt_id) {
+  if (amountMinor > 0n && !receiptPath && !input.receipt_id) {
     if (noReceiptReason === '') {
       errors.push({
         field: 'receipt',
-        message: `A receipt is required at ${formatMinor(RECEIPT_THRESHOLD_MINOR)} and above. Attach it, or say why there is none.`,
+        message: amountMinor >= RECEIPT_THRESHOLD_MINOR
+          ? `A receipt is required at ${formatMinor(RECEIPT_THRESHOLD_MINOR)} and above. Attach it, or say why there is none.`
+          : 'Attach the receipt, or say why there is none.',
       });
     } else if (noReceiptReason.length < NO_RECEIPT_REASON_MIN) {
       errors.push({
@@ -329,8 +333,8 @@ export function validateExpenseLine(
       wht_minor: whtMinor,
       reference: normaliseText(input.reference) || null,
       receipt_path: receiptPath,
-      // Kept only where it is doing a job: no receipt on an expense that needs one.
-      no_receipt_reason: !receiptPath && !input.receipt_id && amountMinor >= RECEIPT_THRESHOLD_MINOR
+      // Kept only where it is doing a job: an expense with no receipt.
+      no_receipt_reason: !receiptPath && !input.receipt_id
         ? noReceiptReason
         : null,
       date,

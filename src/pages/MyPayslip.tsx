@@ -11,6 +11,7 @@ import { Wallet, Eye, Printer, ChevronRight } from "lucide-react";
 import { format } from "date-fns";
 import { formatNairaCompact } from "@/lib/currency";
 import PayslipTemplate from "@/components/PayslipTemplate";
+import { Money } from "@/components/shell/ui";
 
 interface PayrollRecord {
   id: string;
@@ -96,7 +97,7 @@ const MyPayslip = () => {
   const latestRecord = records[0];
 
   const periodLabel = (r: PayrollRecord) =>
-    `${format(new Date(r.period_start), "d MMM")} – ${format(new Date(r.period_end), "d MMM yyyy")}`;
+    `${format(new Date(r.period_start), "d MMM")} – ${format(new Date(r.period_end), "dd MMM yyyy")}`;
   const grossOf = (r: PayrollRecord) =>
     Number(r.basic_salary) + Number(r.allowances) + Number(r.commission ?? 0);
 
@@ -149,7 +150,7 @@ const MyPayslip = () => {
           <p className="mt-3 flex items-center gap-2 text-sm text-stone-300 dark:text-muted-foreground">
             <span aria-hidden className={`h-2 w-2 rounded-full ${latestRecord.status === "paid" ? "bg-emerald-400" : "bg-amber-400"}`} />
             {latestRecord.status === "paid"
-              ? `Paid${latestRecord.paid_at ? ` ${format(new Date(latestRecord.paid_at), "d MMM yyyy")}` : ""}${latestRecord.bank_name ? ` to ${latestRecord.bank_name}${latestRecord.account_number ? ` ••${latestRecord.account_number.slice(-4)}` : ""}` : ""}`
+              ? `Paid${latestRecord.paid_at ? ` ${format(new Date(latestRecord.paid_at), "dd MMM yyyy")}` : ""}${latestRecord.bank_name ? ` to ${latestRecord.bank_name}${latestRecord.account_number ? ` ••${latestRecord.account_number.slice(-4)}` : ""}` : ""}`
               : "Not paid yet"}
           </p>
           {keptPct !== null && (
@@ -174,7 +175,7 @@ const MyPayslip = () => {
         <Card>
           <CardContent className="p-4 sm:pt-5">
             <p className="text-xs font-semibold text-muted-foreground">Earned (paid)</p>
-            <p className="mt-1 font-display text-xl font-bold tabular-nums sm:text-2xl">{formatNairaCompact(totalEarned)}</p>
+            <p className="mt-1 font-display text-xl font-bold tabular-nums sm:text-2xl"><Money amount={totalEarned} /></p>
           </CardContent>
         </Card>
         <Card>

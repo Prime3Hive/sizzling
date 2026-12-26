@@ -1,3 +1,4 @@
+import { todayLagos, formatDate } from "@/lib/dates";
 // Export libraries (xlsx, docx, file-saver) are imported dynamically inside
 // each export function so their ~1MB of code never loads until first use.
 
@@ -38,7 +39,7 @@ export async function exportToExcel(supplies: NJCSupplyWithItems[]) {
     const rows: (string | number)[][] = [
       ["NJC SUPPLY INVOICE"],
       [`RE: ${supply.invoice_title || "PROVISION OF SNACKS"}`],
-      [`Invoice Date: ${new Date(supply.supply_date).toLocaleDateString()}`],
+      [`Invoice Date: ${formatDate(supply.supply_date)}`],
       [`Payment Status: ${supply.payment_status.toUpperCase()}`],
       [],
       ["DATE", "DESCRIPTION", "PER HEAD (₦)", "NO OF PERSONS", "TOTAL (₦)"],
@@ -46,7 +47,7 @@ export async function exportToExcel(supplies: NJCSupplyWithItems[]) {
 
     supply.items.forEach((item) => {
       rows.push([
-        new Date(item.item_date).toLocaleDateString(),
+        formatDate(item.item_date),
         item.description,
         item.per_head_price,
         item.number_of_persons,
@@ -73,7 +74,7 @@ export async function exportToExcel(supplies: NJCSupplyWithItems[]) {
 
   const buf = XLSX.write(wb, { bookType: "xlsx", type: "array" });
   const blob = new Blob([buf], { type: "application/octet-stream" });
-  saveAs(blob, `NJC_Supplies_${new Date().toISOString().split("T")[0]}.xlsx`);
+  saveAs(blob, `NJC_Supplies_${todayLagos()}.xlsx`);
 }
 
 export async function exportToWord(supplies: NJCSupplyWithItems[]) {
@@ -140,7 +141,7 @@ export async function exportToWord(supplies: NJCSupplyWithItems[]) {
       (item) =>
         new DocxTableRow({
           children: [
-            new Date(item.item_date).toLocaleDateString(),
+            formatDate(item.item_date),
             item.description,
             formatNaira(item.per_head_price),
             item.number_of_persons.toString(),
@@ -199,5 +200,5 @@ export async function exportToWord(supplies: NJCSupplyWithItems[]) {
 
   const doc = new Document({ sections });
   const blob = await Packer.toBlob(doc);
-  saveAs(blob, `NJC_Supplies_${new Date().toISOString().split("T")[0]}.docx`);
+  saveAs(blob, `NJC_Supplies_${todayLagos()}.docx`);
 }

@@ -3,6 +3,7 @@ import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { getCategoryColor, getCategoryLabel, INVENTORY_CATEGORIES } from "@/lib/inventoryConstants";
 import { formatNairaCompact } from "@/lib/currency";
+import { needsReorder } from "@/lib/stockStatus";
 
 interface SKU {
   id: string;
@@ -21,7 +22,8 @@ export function CategoryBreakdown({ skus }: CategoryBreakdownProps) {
   const categoryStats = INVENTORY_CATEGORIES.map(cat => {
     const items = skus.filter(sku => sku.category === cat.value);
     const totalValue = items.reduce((sum, sku) => sum + (sku.stock_quantity * sku.cost_per_unit), 0);
-    const lowStock = items.filter(sku => sku.stock_quantity <= sku.reorder_level).length;
+    // The shared rule: only items with a reorder level set can be low.
+    const lowStock = items.filter(needsReorder).length;
     
     return {
       ...cat,

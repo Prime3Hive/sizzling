@@ -50,7 +50,7 @@ export default function NJCViewDialog({ supply, open, onOpenChange, onEdit }: NJ
       </style></head><body>
       <h1>${supply.invoice_title || "PROVISION OF SNACKS"}</h1>
       <div class="meta">
-        Date: ${format(new Date(supply.supply_date), "dd MMMM yyyy")} &nbsp;|&nbsp;
+        Date: ${format(new Date(supply.supply_date), "dd MMM yyyy")} &nbsp;|&nbsp;
         Status: ${status.label} &nbsp;|&nbsp;
         SC: ${scPct}% &nbsp;|&nbsp; VAT: ${vatPct}%
       </div>
@@ -59,7 +59,7 @@ export default function NJCViewDialog({ supply, open, onOpenChange, onEdit }: NJ
         <tbody>
           ${supply.items.map(i => `
             <tr>
-              <td>${format(new Date(i.item_date), "dd/MM/yyyy")}</td>
+              <td>${format(new Date(i.item_date), "dd MMM yyyy")}</td>
               <td>${i.description}</td>
               <td>${i.per_head_price.toLocaleString("en-NG", { minimumFractionDigits: 2 })}</td>
               <td>${i.number_of_persons}</td>
@@ -87,7 +87,7 @@ export default function NJCViewDialog({ supply, open, onOpenChange, onEdit }: NJ
             <div>
               <DialogTitle className="text-xl">{supply.invoice_title || "PROVISION OF SNACKS"}</DialogTitle>
               <p className="text-sm text-muted-foreground mt-1">
-                {format(new Date(supply.supply_date), "dd MMMM yyyy")}
+                {format(new Date(supply.supply_date), "dd MMM yyyy")}
               </p>
             </div>
             <div className="flex items-center gap-2">
@@ -136,7 +136,7 @@ export default function NJCViewDialog({ supply, open, onOpenChange, onEdit }: NJ
                 <TableBody>
                   {supply.items.map((item, idx) => (
                     <TableRow key={item.id ?? idx}>
-                      <TableCell className="text-sm">{format(new Date(item.item_date), "dd/MM/yyyy")}</TableCell>
+                      <TableCell className="text-sm">{format(new Date(item.item_date), "dd MMM yyyy")}</TableCell>
                       <TableCell className="font-medium">{item.description}</TableCell>
                       <TableCell className="text-right text-sm">{formatNairaCompact(item.per_head_price)}</TableCell>
                       <TableCell className="text-right text-sm">{item.number_of_persons.toLocaleString()}</TableCell>

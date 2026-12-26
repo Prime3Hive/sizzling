@@ -24,6 +24,7 @@ import { exportPayrollRegisterPdf } from '@/lib/payrollPdf';
 import PayslipTemplate from '@/components/PayslipTemplate';
 import { Switch } from '@/components/ui/switch';
 import { computeStatutory, manualDeductions, type StatutoryResult } from '@/lib/payrollNigeria';
+import { Money } from "@/components/shell/ui";
 
 interface StaffProfile {
   id: string;
@@ -450,7 +451,7 @@ const Payroll = () => {
       r.paye ?? 0, r.pension_employee ?? 0, r.nhf ?? 0, r.other_deductions ?? r.deductions,
       r.deductions, r.net_pay, r.pension_employer ?? 0,
       r.bank_name, r.account_number, r.account_name, r.status,
-      r.paid_at ? format(new Date(r.paid_at), 'dd/MM/yyyy') : '',
+      r.paid_at ? format(new Date(r.paid_at), 'dd MMM yyyy') : '',
     ]);
     rows.push(['', '', '', '', '', '', '', 'TOTAL', totalBasic,
       filteredRecords.reduce((s, r) => s + Number(r.allowances), 0),
@@ -794,7 +795,7 @@ const Payroll = () => {
         </Card>
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-2"><CardTitle className="text-sm font-medium">Total Net Pay</CardTitle><DollarSign className="h-4 w-4 text-muted-foreground" /></CardHeader>
-          <CardContent><div className="text-2xl font-bold">{formatNairaCompact(totalNetPay)}</div><p className="text-xs text-muted-foreground">{filteredRecords.length} records</p></CardContent>
+          <CardContent><div className="text-2xl font-bold"><Money amount={totalNetPay} /></div><p className="text-xs text-muted-foreground">{filteredRecords.length} records</p></CardContent>
         </Card>
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-2"><CardTitle className="text-sm font-medium">Paid</CardTitle><CheckCircle className="h-4 w-4 text-green-600" /></CardHeader>

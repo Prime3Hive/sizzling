@@ -39,7 +39,7 @@ const RUN_TONE: Record<RunStatus, Tone> = {
   submitted: 'pending', approved: 'good', rejected: 'bad', cancelled: 'neutral', reversed: 'neutral',
 };
 
-const fmtDate = (d: string | null | undefined) => (d ? format(parseISO(d), 'd MMM yyyy') : '—');
+const fmtDate = (d: string | null | undefined) => (d ? format(parseISO(d), 'dd MMM yyyy') : '—');
 
 function ExpiryPill({ lot }: { lot: Lot }) {
   const days = daysToExpiry(lot.expires_on);
@@ -240,13 +240,13 @@ export default function Production() {
       />
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatTile label="Waiting for approval" value={pending.length}
+        <StatTile label="Waiting for approval" loading={isLoading} value={pending.length}
           sub={canApprove ? 'Open one to approve it' : 'Stock moves once approved'} />
-        <StatTile label="Produced this month" value={formatNairaCompact(approvedThisMonth.reduce((s, r) => s + Number(r.total_cost ?? 0), 0))}
+        <StatTile label="Produced this month" loading={isLoading} value={formatNairaCompact(approvedThisMonth.reduce((s, r) => s + Number(r.total_cost ?? 0), 0))}
           sub={`${approvedThisMonth.length} batch${approvedThisMonth.length === 1 ? '' : 'es'} approved`} />
-        <StatTile label="Lots in stock" value={activeLots.length}
+        <StatTile label="Lots in stock" loading={isLoading} value={activeLots.length}
           sub={formatNairaCompact(activeLots.reduce((s, l) => s + l.qty_remaining * Number(l.unit_cost ?? 0), 0))} />
-        <StatTile label="Expiring within 3 days" value={expiringSoon.length}
+        <StatTile label="Expiring within 3 days" loading={isLoading} value={expiringSoon.length}
           sub={<span className="block truncate">{expiringSoon.length ? expiringSoon.slice(0, 2).map((l) => l.lot_number).join(', ') : 'Nothing close to expiry'}</span>} />
       </div>
 
@@ -579,7 +579,7 @@ function RunPanel({ run, onClose, data, canApprove, isAdmin, userId, onDone, onE
           {run.decided_by && run.status !== 'submitted' && (
             <p className="text-xs text-muted-foreground">
               {RUN_STATUS_LABEL[run.status === 'reversed' ? 'approved' : run.status]} by {nameOf(run.decided_by)}
-              {run.decided_at && ` on ${format(parseISO(run.decided_at), 'd MMM yyyy, HH:mm')}`}
+              {run.decided_at && ` on ${format(parseISO(run.decided_at), 'dd MMM yyyy, HH:mm')}`}
             </p>
           )}
           {run.status === 'reversed' && (

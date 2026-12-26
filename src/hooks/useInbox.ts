@@ -18,6 +18,7 @@
 //   signup      approve_roles    UserManagement.tsx    (approve only; no reject there)
 
 import { useMemo } from 'react';
+import { needsReceiptReason, NO_RECEIPT_REASON_MIN_LENGTH } from '@/lib/expenseApproval';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { format, parseISO } from 'date-fns';
 import { supabase } from '@/integrations/supabase/client';
@@ -231,7 +232,7 @@ export function useInbox() {
         at: e.created_at, amount: expenseAmount(e),
         detail: null,
         fields: [
-          { label: 'Date', value: format(parseISO(e.date), 'd MMM yyyy') },
+          { label: 'Date', value: format(parseISO(e.date), 'dd MMM yyyy') },
           { label: 'Category', value: e.category || '—' },
           { label: 'Payee', value: e.payees?.name ?? e.payee_name ?? '—' },
           { label: 'Budget', value: e.budgets?.title ?? '—' },
@@ -318,7 +319,7 @@ export function useInbox() {
         fields: [
           { label: 'Run', value: r.run_number },
           { label: 'Lot', value: r.stock_lots?.lot_number ?? '—' },
-          { label: 'Produced on', value: format(parseISO(r.production_date), 'd MMM yyyy') },
+          { label: 'Produced on', value: format(parseISO(r.production_date), 'dd MMM yyyy') },
           { label: 'Batches', value: r.batches != null ? fmtQty(Number(r.batches)) : '—' },
           { label: 'Materials', value: `${r.production_run_inputs?.length ?? 0} line${r.production_run_inputs?.length === 1 ? '' : 's'}` },
           ...(expenses > 0 ? [{ label: 'Production expenses', value: formatNairaCompact(expenses) }] : []),
@@ -399,7 +400,7 @@ export function useInbox() {
         fields: [
           { label: 'From', value: format(parseISO(r.start_date), 'EEE d MMM yyyy') },
           { label: 'To', value: format(parseISO(r.end_date), 'EEE d MMM yyyy') },
-          ...(r.responded_at ? [{ label: 'Decided', value: format(parseISO(r.responded_at), 'd MMM yyyy') }] : []),
+          ...(r.responded_at ? [{ label: 'Decided', value: format(parseISO(r.responded_at), 'dd MMM yyyy') }] : []),
         ],
         href: '/staff-portal?tab=leave', canReject: false, approveLabel: '', status: r.status,
       });
@@ -410,7 +411,7 @@ export function useInbox() {
         title: e.description || 'Expense', who: 'You', whoUserId: user?.id ?? null, dept: null,
         at: e.created_at, amount: expenseAmount(e), detail: null,
         fields: [
-          { label: 'Date', value: format(parseISO(e.date), 'd MMM yyyy') },
+          { label: 'Date', value: format(parseISO(e.date), 'dd MMM yyyy') },
           { label: 'Category', value: e.category || '—' },
         ],
         href: '/staff-portal?tab=reports', canReject: false, approveLabel: '', status: e.status ?? 'approved',
@@ -459,8 +460,20 @@ export function useInbox() {
 
       switch (item.kind) {
         case 'expense': {
-          const { error } = await supabase.from('expenses')
-            .update({ status: approve ? 'approved' : 'rejected' }).eq('id', item.rowId);
+          const patch: Record<string, unknown> = { status: approve ? 'approved' : 'rejected' };
+          if (approve) {
+            // No approval without a receipt or a typed reason. The note typed
+            // here stands as the reason when the expense has neither.
+            const { data: row } = await db.from('expenses')
+              .select('receipt_path, no_receipt_reason').eq('id', item.rowId).maybeSingle();
+            if (row && needsReceiptReason(row)) {
+              if ((trimmed ?? '').length < NO_RECEIPT_REASON_MIN_LENGTH) {
+                throw new Error('This expense has no receipt. Type why there is none in the note (at least 10 characters), or attach the receipt from Expenses.');
+              }
+              patch.no_receipt_reason = trimmed;
+            }
+          }
+          const { error } = await supabase.from('expenses').update(patch as any).eq('id', item.rowId);
           if (error) throw error;
           await notify(item.whoUserId, `Expense ${approve ? 'approved' : 'rejected'}`,
             `Your expense "${item.title}" (${item.amount}) was ${approve ? 'approved' : 'rejected'}.${trimmed ? ' ' + trimmed : ''}`,
@@ -494,7 +507,7 @@ export function useInbox() {
               await db.from('notifications').insert({
                 user_id: uid,
                 title: 'Attendance published',
-                message: `Your attendance for the week of ${start ? format(parseISO(start), 'd MMM yyyy') : 'last week'} is now on your portal.`,
+                message: `Your attendance for the week of ${start ? format(parseISO(start), 'dd MMM yyyy') : 'last week'} is now on your portal.`,
                 type: 'attendance',
               });
             }

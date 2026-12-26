@@ -234,7 +234,8 @@ export default function ExpenseFormDialog({
   const budgetWarning = selectedBudget
     ? budgetAlert(nairaToMinor(selectedBudget.spent), amountMinor, nairaToMinor(selectedBudget.total_budget))
     : null;
-  const needsReceipt = amountMinor >= RECEIPT_THRESHOLD_MINOR;
+  // Every expense needs a receipt or a typed reason before it can be approved.
+  const needsReceipt = amountMinor > 0n;
 
   const needsBank = METHODS_NEEDING_BANK.has(form.paymentMethod.toLowerCase());
 

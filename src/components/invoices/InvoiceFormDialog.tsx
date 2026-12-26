@@ -13,36 +13,64 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
-import { Plus, Trash2, ShoppingCart, CalendarDays, Users, Building2 } from "lucide-react";
+import { Plus, Trash2, ShoppingCart, CalendarDays, Users, Building2, Truck, Package, FileText, FileCheck } from "lucide-react";
 import {
   type Invoice, type InvoiceFormData, type InvoiceFormItem, type InvoiceType,
-  makeBlankItem, DEFAULT_TERMS, UNITS,
+  type InvoiceDocumentKind, type InvoiceLineType,
+  makeBlankItem, DEFAULT_TERMS, UNITS, PAYMENT_TERMS,
 } from "@/types/invoices";
 import { formatNairaCompact } from "@/lib/currency";
 import CustomerPicker, { type CustomerRecord, WALK_IN } from "./CustomerPicker";
 import BankAccountPicker, { type BankAccount } from "./BankAccountPicker";
+import { todayLagos } from "@/lib/dates";
+import { computeInvoiceTotals, lineTotals, toNaira, LINE_TYPE_LABELS } from "@/lib/invoiceTotals";
+import { dateOrderProblems, daysBetween, dueDateFor } from "@/lib/invoiceAgeing";
+import { issueInvoice } from "@/lib/invoiceIssue";
 
 interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   editingInvoice?: Invoice | null;
   defaultType?: InvoiceType;
+  /** Start on a quotation or an invoice; the user can still switch. */
+  defaultKind?: InvoiceDocumentKind;
 }
 
 const TYPE_CONFIGS = {
   daily_sales: {
-    label: "Daily Sales Invoice",
+    label: "Daily sales",
     icon: ShoppingCart,
-    description: "Invoice for regular sales transactions with inventory items",
+    description: "Regular sales, with items picked from inventory",
     accentColor: "bg-blue-50 border-blue-200 text-blue-700",
   },
   event: {
-    label: "Event Invoice",
+    label: "Event",
     icon: CalendarDays,
-    description: "Invoice for events and catering services",
+    description: "Events and catering, with packages and waiters",
     accentColor: "bg-purple-50 border-purple-200 text-purple-700",
   },
 };
+
+const KIND_CONFIGS: Record<InvoiceDocumentKind, { label: string; icon: typeof FileText; description: string }> = {
+  quotation: {
+    label: "Quotation",
+    icon: FileText,
+    description: "A price offer. Nothing is posted until it is converted to an invoice.",
+  },
+  invoice: {
+    label: "Invoice",
+    icon: FileCheck,
+    description: "Issued straight away with an invoice number. It cannot be edited afterwards.",
+  },
+};
+
+/** "New daily sales invoice", "Edit event quotation". */
+const formTitle = (kind: InvoiceDocumentKind, type: InvoiceType, editing: boolean) =>
+  `${editing ? "Edit" : "New"} ${type === "event" ? "event" : "daily sales"} ${kind}`;
+
+/** True when the database has no column the form tried to write (migration not applied). */
+const isMissingColumn = (e: any) =>
+  e?.code === "PGRST204" || e?.code === "42703" || /column .* does not exist|could not find the '.*' column/i.test(e?.message ?? "");
 
 function toNum(val: string) {
   const n = parseFloat(val);
@@ -60,8 +88,10 @@ const blankForm = (type: InvoiceType): InvoiceFormData => ({
   event_date: "",
   event_venue: "",
   number_of_guests: "",
-  issue_date: new Date().toISOString().split("T")[0],
+  issue_date: todayLagos(),
   valid_until: "",
+  payment_terms_days: "0",
+  due_date: todayLagos(),
   discount_percent: "0",
   tax_percent: "7.5", // statutory VAT rate (VAT Act, Finance Act 2019)
   service_charge_percent: "0",
@@ -75,7 +105,7 @@ const blankForm = (type: InvoiceType): InvoiceFormData => ({
   bank_name: "",
 });
 
-export default function InvoiceFormDialog({ open, onOpenChange, editingInvoice, defaultType }: Props) {
+export default function InvoiceFormDialog({ open, onOpenChange, editingInvoice, defaultType, defaultKind }: Props) {
   const { user } = useAuth();
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -86,6 +116,8 @@ export default function InvoiceFormDialog({ open, onOpenChange, editingInvoice, 
   const [selectedType, setSelectedType] = useState<InvoiceType>(
     editingInvoice?.invoice_type ?? defaultType ?? "daily_sales"
   );
+  // What is being saved. An existing document keeps what it is.
+  const [docKind, setDocKind] = useState<InvoiceDocumentKind>(defaultKind ?? "quotation");
   const [form, setForm] = useState<InvoiceFormData>(blankForm(selectedType));
   const [items, setItems] = useState<InvoiceFormItem[]>([makeBlankItem()]);
   const [saving, setSaving] = useState(false);
@@ -111,6 +143,7 @@ export default function InvoiceFormDialog({ open, onOpenChange, editingInvoice, 
   useEffect(() => {
     if (editingInvoice) {
       setSelectedType(editingInvoice.invoice_type);
+      setDocKind(editingInvoice.status === "invoice" ? "invoice" : "quotation");
       setStep("form");
       // Restore the customer picker state from the invoice being edited
       const editName = editingInvoice.customer_name ?? "";
@@ -140,6 +173,9 @@ export default function InvoiceFormDialog({ open, onOpenChange, editingInvoice, 
         number_of_guests: editingInvoice.number_of_guests?.toString() ?? "",
         issue_date: editingInvoice.issue_date,
         valid_until: editingInvoice.valid_until ?? "",
+        payment_terms_days: String(editingInvoice.payment_terms_days ?? 0),
+        due_date: editingInvoice.due_date
+          ?? dueDateFor(editingInvoice.issue_date, editingInvoice.payment_terms_days ?? 0),
         discount_percent: editingInvoice.discount_percent.toString(),
         tax_percent: editingInvoice.tax_percent.toString(),
         service_charge_percent: editingInvoice.service_charge_percent.toString(),
@@ -162,15 +198,23 @@ export default function InvoiceFormDialog({ open, onOpenChange, editingInvoice, 
           total_price: it.total_price,
           product_id: it.product_id ?? "",
           sku_id: it.sku_id ?? "",
+          line_type: (it.line_type ?? "item") as InvoiceLineType,
+          discount_type: it.discount_type === "amount" ? "amount" : "percent",
+          discount_value: Number(it.discount_value ?? 0),
         })) ?? [makeBlankItem()]
       );
+      // A bank account saved on the document stays on it until another is chosen.
+      setSelectedBankId("");
     } else if (defaultType && !editingInvoice) {
       setSelectedType(defaultType);
+      setDocKind(defaultKind ?? "quotation");
       setStep("form");
       setForm(blankForm(defaultType));
       setItems([makeBlankItem()]);
+    } else if (open && !editingInvoice) {
+      setDocKind(defaultKind ?? "quotation");
     }
-  }, [editingInvoice, defaultType, open]);
+  }, [editingInvoice, defaultType, defaultKind, open]);
 
   // Reset when dialog closes — capture selectedType in a ref to avoid stale closure
   const selectedTypeRef = useRef(selectedType);
@@ -203,6 +247,12 @@ export default function InvoiceFormDialog({ open, onOpenChange, editingInvoice, 
       customer_email: customer.email,
       customer_phone: customer.phone,
       customer_address: customer.address,
+      // A customer record brings its TIN and payment terms with it.
+      ...(customer.customerId ? {
+        customer_tin: customer.tin || f.customer_tin,
+        payment_terms_days: String(customer.paymentTermsDays ?? 0),
+        due_date: f.issue_date ? dueDateFor(f.issue_date, String(customer.paymentTermsDays ?? 0)) : f.due_date,
+      } : {}),
     }));
   }, []);
 
@@ -221,11 +271,8 @@ export default function InvoiceFormDialog({ open, onOpenChange, editingInvoice, 
     setItems((prev) => {
       const updated = [...prev];
       updated[idx] = { ...updated[idx], [field]: value };
-      if (field === "quantity" || field === "unit_price") {
-        const q = Number(updated[idx].quantity) || 0;
-        const p = Number(updated[idx].unit_price) || 0;
-        updated[idx].total_price = q * p;
-      }
+      // total_price is the line's net: quantity x price, less its own discount.
+      updated[idx].total_price = toNaira(lineTotals(updated[idx]).netMinor);
       return updated;
     });
   };
@@ -241,30 +288,58 @@ export default function InvoiceFormDialog({ open, onOpenChange, editingInvoice, 
         description: product.name,
         unit_price: product.price ?? 0,
         unit: "pcs",
-        total_price: (Number(updated[idx].quantity) || 1) * (product.price ?? 0),
       };
+      updated[idx].total_price = toNaira(lineTotals(updated[idx]).netMinor);
       return updated;
     });
   };
 
-  const addItem = () => setItems((prev) => [...prev, makeBlankItem()]);
+  const addItem = (lineType: InvoiceLineType = "item") => setItems((prev) => [...prev, makeBlankItem(lineType)]);
+
+  // Dates: the due date follows the issue date and the payment terms until it
+  // is typed by hand; typing it sets the terms to match.
+  const setIssueDate = (v: string) =>
+    setForm((f) => ({ ...f, issue_date: v, due_date: v ? dueDateFor(v, f.payment_terms_days) : f.due_date }));
+  const setTerms = (v: string) =>
+    setForm((f) => ({ ...f, payment_terms_days: v, due_date: f.issue_date ? dueDateFor(f.issue_date, v) : f.due_date }));
+  const setDueDate = (v: string) =>
+    setForm((f) => ({
+      ...f,
+      due_date: v,
+      payment_terms_days: v && f.issue_date && v >= f.issue_date ? String(daysBetween(f.issue_date, v)) : f.payment_terms_days,
+    }));
   const removeItem = (idx: number) =>
     setItems((prev) => (prev.length > 1 ? prev.filter((_, i) => i !== idx) : prev));
 
   // Totals
   // Waiters are a pass-through charge: excluded from discount, service charge and VAT.
   // VAT applies to all charges (main amount + service charge), except waiters.
-  const itemsSubtotal = items.reduce((s, it) => s + (it.total_price || 0), 0);
+  // Delivery and packaging lines carry VAT but take no document discount or
+  // service charge. All of it is worked out in whole kobo by one shared
+  // function (src/lib/invoiceTotals.ts), the same one the print view and PDF use.
   const waiterTotal = form.waiter_required
-    ? (toNum(form.number_of_waiters) * toNum(form.cost_per_waiter))
+    ? toNaira(Math.round(toNum(form.number_of_waiters) * toNum(form.cost_per_waiter) * 100))
     : 0;
-  const discountAmt = (itemsSubtotal * toNum(form.discount_percent)) / 100;
-  const afterDiscount = itemsSubtotal - discountAmt;
-  const serviceAmt = (afterDiscount * toNum(form.service_charge_percent)) / 100;
-  const vatBase = afterDiscount + serviceAmt;             // main amount + service charge (no waiters)
-  const taxAmt = (vatBase * toNum(form.tax_percent)) / 100;
-  const subtotal = itemsSubtotal + waiterTotal;           // stored subtotal incl. waiters
-  const total = vatBase + taxAmt + waiterTotal;           // VAT excludes waiters; waiters added after
+  const liveLines = items.filter((it) => it.description.trim());
+  const totals = computeInvoiceTotals({
+    lines: liveLines,
+    discountPercent: form.discount_percent,
+    serviceChargePercent: selectedType === "event" ? form.service_charge_percent : 0,
+    taxPercent: form.tax_percent,
+    waiterTotal,
+  });
+  const itemsSubtotal = toNaira(totals.itemsNetMinor);
+  const discountAmt = toNaira(totals.docDiscountMinor);
+  const serviceAmt = toNaira(totals.serviceChargeMinor);
+  const taxAmt = toNaira(totals.taxMinor);
+  const subtotal = toNaira(totals.subtotalMinor);         // stored subtotal: items + charges + waiters
+  const total = toNaira(totals.totalMinor);
+  const usesLineExtras = liveLines.some((it) => it.line_type !== "item" || Number(it.discount_value) > 0);
+  const isIssuing = !editingInvoice && docKind === "invoice";
+  const dateProblems = dateOrderProblems({
+    kind: isIssuing ? "invoice" : "quotation",
+    issue_date: form.issue_date, due_date: form.due_date, valid_until: form.valid_until,
+  });
 
   const handleTypeSelect = (type: InvoiceType) => {
     setSelectedType(type);
@@ -277,6 +352,12 @@ export default function InvoiceFormDialog({ open, onOpenChange, editingInvoice, 
 
   const handleSubmit = async () => {
     if (!user) return;
+    // Only a quotation can be edited. An issued or cancelled document is locked
+    // in the database as well; this just says so before anything is sent.
+    if (editingInvoice && editingInvoice.status !== "quotation") {
+      toast({ title: "This document can no longer be edited", description: "Raise a credit note to correct an issued invoice.", variant: "destructive" });
+      return;
+    }
     if (!form.customer_name.trim()) {
       toast({ title: "Customer name is required", variant: "destructive" });
       return;
@@ -295,6 +376,10 @@ export default function InvoiceFormDialog({ open, onOpenChange, editingInvoice, 
     }
     if (items.every((it) => !it.description.trim())) {
       toast({ title: "Add at least one line item", variant: "destructive" });
+      return;
+    }
+    if (dateProblems.length > 0) {
+      toast({ title: "Check the dates", description: dateProblems.join(" "), variant: "destructive" });
       return;
     }
 
@@ -327,6 +412,9 @@ export default function InvoiceFormDialog({ open, onOpenChange, editingInvoice, 
         customer_phone: form.customer_phone.trim() || null,
         customer_address: form.customer_address.trim() || null,
         customer_tin: form.customer_tin.trim() || null,
+        // Link to the customer record when one was picked and the name was not retyped.
+        ...(selectedCustomer.customerId && selectedCustomer.name.trim().toLowerCase() === form.customer_name.trim().toLowerCase()
+          ? { customer_id: selectedCustomer.customerId } : {}),
         event_name: selectedType === "event" ? form.event_name.trim() || null : null,
         event_date: selectedType === "event" ? form.event_date || null : null,
         event_venue: selectedType === "event" ? form.event_venue.trim() || null : null,
@@ -349,7 +437,9 @@ export default function InvoiceFormDialog({ open, onOpenChange, editingInvoice, 
         issue_date: form.issue_date,
         // Left blank on a new quotation, the database gives it the standard
         // validity (14 days from the issue date).
-        valid_until: form.valid_until || null,
+        valid_until: isIssuing ? null : form.valid_until || null,
+        due_date: form.due_date,
+        payment_terms_days: Math.max(0, Math.round(toNum(form.payment_terms_days))),
         notes: form.notes.trim() || null,
         terms: form.terms.trim() || null,
         account_name: form.account_name.trim() || null,
@@ -359,12 +449,17 @@ export default function InvoiceFormDialog({ open, onOpenChange, editingInvoice, 
 
       let invoiceId: string;
       let oldItemIds: string[] = [];
+      const db = supabase as any;
+
+      // Before migration 20261226300000 there is no due_date column: save
+      // without it rather than refuse the document.
+      const { due_date: _due, payment_terms_days: _terms, ...legacyPayload } = invoicePayload;
 
       if (editingInvoice) {
-        const { error } = await supabase
-          .from("invoices")
-          .update(invoicePayload)
-          .eq("id", editingInvoice.id);
+        let { error } = await db.from("invoices").update(invoicePayload).eq("id", editingInvoice.id);
+        if (error && isMissingColumn(error)) {
+          ({ error } = await db.from("invoices").update(legacyPayload).eq("id", editingInvoice.id));
+        }
         if (error) throw error;
         invoiceId = editingInvoice.id;
 
@@ -376,11 +471,10 @@ export default function InvoiceFormDialog({ open, onOpenChange, editingInvoice, 
           .eq("invoice_id", invoiceId);
         oldItemIds = (existingItems ?? []).map((r: any) => r.id);
       } else {
-        const { data, error } = await supabase
-          .from("invoices")
-          .insert(invoicePayload)
-          .select("id")
-          .single();
+        let { data, error } = await db.from("invoices").insert(invoicePayload).select("id").single();
+        if (error && isMissingColumn(error)) {
+          ({ data, error } = await db.from("invoices").insert(legacyPayload).select("id").single());
+        }
         if (error) throw error;
         invoiceId = data.id;
       }
@@ -396,13 +490,27 @@ export default function InvoiceFormDialog({ open, onOpenChange, editingInvoice, 
           quantity: it.quantity,
           unit: it.unit,
           unit_price: it.unit_price,
-          total_price: it.total_price,
+          total_price: toNaira(lineTotals(it).netMinor),
           sort_order: idx,
+          line_type: it.line_type,
+          discount_type: Number(it.discount_value) > 0 ? it.discount_type : null,
+          discount_value: Number(it.discount_value) > 0 ? Number(it.discount_value) : 0,
+          discount_amount: toNaira(lineTotals(it).discountMinor),
         }));
 
       if (itemRows.length > 0) {
         // Insert new rows FIRST — if this fails, old rows are still intact
-        const { error: itemErr } = await supabase.from("invoice_items").insert(itemRows);
+        let { error: itemErr } = await db.from("invoice_items").insert(itemRows);
+        if (itemErr && isMissingColumn(itemErr)) {
+          // Before migration 20261226300000. Plain lines save as they always
+          // did; a discount or a charge line would lose what makes it one.
+          if (usesLineExtras) {
+            throw new Error("Line discounts and delivery or packaging lines need database migration 20261226300000_invoicing_inventory_p1. The document was saved without its lines: remove them, or apply the migration, then save again.");
+          }
+          ({ error: itemErr } = await db.from("invoice_items").insert(
+            itemRows.map(({ line_type: _t, discount_type: _d, discount_value: _v, discount_amount: _a, ...row }) => row),
+          ));
+        }
         if (itemErr) throw itemErr;
       }
 
@@ -411,48 +519,95 @@ export default function InvoiceFormDialog({ open, onOpenChange, editingInvoice, 
         await supabase.from("invoice_items").delete().in("id", oldItemIds);
       }
 
+      // A new invoice is issued the same way a quotation is converted: saved
+      // as a quotation with all its lines, then given its invoice number and
+      // status in one update. The ledger and stock triggers fire on that
+      // update, and the lines must already be there when they do.
+      let invoiceNumber: string | null = null;
+      let issueError: string | null = null;
+      if (isIssuing) {
+        try {
+          invoiceNumber = await issueInvoice({ id: invoiceId, invoice_type: selectedType }, user.id);
+        } catch (e: any) {
+          issueError = e?.message ?? "Unknown error";
+        }
+      }
+
       await queryClient.invalidateQueries({ queryKey: ["invoices"] });
-      toast({
-        title: editingInvoice ? "Quotation updated" : "Quotation created",
-        description: `${quotation_number} saved successfully.`,
-      });
+      if (issueError) {
+        toast({
+          title: "Saved as a quotation, not yet an invoice",
+          description: `${quotation_number} was saved but could not be issued: ${issueError} Open it and choose Convert to invoice to try again.`,
+          variant: "destructive",
+        });
+      } else if (invoiceNumber) {
+        toast({ title: "Invoice issued", description: `${invoiceNumber} has been issued.` });
+      } else {
+        toast({
+          title: editingInvoice ? "Quotation updated" : "Quotation created",
+          description: `${quotation_number} saved.`,
+        });
+      }
       onOpenChange(false);
     } catch (err: any) {
-      toast({ title: "Error saving quotation", description: err.message, variant: "destructive" });
+      toast({ title: "Could not save", description: err.message, variant: "destructive" });
     } finally {
       setSaving(false);
     }
   };
 
-  // ── Type selector ──
+  // ── What to create ──
   if (step === "type-select") {
+    const choice = "flex items-start gap-3 rounded-lg border-2 p-3 text-left transition-colors";
+    const on = "border-primary bg-primary/5";
+    const off = "border-border hover:bg-muted";
     return (
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>New Quotation / Invoice</DialogTitle>
-            <DialogDescription>Select the type of invoice to create:</DialogDescription>
+            <DialogTitle>New document</DialogTitle>
+            <DialogDescription>Choose what to create.</DialogDescription>
           </DialogHeader>
-          <div className="grid gap-3 mt-2">
-            {(Object.entries(TYPE_CONFIGS) as [InvoiceType, typeof TYPE_CONFIGS.event][]).map(
-              ([type, config]) => {
-                const Icon = config.icon;
+          <div className="space-y-4 mt-1">
+            <div className="space-y-2" role="radiogroup" aria-label="Document">
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Document</p>
+              {(Object.entries(KIND_CONFIGS) as [InvoiceDocumentKind, typeof KIND_CONFIGS.invoice][]).map(([kind, cfg]) => {
+                const KindIcon = cfg.icon;
                 return (
-                  <button
-                    key={type}
-                    onClick={() => handleTypeSelect(type)}
-                    className={`flex items-start gap-4 rounded-lg border-2 p-4 text-left transition-colors hover:bg-muted ${config.accentColor}`}
-                  >
-                    <Icon className="h-6 w-6 mt-0.5 shrink-0" />
-                    <div>
-                      <p className="font-semibold">{config.label}</p>
-                      <p className="text-xs mt-0.5 opacity-80">{config.description}</p>
-                    </div>
+                  <button key={kind} type="button" role="radio" aria-checked={docKind === kind}
+                    onClick={() => setDocKind(kind)} className={`${choice} w-full ${docKind === kind ? on : off}`}>
+                    <KindIcon className="h-5 w-5 mt-0.5 shrink-0" />
+                    <span>
+                      <span className="block font-semibold">{cfg.label}</span>
+                      <span className="block text-xs text-muted-foreground mt-0.5">{cfg.description}</span>
+                    </span>
                   </button>
                 );
-              }
-            )}
+              })}
+            </div>
+            <div className="space-y-2" role="radiogroup" aria-label="Type">
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Type</p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {(Object.entries(TYPE_CONFIGS) as [InvoiceType, typeof TYPE_CONFIGS.event][]).map(([type, cfg]) => {
+                  const TypeIcon = cfg.icon;
+                  return (
+                    <button key={type} type="button" role="radio" aria-checked={selectedType === type}
+                      onClick={() => setSelectedType(type)} className={`${choice} ${selectedType === type ? on : off}`}>
+                      <TypeIcon className="h-5 w-5 mt-0.5 shrink-0" />
+                      <span>
+                        <span className="block font-semibold">{cfg.label}</span>
+                        <span className="block text-xs text-muted-foreground mt-0.5">{cfg.description}</span>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           </div>
+          <DialogFooter className="mt-2 gap-2">
+            <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
+            <Button onClick={() => handleTypeSelect(selectedType)}>Continue</Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     );
@@ -469,10 +624,12 @@ export default function InvoiceFormDialog({ open, onOpenChange, editingInvoice, 
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Icon className="h-5 w-5" />
-            {editingInvoice ? "Edit Quotation" : `New ${config.label} Quotation`}
+            {formTitle(isIssuing ? "invoice" : "quotation", selectedType, !!editingInvoice)}
           </DialogTitle>
           <DialogDescription>
-            Enter the customer, line items, charges and payment details for this {config.label.toLowerCase()}.
+            {isIssuing
+              ? "Saving issues the invoice straight away: it gets an invoice number, posts to the ledger and can no longer be edited."
+              : "Enter the customer, lines, charges and payment details. A quotation can be edited until it is converted to an invoice."}
           </DialogDescription>
         </DialogHeader>
 
@@ -508,7 +665,7 @@ export default function InvoiceFormDialog({ open, onOpenChange, editingInvoice, 
             {/* Walk-in: no fields needed */}
             {selectedCustomer.id === "__walkin__" ? (
               <div className="rounded-lg border border-dashed bg-muted/30 p-3 text-sm text-muted-foreground text-center">
-                Walk-in customer — no details required
+                Walk-in customer. No details needed.
               </div>
             ) : (
               /* Any other customer: show editable fields */
@@ -551,7 +708,7 @@ export default function InvoiceFormDialog({ open, onOpenChange, editingInvoice, 
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label htmlFor="customer_tin">TIN <span className="text-muted-foreground text-xs">(corporate customers — FIRS)</span></Label>
+                  <Label htmlFor="customer_tin">TIN <span className="text-muted-foreground text-xs">(business customers, for the NRS)</span></Label>
                   <Input
                     id="customer_tin"
                     value={form.customer_tin}
@@ -623,24 +780,64 @@ export default function InvoiceFormDialog({ open, onOpenChange, editingInvoice, 
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1">
-                <Label htmlFor="issue_date">Issue Date</Label>
+                <Label htmlFor="issue_date">Issue date</Label>
                 <Input
                   id="issue_date"
                   type="date"
                   value={form.issue_date}
-                  onChange={(e) => setField("issue_date", e.target.value)}
+                  onChange={(e) => setIssueDate(e.target.value)}
                 />
               </div>
+              {!isIssuing && (
+                <div className="space-y-1">
+                  <Label htmlFor="valid_until">Quotation valid until</Label>
+                  <Input
+                    id="valid_until"
+                    type="date"
+                    min={form.issue_date || undefined}
+                    value={form.valid_until}
+                    onChange={(e) => setField("valid_until", e.target.value)}
+                  />
+                </div>
+              )}
               <div className="space-y-1">
-                <Label htmlFor="valid_until">Valid Until</Label>
+                <Label htmlFor="payment_terms">Payment terms</Label>
+                <Select
+                  value={PAYMENT_TERMS.some((t) => String(t.days) === form.payment_terms_days) ? form.payment_terms_days : "custom"}
+                  onValueChange={(v) => { if (v !== "custom") setTerms(v); }}
+                >
+                  <SelectTrigger id="payment_terms"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {PAYMENT_TERMS.map((t) => (
+                      <SelectItem key={t.days} value={String(t.days)}>{t.label}</SelectItem>
+                    ))}
+                    <SelectItem value="custom">
+                      {PAYMENT_TERMS.some((t) => String(t.days) === form.payment_terms_days)
+                        ? "Other: set the due date"
+                        : `${form.payment_terms_days} days`}
+                    </SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="due_date">Due date</Label>
                 <Input
-                  id="valid_until"
+                  id="due_date"
                   type="date"
-                  value={form.valid_until}
-                  onChange={(e) => setField("valid_until", e.target.value)}
+                  min={form.issue_date || undefined}
+                  value={form.due_date}
+                  onChange={(e) => setDueDate(e.target.value)}
+                  aria-invalid={dateProblems.length > 0}
                 />
               </div>
             </div>
+            {dateProblems.length > 0 ? (
+              <p className="mt-2 text-xs text-destructive" role="alert">{dateProblems.join(" ")}</p>
+            ) : !isIssuing && (
+              <p className="mt-2 text-xs text-muted-foreground">
+                When the quotation is converted, the due date is counted again from the invoice date.
+              </p>
+            )}
           </section>
 
           {/* ── Line Items ── */}
@@ -657,16 +854,30 @@ export default function InvoiceFormDialog({ open, onOpenChange, editingInvoice, 
                   </p>
                 )}
               </div>
-              <Button variant="outline" size="sm" onClick={addItem}>
-                <Plus className="h-3.5 w-3.5 mr-1" /> Add Row
-              </Button>
+              <div className="flex flex-wrap justify-end gap-2">
+                <Button variant="outline" size="sm" onClick={() => addItem("item")}>
+                  <Plus className="h-3.5 w-3.5 mr-1" /> Add row
+                </Button>
+                <Button variant="outline" size="sm" onClick={() => addItem("delivery")}>
+                  <Truck className="h-3.5 w-3.5 mr-1" /> Delivery
+                </Button>
+                <Button variant="outline" size="sm" onClick={() => addItem("packaging")}>
+                  <Package className="h-3.5 w-3.5 mr-1" /> Packaging
+                </Button>
+              </div>
             </div>
 
             <div className="space-y-4">
               {items.map((item, idx) => (
                 <div key={idx} className="rounded-lg border bg-muted/20 p-3 space-y-2.5">
+                  {item.line_type !== "item" && (
+                    <p className="text-xs font-semibold text-muted-foreground">
+                      {LINE_TYPE_LABELS[item.line_type]} charge
+                      <span className="font-normal"> · VAT applies; the document discount does not</span>
+                    </p>
+                  )}
                   {/* Product picker (daily_sales only) */}
-                  {!isEvent && products.length > 0 && (
+                  {!isEvent && item.line_type === "item" && products.length > 0 && (
                     <div className="space-y-1">
                       <Label className="text-xs text-muted-foreground">Pick from inventory (optional)</Label>
                       <Select
@@ -691,13 +902,13 @@ export default function InvoiceFormDialog({ open, onOpenChange, editingInvoice, 
                   <div className="grid grid-cols-12 gap-2 items-end">
                     <div className="col-span-12 sm:col-span-5 space-y-1">
                       <Label className="text-xs">
-                        {isEvent ? "Package / Service Name *" : "Description *"}
+                        {item.line_type !== "item" ? "Description *" : isEvent ? "Package / Service Name *" : "Description *"}
                       </Label>
                       <Input
                         className="h-8 text-xs"
                         value={item.description}
                         onChange={(e) => setItemField(idx, "description", e.target.value)}
-                        placeholder={isEvent ? "e.g. Full Buffet Package" : "Item description"}
+                        placeholder={item.line_type === "delivery" ? "e.g. Delivery to Wuse" : item.line_type === "packaging" ? "e.g. Takeaway packs" : isEvent ? "e.g. Full Buffet Package" : "Item description"}
                       />
                     </div>
                     <div className="col-span-4 sm:col-span-2 space-y-1">
@@ -755,8 +966,41 @@ export default function InvoiceFormDialog({ open, onOpenChange, editingInvoice, 
                     </div>
                   </div>
 
+                  {/* Line discount: a percentage or an amount off this line only */}
+                  <div className="flex flex-wrap items-end gap-2">
+                    <div className="space-y-1">
+                      <Label className="text-xs" htmlFor={`line-disc-${idx}`}>Line discount</Label>
+                      <div className="flex gap-1">
+                        <Input
+                          id={`line-disc-${idx}`}
+                          className="h-8 w-24 text-xs"
+                          type="number"
+                          min="0"
+                          max={item.discount_type === "percent" ? 100 : undefined}
+                          step="0.01"
+                          value={item.discount_value}
+                          onChange={(e) => setItemField(idx, "discount_value", Math.max(0, parseFloat(e.target.value) || 0))}
+                        />
+                        <Select value={item.discount_type} onValueChange={(v) => setItemField(idx, "discount_type", v)}>
+                          <SelectTrigger className="h-8 w-20 text-xs" aria-label="Discount as a percentage or an amount">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="percent">%</SelectItem>
+                            <SelectItem value="amount">₦</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    </div>
+                    {Number(item.discount_value) > 0 && (
+                      <p className="pb-1.5 text-xs text-muted-foreground">
+                        {formatNairaCompact(toNaira(lineTotals(item).grossMinor))} less {formatNairaCompact(toNaira(lineTotals(item).discountMinor))}
+                      </p>
+                    )}
+                  </div>
+
                   {/* Items included (event only) — flexible variety field */}
-                  {isEvent && (
+                  {isEvent && item.line_type === "item" && (
                     <div className="space-y-1">
                       <Label className="text-xs text-muted-foreground">
                         Items included in this package{" "}
@@ -845,7 +1089,7 @@ export default function InvoiceFormDialog({ open, onOpenChange, editingInvoice, 
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div className="space-y-1">
-                <Label htmlFor="discount_percent">Discount (%)</Label>
+                <Label htmlFor="discount_percent">Discount on the whole document (%)</Label>
                 <Input
                   id="discount_percent"
                   type="number"
@@ -890,10 +1134,27 @@ export default function InvoiceFormDialog({ open, onOpenChange, editingInvoice, 
                 <span className="text-muted-foreground">Items subtotal</span>
                 <span>{formatNairaCompact(itemsSubtotal)}</span>
               </div>
+              {totals.lineDiscountMinor > 0 && (
+                <p className="text-xs text-muted-foreground">
+                  After line discounts of {formatNairaCompact(toNaira(totals.lineDiscountMinor))}
+                </p>
+              )}
               {discountAmt > 0 && (
                 <div className="flex justify-between text-destructive">
                   <span>Discount ({form.discount_percent}%)</span>
                   <span>− {formatNairaCompact(discountAmt)}</span>
+                </div>
+              )}
+              {totals.deliveryMinor > 0 && (
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Delivery</span>
+                  <span>{formatNairaCompact(toNaira(totals.deliveryMinor))}</span>
+                </div>
+              )}
+              {totals.packagingMinor > 0 && (
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Packaging</span>
+                  <span>{formatNairaCompact(toNaira(totals.packagingMinor))}</span>
                 </div>
               )}
               {serviceAmt > 0 && (
@@ -904,7 +1165,7 @@ export default function InvoiceFormDialog({ open, onOpenChange, editingInvoice, 
               )}
               {taxAmt > 0 && (
                 <div className="flex justify-between">
-                  <span className="text-muted-foreground">Tax / VAT ({form.tax_percent}%) — on items &amp; service</span>
+                  <span className="text-muted-foreground">VAT ({form.tax_percent}%) on items, service and charges</span>
                   <span>{formatNairaCompact(taxAmt)}</span>
                 </div>
               )}
@@ -935,12 +1196,12 @@ export default function InvoiceFormDialog({ open, onOpenChange, editingInvoice, 
               </h3>
             </div>
             <p className="text-xs text-muted-foreground">
-              Select a registered account — the details will be printed on the invoice for client remittance.
+              Choose one of the company accounts. It is printed on the document so the customer knows where to pay.
+              Accounts are added under Admin, Bank accounts.
             </p>
 
-            {/* Picker */}
             <div className="space-y-1">
-              <Label className="text-xs text-muted-foreground">Select bank account</Label>
+              <Label className="text-xs text-muted-foreground">Bank account</Label>
               <BankAccountPicker
                 value={selectedBankId}
                 onChange={handleBankSelect}
@@ -948,56 +1209,31 @@ export default function InvoiceFormDialog({ open, onOpenChange, editingInvoice, 
               />
             </div>
 
-            {/* Preview of selected account */}
-            {selectedBankId && form.bank_name && (
-              <div className="rounded-lg border bg-muted/30 p-3 grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
-                <div>
-                  <p className="text-xs text-muted-foreground mb-0.5">Bank</p>
-                  <p className="font-semibold">{form.bank_name}</p>
-                </div>
-                <div>
-                  <p className="text-xs text-muted-foreground mb-0.5">Account No.</p>
-                  <p className="font-mono font-semibold tracking-wider">{form.account_number}</p>
-                </div>
-                <div>
-                  <p className="text-xs text-muted-foreground mb-0.5">Account Name</p>
-                  <p className="font-semibold">{form.account_name}</p>
-                </div>
-              </div>
-            )}
-
-            {/* Manual override if no account selected */}
-            {!selectedBankId && (
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="space-y-1">
-                  <Label htmlFor="bank_name" className="text-xs">Bank Name</Label>
-                  <Input
-                    id="bank_name"
-                    value={form.bank_name}
-                    onChange={(e) => setField("bank_name", e.target.value)}
-                    placeholder="e.g. GTBank"
-                    className="h-9 text-sm"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <Label htmlFor="account_number" className="text-xs">Account Number</Label>
-                  <Input
-                    id="account_number"
-                    value={form.account_number}
-                    onChange={(e) => setField("account_number", e.target.value)}
-                    placeholder="0123456789"
-                    className="h-9 text-sm"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <Label htmlFor="account_name" className="text-xs">Account Name</Label>
-                  <Input
-                    id="account_name"
-                    value={form.account_name}
-                    onChange={(e) => setField("account_name", e.target.value)}
-                    placeholder="Sizzling Spices Ltd"
-                    className="h-9 text-sm"
-                  />
+            {/* The account that will print: the one chosen, or the one already saved on this document */}
+            {(form.bank_name || form.account_number) && (
+              <div className="rounded-lg border bg-muted/30 p-3 space-y-2 text-sm">
+                {!selectedBankId && (
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-xs text-muted-foreground">Saved on this document. Choose an account above to replace it.</p>
+                    <button type="button" className="text-xs underline underline-offset-2 text-muted-foreground hover:text-foreground"
+                      onClick={() => handleBankSelect(null)}>
+                      Remove
+                    </button>
+                  </div>
+                )}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <p className="text-xs text-muted-foreground mb-0.5">Bank</p>
+                    <p className="font-semibold">{form.bank_name}</p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-muted-foreground mb-0.5">Account number</p>
+                    <p className="font-mono font-semibold tracking-wider">{form.account_number}</p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-muted-foreground mb-0.5">Account name</p>
+                    <p className="font-semibold">{form.account_name}</p>
+                  </div>
                 </div>
               </div>
             )}
@@ -1043,7 +1279,7 @@ export default function InvoiceFormDialog({ open, onOpenChange, editingInvoice, 
             Cancel
           </Button>
           <Button onClick={handleSubmit} disabled={saving}>
-            {saving ? "Saving…" : editingInvoice ? "Update Quotation" : "Save as Quotation"}
+            {saving ? "Saving…" : editingInvoice ? "Update quotation" : isIssuing ? "Issue invoice" : "Save quotation"}
           </Button>
         </DialogFooter>
       </DialogContent>

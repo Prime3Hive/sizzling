@@ -380,13 +380,13 @@ export default function Commission() {
         <div className="min-w-0 flex-1 text-sm">
           <div className="font-semibold">
             {approved
-              ? `Approved ${format(parseISO(period!.approved_at), 'd MMM yyyy')} — ${N(allocated)} accrued to ${payouts.length} staff`
+              ? `Approved ${format(parseISO(period!.approved_at), 'dd MMM yyyy')} — ${N(allocated)} accrued to ${payouts.length} staff`
               : blocker ? `${format(parseISO(`${month}-01`), 'MMMM yyyy')} is not ready to approve`
               : `${format(parseISO(`${month}-01`), 'MMMM yyyy')} is ready to approve`}
           </div>
           <div className="mt-0.5 text-muted-foreground">
             {approved
-              ? <>Journal: Dr 5120 Staff Sales Commission / Cr 2350 Commission Payable, dated {format(parseISO(period!.period_end), 'd MMM yyyy')}. Each person’s share is added to their next payroll, taxed through PAYE.</>
+              ? <>Journal: Dr 5120 Staff Sales Commission / Cr 2350 Commission Payable, dated {format(parseISO(period!.period_end), 'dd MMM yyyy')}. Each person’s share is added to their next payroll, taxed through PAYE.</>
               : blocker ?? <>Approving books {N(previewAllocated)} to 5120 Staff Sales Commission against 2350 Commission Payable.</>}
           </div>
           {approved && lateSales !== 0 && (
@@ -625,7 +625,7 @@ export default function Commission() {
                 <p>The figures are recalculated from approved sales reports and the saved criteria, then fixed for this month.</p>
                 <ul className="list-disc space-y-1 pl-5">
                   <li>Pool {N(result.totalPool)}; paid out {N(previewAllocated)} to {groups.reduce((t, g) => t + (g.perPerson > 0 ? g.staff.length : 0), 0)} staff.</li>
-                  <li>Posts Dr 5120 Staff Sales Commission / Cr 2350 Commission Payable, dated {format(parseISO(periodEnd), 'd MMM yyyy')}.</li>
+                  <li>Posts Dr 5120 Staff Sales Commission / Cr 2350 Commission Payable, dated {format(parseISO(periodEnd), 'dd MMM yyyy')}.</li>
                   <li>Each share joins that person’s next payroll, where PAYE is withheld.</li>
                 </ul>
               </div>

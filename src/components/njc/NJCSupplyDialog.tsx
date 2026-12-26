@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/table";
 import { Plus, Trash2 } from "lucide-react";
 import { formatNairaCompact } from "@/lib/currency";
+import { todayLagos } from "@/lib/dates";
 
 interface LineItem {
   id?: string;
@@ -27,6 +28,8 @@ interface SupplyFormData {
   supply_date: string;
   invoice_title: string;
   payment_status: string;
+  /** The day the money reached the bank. Asked for when the status is Paid. */
+  paid_on?: string;
   supply_details: string;
   service_charge_percent: string;
   vat_percent: string;
@@ -43,14 +46,14 @@ interface NJCSupplyDialogProps {
 }
 
 const defaultItem = (): LineItem => ({
-  item_date: new Date().toISOString().split("T")[0],
+  item_date: todayLagos(),
   description: "",
   per_head_price: "",
   number_of_persons: "",
 });
 
 export const defaultFormData = (): SupplyFormData => ({
-  supply_date: new Date().toISOString().split("T")[0],
+  supply_date: todayLagos(),
   invoice_title: "PROVISION OF SNACKS",
   payment_status: "pending",
   supply_details: "",
@@ -136,6 +139,14 @@ export default function NJCSupplyDialog({
                   </SelectContent>
                 </Select>
               </div>
+              {form.payment_status === "paid" && (
+                <div className="space-y-2">
+                  <Label htmlFor="njc-paid-on">Paid on</Label>
+                  <Input id="njc-paid-on" type="date" max={todayLagos()} min={form.supply_date}
+                    value={form.paid_on ?? ""} onChange={(e) => setForm({ ...form, paid_on: e.target.value })} required />
+                  <p className="text-xs text-muted-foreground">The day the money reached the bank.</p>
+                </div>
+              )}
               <div className="grid grid-cols-2 gap-2">
                 <div className="space-y-2">
                   <Label>SC %</Label>

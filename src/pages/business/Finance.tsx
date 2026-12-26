@@ -29,6 +29,9 @@ import {
 } from "recharts";
 import { usePagination } from "@/hooks/usePagination";
 import { useProfitAndLoss, useMoneyReceived, totalCost } from "@/hooks/useProfitAndLoss";
+import { useReceivables } from "@/hooks/useReceivables";
+import { StatValue } from "@/components/shell/ui";
+import { Skeleton } from "@/components/ui/skeleton";
 import { TablePagination } from "@/components/ui/table-pagination";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -257,7 +260,7 @@ export default function Finance() {
   // ── Queries ──────────────────────────────────────────────────────────────────
 
   // Sales in period (source of truth for sales revenue)
-  const { data: periodSales = [] } = useQuery<SaleRow[]>({
+  const { data: periodSales = [], isLoading: periodSalesLoading } = useQuery<SaleRow[]>({
     queryKey: ["fin-sales", periodStart, periodEnd],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -273,7 +276,7 @@ export default function Finance() {
   });
 
   // Expenses in period
-  const { data: periodExpenses = [] } = useQuery<ExpenseRow[]>({
+  const { data: periodExpenses = [], isLoading: periodExpensesLoading } = useQuery<ExpenseRow[]>({
     queryKey: ["fin-expenses", periodStart, periodEnd],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -289,7 +292,7 @@ export default function Finance() {
   });
 
   // Invoices issued in period (for invoice revenue)
-  const { data: periodInvoices = [] } = useQuery<InvoiceRow[]>({
+  const { data: periodInvoices = [], isLoading: periodInvoicesLoading } = useQuery<InvoiceRow[]>({
     queryKey: ["fin-invoices-period", periodStart, periodEnd],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -305,7 +308,7 @@ export default function Finance() {
   });
 
   // All outstanding invoices (unpaid/partial, any date) for receivables tab
-  const { data: outstandingInvoices = [] } = useQuery<InvoiceRow[]>({
+  const { data: outstandingInvoices = [], isLoading: outstandingInvoicesLoading } = useQuery<InvoiceRow[]>({
     queryKey: ["fin-outstanding"],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -320,7 +323,7 @@ export default function Finance() {
   });
 
   // All active budgets (overlapping with period)
-  const { data: allBudgets = [] } = useQuery<BudgetRow[]>({
+  const { data: allBudgets = [], isLoading: allBudgetsLoading } = useQuery<BudgetRow[]>({
     queryKey: ["fin-budgets"],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -333,7 +336,7 @@ export default function Finance() {
   });
 
   // All expenses (to calculate budget utilization across all time)
-  const { data: allExpenses = [] } = useQuery<ExpenseRow[]>({
+  const { data: allExpenses = [], isLoading: allExpensesLoading } = useQuery<ExpenseRow[]>({
     queryKey: ["fin-all-expenses"],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -349,6 +352,8 @@ export default function Finance() {
   // THE P&L for the period — the same ledger function the Finance overview and
   // P&L page use, so all three agree to the kobo.
   const gl = useProfitAndLoss(periodStart, periodEnd);
+  // The one receivables figure, shared with Invoices and Books Check.
+  const receivables = useReceivables();
   // The same function drives the six-month chart, so the chart and the cards agree.
   const gl6 = useProfitAndLoss(sixAgo, format(today, "yyyy-MM-dd"));
   // Every payment received in the period: sale payments, invoice payments and
@@ -356,7 +361,7 @@ export default function Finance() {
   const received = useMoneyReceived(periodStart, periodEnd);
 
   // Unpaid legacy sales (receivable that revenue recognition would otherwise leak)
-  const { data: unpaidSales = [] } = useQuery<UnpaidSaleRow[]>({
+  const { data: unpaidSales = [], isLoading: unpaidSalesLoading } = useQuery<UnpaidSaleRow[]>({
     queryKey: ["fin-unpaid-sales"],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -369,7 +374,7 @@ export default function Finance() {
   });
 
   // Finance ledger for the period (audit feed — period-filtered)
-  const { data: periodLedger = [] } = useQuery<LedgerRow[]>({
+  const { data: periodLedger = [], isLoading: periodLedgerLoading } = useQuery<LedgerRow[]>({
     queryKey: ["fin-ledger", periodStart, periodEnd],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -525,6 +530,11 @@ export default function Finance() {
     return buckets;
   }, [outstandingInvoices, salesReceivables]);
 
+  // Figures stay as placeholders until every source for the period has
+  // answered, so nothing shows ₦0.00 and then changes.
+  const loading = periodSalesLoading || periodExpensesLoading || periodInvoicesLoading || outstandingInvoicesLoading || allBudgetsLoading || allExpensesLoading || unpaidSalesLoading || periodLedgerLoading
+    || gl.isLoading || gl6.isLoading || received.isLoading;
+
   // ── KPI Card ─────────────────────────────────────────────────────────────────
 
   const KpiCard = ({
@@ -543,8 +553,10 @@ export default function Finance() {
         </div>
       </CardHeader>
       <CardContent>
-        <div className="text-xl font-bold tracking-tight">{value}</div>
-        {sub && (
+        <div className="text-xl font-bold tracking-tight whitespace-nowrap tabular-nums">
+          <StatValue loading={loading} value={value} />
+        </div>
+        {loading ? <Skeleton aria-hidden className="mt-1.5 h-3.5 w-28 max-w-full" /> : sub && (
           <p className="text-xs text-muted-foreground mt-0.5 flex items-center gap-1">
             {trend === "up"   && <ArrowUpRight  className="h-3 w-3 text-green-600" />}
             {trend === "down" && <ArrowDownRight className="h-3 w-3 text-red-600" />}
@@ -623,8 +635,10 @@ export default function Finance() {
         />
         <KpiCard
           title="Receivables"
-          value={formatNairaCompact(kpi.totalOutstanding)}
-          sub={`${kpi.receivableCount} open · ${kpi.overdueCount} overdue`}
+          value={formatNairaCompact(receivables.data?.total ?? kpi.totalOutstanding)}
+          sub={receivables.data && Math.abs(receivables.data.difference) >= 0.01
+            ? `Ledger 1100 shows ${formatNairaCompact(receivables.data.ledger)} · see Books Check`
+            : `${kpi.receivableCount} open · ${kpi.overdueCount} overdue`}
           icon={CreditCard}
           color={kpi.overdueCount > 0 ? "bg-amber-100 text-amber-700" : "bg-muted text-muted-foreground"}
           trend={kpi.overdueCount > 0 ? "down" : "neutral"}
@@ -642,7 +656,9 @@ export default function Finance() {
       </div>
 
       {/* Tabs */}
-      <Tabs defaultValue="overview">
+      {/* The tabs stay mounted while a new period loads, so the open tab is kept. */}
+      {loading && <Skeleton aria-busy="true" className="h-96 w-full rounded-xl" />}
+      <Tabs defaultValue="overview" className={loading ? "hidden" : undefined}>
         <TabsList className="flex-wrap h-auto gap-1">
           <TabsTrigger value="overview">
             <BarChart3 className="h-3.5 w-3.5 mr-1.5" />Overview

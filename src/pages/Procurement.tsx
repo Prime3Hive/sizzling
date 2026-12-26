@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import LPOSheet, { type LPO, type SourceRequest } from '@/components/procurement/LPOSheet';
 import ReceiveGoodsDialog from '@/components/procurement/ReceiveGoodsDialog';
+import { lpoStats } from '@/lib/lpoStats';
 import { generateLPOPDF, generateBlankLPOPDF, getStoredCompany, saveCompanyDetails, CompanyDetails } from '@/lib/lpo-pdf';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
@@ -172,13 +173,9 @@ export default function Procurement() {
   });
 
   // ── Derived stats ────────────────────────────────────────────────────────────
-  const stats = useMemo(() => {
-    const total = lpos.length;
-    const pending = lpos.filter(l => l.status === 'sent' || l.status === 'partially_received').length;
-    const totalValue = lpos.reduce((s, l) => s + Number(l.total_amount), 0);
-    const received = lpos.filter(l => l.status === 'received').length;
-    return { total, pending, totalValue, received };
-  }, [lpos]);
+  // Order value counts sent, partly received and received LPOs only: a draft
+  // is not an order yet and a cancelled one never will be (src/lib/lpoStats.ts).
+  const stats = useMemo(() => lpoStats(lpos), [lpos]);
 
   // ── Filtered LPOs ────────────────────────────────────────────────────────────
   const filteredLPOs = useMemo(() => {
@@ -411,6 +408,7 @@ export default function Procurement() {
         />
         <StatCard
           label="Total Order Value" value={formatNairaCompact(stats.totalValue)}
+          sub={`${stats.committed} sent or received. Drafts and cancelled left out`}
           icon={TrendingUp} color="bg-violet-500"
         />
         <StatCard
