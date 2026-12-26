@@ -13,8 +13,11 @@ import {
 } from 'lucide-react';
 import type { Module } from '@/config/modules';
 import type { Feature } from '@/config/capabilities';
+import type { CanFn } from '@/lib/access';
 
 export interface NavAccess {
+  /** The one permission check (see src/lib/access.ts). Absent only in tests, where the old rule decides. */
+  can?: CanFn;
   isAdmin: boolean;
   isManager: boolean;
   isHR: boolean;
@@ -45,6 +48,13 @@ export interface Workspace {
   tabs: NavTab[];
 }
 
+/**
+ * Ask the permission check, handing it what the old rule answers. Until the
+ * portal is switched to the new roles, that old answer is the one returned.
+ */
+export const can = (a: NavAccess, resource: string, action: string, legacy: boolean, all = false): boolean =>
+  a.can ? a.can(resource, action, legacy, all) : legacy;
+
 const approved = (a: NavAccess) => !a.isPending && (a.isAdmin || a.isManager || a.isHR || a.isEmployee);
 
 export const WORKSPACES: Workspace[] = [
@@ -55,19 +65,19 @@ export const WORKSPACES: Workspace[] = [
     icon: Users,
     tabs: [
       { label: 'Directory', to: '/people', also: ['/staff-profiles'], keywords: 'staff profiles employees',
-        show: (a) => a.isAdmin || a.isHR },
+        show: (a) => can(a, 'staff_record', 'view', a.isAdmin || a.isHR, true) },
       { label: 'Attendance', to: '/attendance', keywords: 'mark week clock',
-        show: (a) => a.canFeature('mark_attendance') },
+        show: (a) => can(a, 'attendance', 'create', a.canFeature('mark_attendance')) },
       { label: 'Payroll', to: '/payroll', keywords: 'salary pay run',
-        show: (a) => a.isAdmin },
+        show: (a) => can(a, 'payroll', 'view', a.isAdmin, true) },
       { label: 'Leave', to: '/staff-portal?tab=leave', keywords: 'holiday time off',
-        show: (a) => a.isAdmin },
+        show: (a) => can(a, 'leave', 'edit', a.isAdmin, true) },
       { label: 'Complaints', to: '/staff-portal?tab=complaints',
-        show: (a) => a.isAdmin || a.isHR },
+        show: (a) => can(a, 'complaint', 'edit', a.isAdmin || a.isHR) },
       { label: 'Performance', to: '/business/kpi', keywords: 'kpi scores targets',
-        show: (a) => a.isAdmin || a.isManager || a.isHR },
+        show: (a) => can(a, 'kpi', 'view', a.isAdmin || a.isManager || a.isHR, true) },
       { label: 'Birthdays', to: '/birthdays', keywords: 'calendar celebrations',
-        show: (a) => (a.isAdmin || a.isManager || a.isHR) },
+        show: (a) => can(a, 'kpi', 'view', a.isAdmin || a.isManager || a.isHR, true) },
     ],
   },
   {
@@ -77,30 +87,30 @@ export const WORKSPACES: Workspace[] = [
     icon: Wallet,
     tabs: [
       { label: 'Overview', to: '/finance/overview', keywords: 'dashboard profit cash receivables',
-        show: (a) => a.isAdmin },
+        show: (a) => can(a, 'financial_report', 'view', a.isAdmin, true) },
       { label: 'Expenses', to: '/expenses', keywords: 'spend receipts claims',
-        show: (a) => a.hasPermission('budgets', 'view') },
+        show: (a) => can(a, 'expense', 'view', a.hasPermission('budgets', 'view'), true) },
       { label: 'Invoices', to: '/business/invoices', keywords: 'bill customer',
-        show: (a) => a.hasPermission('invoices', 'view') },
+        show: (a) => can(a, 'invoice', 'view', a.hasPermission('invoices', 'view')) },
       { label: 'Customers', to: '/business/customers', keywords: 'customer client statement account tin',
-        show: (a) => a.hasPermission('invoices', 'view') },
+        show: (a) => can(a, 'customer', 'view', a.hasPermission('invoices', 'view')) },
       { label: 'Payments', to: '/business/payments', keywords: 'sales receipts collections',
-        show: (a) => a.hasPermission('sales', 'view') },
+        show: (a) => can(a, 'receipt', 'view', a.hasPermission('sales', 'view')) },
       { label: 'Budgets', to: '/budgets',
-        show: (a) => a.hasPermission('budgets', 'view') },
+        show: (a) => can(a, 'expense', 'view', a.hasPermission('budgets', 'view'), true) },
       { label: 'Ledger', to: '/business/finance', keywords: 'finance ledger entries',
-        show: (a) => a.hasPermission('finance', 'view') },
-      { label: 'Bank reconciliation', to: '/business/bank-reconciliation', keywords: 'bank statement match reconcile charges', show: (a) => a.hasPermission('finance', 'view') },
+        show: (a) => can(a, 'journal', 'view', a.hasPermission('finance', 'view')) },
+      { label: 'Bank reconciliation', to: '/business/bank-reconciliation', keywords: 'bank statement match reconcile charges', show: (a) => can(a, 'bank_reconciliation', 'view', a.hasPermission('finance', 'view')) },
       { label: 'Accounting', to: '/accounting', keywords: 'journal chart of accounts trial balance',
-        show: (a) => a.isAdmin },
+        show: (a) => can(a, 'journal', 'view', a.isAdmin) },
       { label: 'Reports', to: '/reports', keywords: 'finance report',
-        show: (a) => a.hasPermission('reports', 'view') },
+        show: (a) => can(a, 'financial_report', 'view', a.hasPermission('reports', 'view'), true) },
       { label: 'Profit & loss', to: '/profit-loss', keywords: 'p&l pnl income statement',
-        show: (a) => a.isAdmin },
+        show: (a) => can(a, 'financial_report', 'view', a.isAdmin, true) },
       { label: 'Commission', to: '/commission', keywords: 'sales commission target bonus incentive',
-        show: (a) => a.isAdmin },
+        show: (a) => can(a, 'commission', 'view', a.isAdmin, true) },
       { label: 'Staff reports', to: '/staff-reports', keywords: 'daily reports expense claims',
-        show: (a) => a.isAdmin },
+        show: (a) => can(a, 'expense', 'approve', a.isAdmin) },
     ],
   },
   {
@@ -112,21 +122,21 @@ export const WORKSPACES: Workspace[] = [
       { label: 'Overview', to: '/operations', also: ['/business'],
         show: (a) => approved(a) },
       { label: 'Inventory', to: '/business/inventory', also: ['/business/sku-management'], keywords: 'stock sku products',
-        show: (a) => a.hasPermission('inventory', 'view') },
+        show: (a) => can(a, 'item', 'view', a.hasPermission('inventory', 'view')) },
       { label: 'Catalogue', to: '/business/catalogue', keywords: 'menu products selling price tax vat combo bundle',
-        show: (a) => a.hasPermission('inventory', 'view') },
+        show: (a) => can(a, 'item', 'view', a.hasPermission('inventory', 'view')) },
       { label: 'Production', to: '/business/production', keywords: 'produce batch recipe lot manufacture snacks sauce',
-        show: (a) => a.hasPermission('production', 'view') },
+        show: (a) => can(a, 'production', 'view', a.hasPermission('production', 'view')) },
       { label: 'Stock requests', to: '/business/inventory-requests', keywords: 'request items',
         show: (a) => approved(a) },
       { label: 'Procurement', to: '/procurement', keywords: 'purchase orders lpo suppliers',
-        show: (a) => a.isAdmin || a.isManager },
+        show: (a) => can(a, 'purchase_order', 'view', a.isAdmin || a.isManager) },
       { label: 'Suppliers', to: '/business/suppliers', keywords: 'supplier vendor payee bank details merge',
-        show: (a) => a.isAdmin || a.isManager },
+        show: (a) => can(a, 'supplier', 'view', a.isAdmin || a.isManager || a.hasPermission('inventory', 'view')) },
       { label: 'Analytics', to: '/business/analytics', keywords: 'stock analytics',
-        show: (a) => a.hasPermission('inventory', 'view') },
+        show: (a) => can(a, 'stock_report', 'view', a.hasPermission('inventory', 'view')) },
       { label: 'NJC Supplies', to: '/njc-supplies', keywords: 'njc',
-        show: (a) => a.canFeature('njc_supplies') },
+        show: (a) => can(a, 'invoice', 'view', a.canFeature('njc_supplies'), true) },
     ],
   },
   {
@@ -138,6 +148,8 @@ export const WORKSPACES: Workspace[] = [
       { label: 'Overview', to: '/me',
         show: () => true },
       { label: 'Profile', to: '/my-profile', keywords: 'my details emergency contact',
+        show: () => true },
+      { label: 'Sign-in security', to: '/security', keywords: 'password change authenticator two factor 2fa mfa second step code',
         show: () => true },
       { label: 'Payslips', to: '/my-payslip', keywords: 'my pay salary',
         show: (a) => approved(a) },
@@ -165,15 +177,19 @@ export const WORKSPACES: Workspace[] = [
     description: 'Who can get in, what they can see, and the company’s records',
     icon: ShieldCheck,
     tabs: [
-      { label: 'Overview', to: '/admin', show: (a) => a.isAdmin },
+      { label: 'Overview', to: '/admin', show: (a) => can(a, 'user', 'view', a.isAdmin) || can(a, 'audit_log', 'view', a.isAdmin) || can(a, 'bank_account', 'view', a.isAdmin) },
       { label: 'People & access', to: '/users', also: ['/department-permissions'],
         keywords: 'users sign ups roles approve access control permissions departments',
-        show: (a) => a.isAdmin },
-      { label: 'Bank accounts', to: '/bank-accounts', show: (a) => a.isAdmin },
+        show: (a) => can(a, 'user', 'view', a.isAdmin) },
+      { label: 'Roles', to: '/roles', keywords: 'roles permissions matrix conflicts limits invite review switch stand-in delegate',
+        show: (a) => can(a, 'user', 'view', a.isAdmin) },
+      { label: 'Audit log', to: '/audit-log', keywords: 'history who changed role access approval export trail',
+        show: (a) => can(a, 'audit_log', 'view', a.isAdmin) },
+      { label: 'Bank accounts', to: '/bank-accounts', show: (a) => can(a, 'bank_account', 'view', a.isAdmin) },
       { label: 'Company files', to: '/company-files', keywords: 'documents policies',
-        show: (a) => a.isAdmin },
+        show: (a) => can(a, 'company_settings', 'configure', a.isAdmin) || can(a, 'everything', 'view', a.isAdmin) },
       { label: 'Messages', to: '/messages', keywords: 'contact form enquiries',
-        show: (a) => a.isAdmin },
+        show: (a) => can(a, 'company_settings', 'configure', a.isAdmin) },
     ],
   },
 ];

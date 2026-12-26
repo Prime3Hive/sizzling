@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
+import { ApprovalsPanel } from '@/components/approvals/ApprovalsPanel';
 import { formatNairaCompact } from '@/lib/currency';
 import { format, differenceInCalendarDays } from 'date-fns';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -235,7 +236,8 @@ export default function Procurement() {
 
   const markSent = async (lpo: LPO) => {
     const { error } = await (supabase as any).from('lpos').update({ status: 'sent' }).eq('id', lpo.id);
-    if (error) { toast({ title: 'Error', description: error.message, variant: 'destructive' }); return; }
+    // "Not approved" is the database's own sentence; show it as it is.
+    if (error) { toast({ title: 'Not sent', description: error.message, variant: 'destructive' }); return; }
     toast({ title: 'LPO marked as Sent' });
     qc.invalidateQueries({ queryKey: ['lpos'] });
   };
@@ -374,6 +376,8 @@ export default function Procurement() {
 
   return (
     <div className="flex flex-col gap-6 p-1 sm:p-4 md:p-6 max-w-7xl mx-auto">
+
+      <ApprovalsPanel kinds={['purchase_order']} title="Purchase orders waiting for approval" />
 
       {/* ── Page header ── */}
       <div className="flex flex-wrap items-center justify-between gap-4">

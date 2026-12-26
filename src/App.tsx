@@ -11,6 +11,10 @@ import * as Sentry from "@sentry/react";
 import AppShell from "./components/shell/AppShell";
 import SessionTimeoutWarning from "./components/SessionTimeoutWarning";
 import PageLoader from "./components/PageLoader";
+import NoAccess from "./components/NoAccess";
+import { SecondStepGate } from "./components/security/SecondStepGate";
+import { useNavAccess } from "./components/shell/useNavAccess";
+import { WORKSPACES, landingOf } from "./components/shell/navigation";
 
 /**
  * lazy() wrapper that survives stale deploys. When a code-split chunk fails to
@@ -79,6 +83,9 @@ const CompanyFiles      = lazy(() => import("./pages/admin/CompanyFiles"));
 const BankAccounts      = lazy(() => import("./pages/admin/BankAccounts"));
 const Messages          = lazy(() => import("./pages/admin/Messages"));
 const Accounting        = lazy(() => import("./pages/admin/Accounting"));
+const AuditLog          = lazy(() => import("./pages/admin/AuditLog"));
+const RolesAccess       = lazy(() => import("./pages/admin/RolesAccess"));
+const Security          = lazy(() => import("./pages/Security"));
 const StaffReportsAdmin = lazy(() => import("./pages/admin/StaffReportsAdmin"));
 const Contact           = lazy(() => import("./pages/Contact"));
 const PendingApproval   = lazy(() => import("./pages/PendingApproval"));
@@ -113,6 +120,15 @@ const ProtectedRoute = ({
   return <>{children}</>;
 };
 
+// /finance opens the first Finance page this person can use, as the sidebar
+// link does. With none, it says so.
+const FinanceIndex = () => {
+  const access = useNavAccess();
+  if (access.loading) return <PageLoader />;
+  const to = landingOf(WORKSPACES.find((w) => w.id === 'finance')!, access);
+  return to ? <Navigate to={to} replace /> : <NoAccess />;
+};
+
 const App = () => (
   <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
     <QueryClientProvider client={queryClient}>
@@ -129,7 +145,7 @@ const App = () => (
               <Route path="/contact" element={<Contact />} />
               {/* Public, no-login view of one invoice, opened from a secure link */}
               <Route path="/i/:token" element={<SharedInvoice />} />
-              <Route path="/" element={<AppShell />}>
+              <Route path="/" element={<SecondStepGate><AppShell /></SecondStepGate>}>
                 <Route index element={
                   <ProtectedRoute allowPending>
                     <Navigate to="/dashboard" replace />
@@ -175,20 +191,26 @@ const App = () => (
                   </ProtectedRoute>
                 } />
                 <Route path="people" element={
-                  <Can roles={['admin', 'hr']} redirect="/dashboard">
+                  <Can permission="staff_record.view" all roles={['admin', 'hr']} redirect="/dashboard">
                     <People />
                   </Can>
                 } />
                 <Route path="admin" element={
-                  <Can roles={['admin']} redirect="/dashboard">
+                  <Can permission={["user.view", "audit_log.view", "bank_account.view"]} roles={['admin']} redirect="/dashboard">
                     <AdminHub />
                   </Can>
                 } />
-                <Route path="finance" element={<Navigate to="/finance/overview" replace />} />
+                <Route path="finance" element={<ProtectedRoute><FinanceIndex /></ProtectedRoute>} />
                 <Route path="finance/overview" element={
-                  <Can roles={['admin']} redirect="/expenses">
+                  <Can permission="financial_report.view" all roles={['admin']} redirect="/expenses">
                     <Dashboard />
                   </Can>
+                } />
+                {/* Open to a login that is still waiting: a password reset must work for them too. */}
+                <Route path="security" element={
+                  <ProtectedRoute allowPending>
+                    <Security />
+                  </ProtectedRoute>
                 } />
                 <Route path="my-profile" element={
                   <ProtectedRoute allowPending>
@@ -223,142 +245,152 @@ const App = () => (
                 } />
                 {/* Module-permission-gated routes */}
                 <Route path="expenses" element={
-                  <Can module="budgets" redirect="/dashboard">
+                  <Can permission="expense.view" all module="budgets" redirect="/dashboard">
                     <Expenses />
                   </Can>
                 } />
                 <Route path="budgets" element={
-                  <Can module="budgets" redirect="/dashboard">
+                  <Can permission="expense.view" all module="budgets" redirect="/dashboard">
                     <Budgets />
                   </Can>
                 } />
                 <Route path="reports" element={
-                  <Can module="reports" redirect="/dashboard">
+                  <Can permission="financial_report.view" all module="reports" redirect="/dashboard">
                     <Reports />
                   </Can>
                 } />
                 {/* The old business hub is now Operations. */}
                 <Route path="business" element={<Navigate to="/operations" replace />} />
                 <Route path="business/inventory" element={
-                  <Can module="inventory" redirect="/dashboard">
+                  <Can permission="item.view" module="inventory" redirect="/dashboard">
                     <Inventory />
                   </Can>
                 } />
                 <Route path="business/inventory/item/:skuId" element={
-                  <Can module="inventory" redirect="/dashboard">
+                  <Can permission="item.view" module="inventory" redirect="/dashboard">
                     <InventoryItem />
                   </Can>
                 } />
                 <Route path="business/production" element={
-                  <Can module="production" redirect="/dashboard">
+                  <Can permission="production.view" module="production" redirect="/dashboard">
                     <Production />
                   </Can>
                 } />
                 {/* SKU Catalog consolidated into the single Inventory module */}
                 <Route path="business/sku-management" element={<Navigate to="/business/inventory" replace />} />
                 <Route path="business/payments" element={
-                  <Can module="sales" redirect="/dashboard">
+                  <Can permission="receipt.view" module="sales" redirect="/dashboard">
                     <Payments />
                   </Can>
                 } />
                 <Route path="business/analytics" element={
-                  <Can module="inventory" redirect="/dashboard">
+                  <Can permission="stock_report.view" module="inventory" redirect="/dashboard">
                     <Analytics />
                   </Can>
                 } />
                 <Route path="business/catalogue" element={
-                  <Can module="inventory" redirect="/dashboard">
+                  <Can permission="item.view" module="inventory" redirect="/dashboard">
                     <Catalogue />
                   </Can>
                 } />
                 <Route path="business/suppliers" element={
-                  <Can module="inventory" redirect="/dashboard">
+                  <Can permission="supplier.view" roles={['admin', 'manager']} legacyAlso="inventory" redirect="/dashboard">
                     <Suppliers />
                   </Can>
                 } />
                 <Route path="business/customers" element={
-                  <Can module="invoices" redirect="/dashboard">
+                  <Can permission="customer.view" module="invoices" redirect="/dashboard">
                     <Customers />
                   </Can>
                 } />
                 {/* :id opens that invoice over the list, so each invoice has its own link */}
                 <Route path="business/invoices/:id?" element={
-                  <Can module="invoices" redirect="/dashboard">
+                  <Can permission="invoice.view" module="invoices" redirect="/dashboard">
                     <Invoices />
                   </Can>
                 } />
                 <Route path="business/finance" element={
-                  <Can module="finance" redirect="/dashboard">
+                  <Can permission="journal.view" module="finance" redirect="/dashboard">
                     <Finance />
                   </Can>
                 } />
-                <Route path="business/bank-reconciliation" element={<Can module="finance" redirect="/dashboard"><BankReconciliation /></Can>} />
+                <Route path="business/bank-reconciliation" element={<Can permission="bank_reconciliation.view" module="finance" redirect="/dashboard"><BankReconciliation /></Can>} />
                 {/* Role-gated routes */}
                 <Route path="users" element={
-                  <Can roles={['admin']} redirect="/dashboard">
+                  <Can permission="user.view" roles={['admin']} redirect="/dashboard">
                     <UserManagement />
                   </Can>
                 } />
                 <Route path="department-permissions" element={<Navigate to="/users?tab=departments" replace />} />
                 <Route path="company-files" element={
-                  <Can roles={['admin']} redirect="/dashboard">
+                  <Can permission={["company_settings.configure", "everything.view"]} roles={['admin']} redirect="/dashboard">
                     <CompanyFiles />
                   </Can>
                 } />
                 <Route path="bank-accounts" element={
-                  <Can roles={['admin']} redirect="/dashboard">
+                  <Can permission="bank_account.view" roles={['admin']} redirect="/dashboard">
                     <BankAccounts />
                   </Can>
                 } />
                 <Route path="messages" element={
-                  <Can roles={['admin']} redirect="/dashboard">
+                  <Can permission="company_settings.configure" roles={['admin']} redirect="/dashboard">
                     <Messages />
                   </Can>
                 } />
                 <Route path="accounting" element={
-                  <Can roles={['admin']} redirect="/dashboard">
+                  <Can permission="journal.view" roles={['admin']} redirect="/dashboard">
                     <Accounting />
                   </Can>
                 } />
+                <Route path="roles" element={
+                  <Can permission="user.view" roles={['admin']} redirect="/dashboard">
+                    <RolesAccess />
+                  </Can>
+                } />
+                <Route path="audit-log" element={
+                  <Can permission="audit_log.view" roles={['admin']} redirect="/dashboard">
+                    <AuditLog />
+                  </Can>
+                } />
                 <Route path="staff-reports" element={
-                  <Can roles={['admin']} redirect="/dashboard">
+                  <Can permission="expense.approve" roles={['admin']} redirect="/dashboard">
                     <StaffReportsAdmin />
                   </Can>
                 } />
                 <Route path="staff-profiles" element={
-                  <Can roles={['admin', 'hr']} redirect="/dashboard">
+                  <Can permission="staff_record.view" all roles={['admin', 'hr']} redirect="/dashboard">
                     <StaffProfiles />
                   </Can>
                 } />
                 <Route path="njc-supplies" element={
-                  <Can roles={['admin']} redirect="/dashboard">
+                  <Can permission="invoice.view" all roles={['admin']} redirect="/dashboard">
                     <NJCSupplies />
                   </Can>
                 } />
                 <Route path="profit-loss" element={
-                  <Can roles={['admin']} redirect="/dashboard">
+                  <Can permission="financial_report.view" all roles={['admin']} redirect="/dashboard">
                     <ProfitLoss />
                   </Can>
                 } />
                 <Route path="payroll" element={
-                  <Can roles={['admin']} redirect="/dashboard">
+                  <Can permission="payroll.view" all roles={['admin']} redirect="/dashboard">
                     <Payroll />
                   </Can>
                 } />
                 <Route path="commission" element={
-                  <Can roles={['admin']} redirect="/dashboard">
+                  <Can permission="commission.view" all roles={['admin']} redirect="/dashboard">
                     <Commission />
                   </Can>
                 } />
                 {/* HR marks and submits; the page itself shows admin-only
                     approval controls to admins. */}
                 <Route path="attendance" element={
-                  <Can feature="mark_attendance" redirect="/dashboard">
+                  <Can permission="attendance.create" feature="mark_attendance" redirect="/dashboard">
                     <Attendance />
                   </Can>
                 } />
                 <Route path="procurement" element={
-                  <Can roles={['admin', 'manager']} redirect="/dashboard">
+                  <Can permission="purchase_order.view" roles={['admin', 'manager']} redirect="/dashboard">
                     <Procurement />
                   </Can>
                 } />

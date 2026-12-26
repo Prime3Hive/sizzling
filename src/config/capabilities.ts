@@ -11,11 +11,12 @@ export const FEATURES = [
   'profit_loss',          // view profit & loss report
   'njc_supplies',         // view NJC supplies page
   'approve_attendance',   // approve the weekly attendance report + answer reviews
+  // Admin
+  'manage_leave',         // approve/reject leave requests
+  'view_payroll',         // access payroll page
   // Admin + HR
   'view_all_staff',       // view full staff profiles list
-  'manage_leave',         // approve/reject leave requests
   'manage_complaints',    // handle staff complaints
-  'view_payroll',         // access payroll page
   'mark_attendance',      // mark attendance and submit the weekly report
   // Admin + Manager
   'manage_kpi',           // create/assign KPI targets
@@ -36,8 +37,11 @@ const ROLE_FEATURES: Record<AppRole, readonly Feature[]> = {
     'manage_kpi',
     'view_kpi', 'submit_requests', 'view_own_payslip', 'view_own_attendance',
   ],
+  // HR does not hold manage_leave or view_payroll: the Leave management and
+  // Payroll screens are admin-only, and a role must not be described as
+  // including what its screens refuse (fix document v2, A5).
   hr: [
-    'view_all_staff', 'manage_leave', 'manage_complaints', 'view_payroll', 'mark_attendance',
+    'view_all_staff', 'manage_complaints', 'mark_attendance',
     'view_kpi', 'submit_requests', 'view_own_payslip', 'view_own_attendance',
   ],
   manager: [

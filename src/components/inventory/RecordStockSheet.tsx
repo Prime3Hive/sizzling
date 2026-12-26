@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { SearchableSelect, type SelectOption } from '@/components/ui/searchable-select';
 import { supabase } from '@/integrations/supabase/client';
+import { useRoles } from '@/hooks/useRoles';
 import { formatNairaCompact } from '@/lib/currency';
 import { cn } from '@/lib/utils';
 import { recordStockMovements, type StockLine } from '@/lib/stockMovements';
@@ -78,6 +79,7 @@ export default function RecordStockSheet({ open, onOpenChange, skus, allowNegati
   const unitsBySku = unitsReady ? allUnitsBySku : NO_UNITS;
 
   const [mode, setMode] = useState<StockMode>('usage');
+  const { access } = useRoles();
   const [lines, setLines] = useState<Line[]>([]);
   const [priceMode, setPriceMode] = useState<'unit' | 'total'>('unit');
   const [price, setPrice] = useState('');
@@ -270,11 +272,22 @@ export default function RecordStockSheet({ open, onOpenChange, skus, allowNegati
         });
       } else {
         const c = calc(filled[0]);
-        await recordStockMovements({
-          lines: [base(c, direction === 'up' ? 1 : -1)],
-          type: 'adjustment', note: note.trim(), occurredOn: date, transactionType: 'ADJUSTMENT',
-        });
-        toast({ title: 'Correction recorded' });
+        const line = base(c, direction === 'up' ? 1 : -1);
+        if (access.mode === 'roles') {
+          // With the new roles deciding, a correction waits for someone else to approve it.
+          const { error } = await (supabase as any).rpc('request_stock_adjustment', {
+            p_lines: [line], p_note: note.trim(), p_occurred_on: date,
+            p_summary: `${direction === 'up' ? '+' : '−'}${fmtQty(c.stockQty)} ${c.stockUnit} ${c.s!.name}`,
+          });
+          if (error) throw error;
+          toast({ title: 'Correction sent for approval', description: 'Stock changes when it is approved.' });
+        } else {
+          await recordStockMovements({
+            lines: [line],
+            type: 'adjustment', note: note.trim(), occurredOn: date, transactionType: 'ADJUSTMENT',
+          });
+          toast({ title: 'Correction recorded' });
+        }
       }
       // It is saved. Empty the form and close it before anything else, so a
       // saved entry can never sit on screen ready to be recorded a second time.

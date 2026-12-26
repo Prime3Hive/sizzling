@@ -57,7 +57,10 @@ const REMITTANCE_ACCOUNTS: { code: string; agency: string; deadline: string }[] 
 
 export default function Accounting() {
   const { user } = useAuth();
-  const { isAdmin } = useRoles();
+  const { isAdmin, access } = useRoles();
+  // With the new roles deciding, a journal is prepared here and posted when
+  // someone else approves it (Inbox). Until then it posts at once, as before.
+  const journalsNeedApproval = access.mode === 'roles';
   const { toast } = useToast();
   const qc = useQueryClient();
 
@@ -297,6 +300,21 @@ export default function Accounting() {
       if (validLines.length < 2) throw new Error("Add at least two lines");
       if (!lineTotals.balanced) throw new Error("Entry must balance (debits = credits)");
 
+      if (journalsNeedApproval) {
+        const { error } = await (supabase as any).rpc("submit_journal", {
+          p_date: entryDate,
+          p_memo: entryMemo.trim(),
+          p_lines: validLines.map((l) => ({
+            code: accounts.find((a) => a.id === l.account_id)?.code,
+            debit: parseFloat(l.debit) || 0,
+            credit: parseFloat(l.credit) || 0,
+            desc: l.description.trim() || null,
+          })),
+        });
+        if (error) throw error;
+        return;
+      }
+
       const { data: entry, error: eErr } = await (supabase as any)
         .from("journal_entries")
         .insert({ entry_date: entryDate, memo: entryMemo.trim() || null, source_type: "manual", created_by: user?.id })
@@ -316,7 +334,9 @@ export default function Accounting() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["journal-entries"] });
       qc.invalidateQueries({ queryKey: ["tb-lines"] });
-      toast({ title: "Journal entry posted" });
+      toast(journalsNeedApproval
+        ? { title: "Journal sent for approval", description: "It is posted to the ledger when the Finance Manager approves it." }
+        : { title: "Journal entry posted" });
       setEntryOpen(false);
       resetEntry();
     },

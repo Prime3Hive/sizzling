@@ -17,6 +17,7 @@ import { useRoles } from "@/hooks/useRoles";
 import { useToast } from "@/hooks/use-toast";
 import { PageHeader, EmptyState } from "@/components/shell/ui";
 import { formatNairaCompact } from "@/lib/currency";
+import { logExport } from "@/lib/exportLog";
 import { formatDate, periodRange, todayLagos } from "@/lib/dates";
 
 const db = supabase as any;
@@ -266,6 +267,7 @@ export default function Customers() {
 // ── Statement of account ─────────────────────────────────────────────────────
 
 function StatementDialog({ customer, onClose }: { customer: Customer; onClose: () => void }) {
+  const { toast } = useToast();
   const year = periodRange("current-year");
   const [from, setFrom] = useState(year.start);
   const [to, setTo] = useState(todayLagos());
@@ -281,7 +283,9 @@ function StatementDialog({ customer, onClose }: { customer: Customer; onClose: (
   });
   const closing = data?.length ? Number(data[data.length - 1].balance) : 0;
 
-  const downloadCsv = () => {
+  const downloadCsv = async () => {
+    try { await logExport(`Statement of account: ${customer.name}`, "csv", data?.length); }
+    catch (e) { toast({ title: "Export failed", description: (e as Error).message, variant: "destructive" }); return; }
     const cell = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
     const lines = [
       [`Statement of account: ${customer.name}`], [`Period: ${formatDate(from)} to ${formatDate(to)}`], [],

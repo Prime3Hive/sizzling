@@ -21,7 +21,7 @@ Configure these in your Vercel project settings:
 - `VITE_SUPABASE_URL` - Your Supabase project URL
 - `VITE_SUPABASE_PUBLISHABLE_KEY` - Your Supabase anon key
 - `VITE_SUPABASE_PROJECT_ID` - Your Supabase project reference
-- `VITE_TURNSTILE_SITE_KEY` - Cloudflare Turnstile site key. Without it nobody can sign in on a production build (see "Sign-in security" below)
+- `VITE_TURNSTILE_SITE_KEY` - Cloudflare Turnstile site key. Optional for now: without it the sign-in forms run with no bot check (see "Sign-in security" below)
 
 **Optional:**
 - `VITE_SENTRY_DSN` - Sentry error tracking DSN
@@ -75,7 +75,9 @@ These are dashboard settings. None of them is in this repo, and the code cannot 
 
 The sign-in, sign-up, password reset and resend-verification forms each show a Turnstile check and send its token to Supabase Auth as `options.captchaToken`. Supabase verifies the token with Cloudflare before it accepts the request.
 
-The site key is read from `VITE_TURNSTILE_SITE_KEY` only. A production build with no key, or with one of Cloudflare's test keys (`1x00000000000000000000AA` and the like), shows "Sign-in is not set up" in place of the check and keeps every submit button disabled. The always-pass test key is used only by `npm run dev`. The old name `VITE_CLOUDFLARE_TURNSTILE_SITE_KEY` is no longer read.
+**Currently off (26 Dec 2026).** No site key is set, so the forms show no check and send no token. Sign-in is protected by Supabase's own rate limits only. Keep "Enable Captcha protection" OFF in Supabase until the steps below are done: with it on and no widget, nobody can sign in. Setting the key (steps 1 to 3) turns the check back on with no code change.
+
+The site key is read from `VITE_TURNSTILE_SITE_KEY` only. A production build with no key, or with one of Cloudflare's test keys (`1x00000000000000000000AA` and the like), runs without the check. The always-pass test key is used only by `npm run dev`. The old name `VITE_CLOUDFLARE_TURNSTILE_SITE_KEY` is no longer read.
 
 Do these in order:
 
@@ -105,6 +107,50 @@ Supabase Auth limits these itself; there is no code for it in this repo. Supabas
 - Minimum interval between emails to the same address: 60 seconds (Authentication > Sign In / Providers > Email)
 
 If only staff should ever register, also consider turning "Allow new users to sign up" OFF (Authentication > Sign In / Providers) and inviting people from Authentication > Users instead.
+
+### Disabled logins, passwords and the second sign-in step
+
+Migration `20261226600000_access_controls.sql` (fix document v2: G1, G3, G4). Apply it, then run the Verify queries at the bottom of the file. Until it is applied, Disable login, Reject, the Audit log page and the admin second-step switch show an error; everything else works as before.
+
+1. **Check the disable helper can reach Supabase Auth.** The first Verify query calls `fn_set_auth_block` on a test login and must return `{"sessions_ended": true, "sign_in_updated": true}`. If either is false, a disabled person is still refused all data and their open session closes within a minute, but the sign-in itself is not blocked: ban them by hand in Authentication > Users.
+2. **Password length.** Authentication > Sign In / Providers > Email: set "Minimum password length" to 12 and, if the plan offers it, switch on "Prevent use of leaked passwords". The forms in this repo already ask for 12 characters, but only this setting makes Supabase refuse a shorter one sent straight to the API. People who already have a shorter password keep it until they change it in Me > Sign-in security.
+3. **Password reset links** come back to `/auth`. Authentication > URL Configuration > Redirect URLs must include `https://<production domain>/auth`.
+4. **Second step for admins.** Authentication > Multi-Factor: "TOTP (App Authenticator)" must be enabled (it is by default). Then each admin sets up an authenticator app in Me > Sign-in security, and one of them switches on "Admins must use the second step". From then on the database treats an admin who signed in with a password only as a non-admin.
+5. **An admin loses their phone.** Authentication > Users > the user > remove the factor under MFA; they set up a new one at the next sign-in. If no admin can get in at all, run in the SQL editor: `UPDATE public.security_settings SET require_admin_mfa = false WHERE id = 1;`
+6. **Staff who left before this migration** keep an open login until someone disables it. The last Verify query lists them.
+
+### The twelve roles and the approval rules (fix document v2, G5 to G14)
+
+Two migrations, applied in this order after `20261226600000_access_controls.sql`:
+
+1. `20261227100000_role_model.sql`: the role tables, the one permission check, conflicts, invitations, the access review.
+2. `20261227200000_approval_engine.sql`: who may approve what, limits, stand-ins, and the new approval steps.
+
+Applying them changes almost nothing for the people using the portal. The exceptions, which take effect at once because they close holes that are open today:
+
+- An expense saved as "approved" by someone who may not approve is saved as pending.
+- A stock request can no longer be approved by its own requester, and leave cannot be created already approved.
+- Purchase orders and goods received notes can be written only by an admin, a manager, or someone with Inventory: Record. Before, any active login could.
+
+Everything else waits for the switch in **Admin > Roles > Switch-over**, which has three positions:
+
+| Position | Who decides access | Approval rules |
+|---|---|---|
+| Old model (default) | Role, department and personal settings, as today | Not applied |
+| Side-by-side run | Still the old settings | Not applied; every case the new rules would refuse is listed on the Switch-over tab |
+| New roles | The roles in Admin > Roles | Applied: a refused approval shows the reason |
+
+Order of work:
+
+1. Admin > Roles > People: give each person their roles. Record any conflict the Owner accepts, with a reason and an end date.
+2. Limits & stand-ins: confirm the three limits and name each department's head.
+3. Switch-over: mark the shared company login, then start the side-by-side run. Leave it for one pay cycle and read the list.
+4. Switch to the new roles. The button stays disabled until an Owner, a System Administrator and a Finance Manager exist and no conflict is unresolved. The person switching must hold System Administrator.
+5. Invitations: switch off "Anyone can create an account" when ready. Keep "Allow new users to sign up" ON in Supabase: the database itself refuses an address that was not invited.
+
+**If the new roles shut people out**, run in the SQL editor: `SELECT public.set_access_mode('legacy');` Everyone gets their old role back.
+
+What the new roles do not yet do is listed at the top of `20261227100000_role_model.sql` under "Known limits".
 
 ### Content-Security-Policy
 

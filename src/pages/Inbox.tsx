@@ -15,6 +15,7 @@ import { ToastAction } from '@/components/ui/toast';
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
 import { summarizeAttendance } from '@/lib/attendance';
 import { cn } from '@/lib/utils';
+import { ApprovalsPanel } from '@/components/approvals/ApprovalsPanel';
 import {
   EmptyState, FieldGrid, FilterChips, InitialsAvatar, PageHeader, StatusPill, TypeTag,
 } from '@/components/shell/ui';
@@ -154,7 +155,7 @@ function Detail({ item, view, onDecide, onBack, inSheet }: {
         {item.detail && <p className="max-w-2xl text-[15px] leading-relaxed text-foreground/85">{item.detail}</p>}
         {item.kind === 'attendance' && deciding && <AttendanceSummary weekId={item.rowId} />}
         {item.fields.length > 0 && <FieldGrid fields={item.fields} />}
-        {deciding && item.kind !== 'signup' && (
+        {deciding && (
           <div className="max-w-2xl space-y-1.5">
             <Label htmlFor="decision-note">Note to {item.who.replace(/^HR · /, '')} <span className="font-normal text-muted-foreground">(optional)</span></Label>
             <Textarea id="decision-note" value={note} onChange={(e) => setNote(e.target.value)} rows={2}
@@ -325,6 +326,7 @@ export default function Inbox() {
 
   return (
     <div className="flex flex-col gap-4 lg:h-[calc(100svh-64px-64px)] lg:gap-5">
+      {view === 'waiting' && <ApprovalsPanel />}
       <PageHeader
         className="max-lg:hidden"
         title={view === 'waiting' ? 'Inbox' : 'My requests'}

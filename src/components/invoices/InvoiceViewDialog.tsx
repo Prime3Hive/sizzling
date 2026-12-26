@@ -2,6 +2,7 @@ import { useRef, useState, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/useAuth";
+import { useRoles } from "@/hooks/useRoles";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import {
@@ -61,6 +62,10 @@ const PAYMENT_BADGE: Record<string, string> = {
 
 export default function InvoiceViewDialog({ invoice, open, onOpenChange, onEdit }: Props) {
   const { user } = useAuth();
+  const { hasPermission } = useRoles();
+  // Cancelling an issued invoice needs Full control; the database refuses it
+  // otherwise (trg_guard_invoice_cancel), so the button is not offered.
+  const canCancelIssued = hasPermission('invoices', 'update');
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const printRef = useRef<HTMLDivElement>(null);
@@ -155,11 +160,14 @@ export default function InvoiceViewDialog({ invoice, open, onOpenChange, onEdit 
   const cancelMutation = useMutation({
     mutationFn: async () => {
       if (!invoice) throw new Error("No invoice");
-      const { error } = await supabase
+      const { data, error } = await supabase
         .from("invoices")
         .update({ status: "cancelled", updated_by: user?.id ?? null })
-        .eq("id", invoice.id);
+        .eq("id", invoice.id)
+        .select("id");
       if (error) throw error;
+      // Row-level security refuses by matching no rows, without an error.
+      if (!data?.length) throw new Error("You don't have permission to cancel this document.");
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["invoices"] });
@@ -802,7 +810,7 @@ export default function InvoiceViewDialog({ invoice, open, onOpenChange, onEdit 
                     <Edit className="h-4 w-4 mr-2" aria-hidden /> Raise credit note
                   </DropdownMenuItem>
                 )}
-                {(isQuotation || (isInvoice && !hasSettlement)) && (
+                {(isQuotation || (isInvoice && !hasSettlement && canCancelIssued)) && (
                   <>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem

@@ -15,6 +15,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { useToast } from '@/hooks/use-toast';
+import { useRoles } from '@/hooks/useRoles';
 import { formatNairaCompact } from '@/lib/currency';
 import { format } from 'date-fns';
 // Heavy export libs (xlsx, file-saver, html2canvas, jspdf) are dynamically
@@ -90,6 +91,10 @@ interface PayrollRecord {
 const Payroll = () => {
   const { user } = useAuth();
   const { toast } = useToast();
+  const { isAdmin, can, access } = useRoles();
+  // New step: the Owner approves a run before it is paid. Offered to whoever may approve.
+  const canApprovePayroll = can('payroll', 'approve', isAdmin);
+  const approvalRequired = access.mode === 'roles';
   const queryClient = useQueryClient();
   const [showDialog, setShowDialog] = useState(false);
   const [editRecord, setEditRecord] = useState<PayrollRecord | null>(null);
@@ -390,6 +395,13 @@ const Payroll = () => {
     onError: (error: any) => toast({ title: 'Error', description: error.message, variant: 'destructive' }),
   });
 
+  const approvePayroll = async (ids: string[]) => {
+    const { data, error } = await (supabase as any).rpc('approve_payroll', { p_ids: ids });
+    if (error) { toast({ title: 'Could not approve', description: error.message, variant: 'destructive' }); return; }
+    toast({ title: data === 1 ? 'Payslip approved' : `${data ?? 0} payslips approved`, description: 'It can now be paid by someone other than you.' });
+    queryClient.invalidateQueries({ queryKey: ['payroll-records'] });
+  };
+
   const markPaidMutation = useMutation({
     mutationFn: async (id: string) => {
       const record = payrollRecords.find(r => r.id === id);
@@ -623,7 +635,14 @@ const Payroll = () => {
           </Button>
           {r.status === 'pending' && (
             <>
-              <Button size="sm" variant="outline" onClick={() => markPaidMutation.mutate(r.id)}><CheckCircle className="h-3 w-3 mr-1" />Pay</Button>
+              {!(r as any).approved_by && canApprovePayroll && (
+                <Button size="sm" variant="outline" onClick={() => approvePayroll([r.id])}>Approve</Button>
+              )}
+              {(!approvalRequired || (r as any).approved_by) ? (
+                <Button size="sm" variant="outline" onClick={() => markPaidMutation.mutate(r.id)}><CheckCircle className="h-3 w-3 mr-1" />Pay</Button>
+              ) : (
+                <span className="text-xs text-muted-foreground">Waiting for approval</span>
+              )}
               <Button size="sm" variant="ghost" onClick={() => { setEditRecord(r); }}><Pencil className="h-3 w-3" /></Button>
             </>
           )}

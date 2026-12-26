@@ -263,13 +263,15 @@ function useFinanceSnapshot(enabled: boolean, withPayroll: boolean) {
 
 function LeadHome() {
   const me = useMe();
-  const { isAdmin, isManager, isHR, canFeature, hasPermission } = useRoles();
+  const { isAdmin, isManager, isHR, canFeature, hasPermission, can } = useRoles();
   const { canApproveAnything, waiting, myPending } = useInbox();
-  const financials = isAdmin || isManager;
-  const fin = useFinanceSnapshot(financials, isAdmin);
+  // Company money is loaded only for people allowed to see it: nothing is
+  // fetched and then hidden.
+  const financials = can('financial_report', 'view', isAdmin || isManager, true);
+  const fin = useFinanceSnapshot(financials, can('payroll', 'view', isAdmin, true));
   const monthName = format(new Date(), 'MMMM');
 
-  const canSeeStock = isAdmin || hasPermission('inventory', 'view');
+  const canSeeStock = can('item', 'view', isAdmin || hasPermission('inventory', 'view'));
   const { data: lowStock = [] } = useQuery({
     queryKey: ['home-low-stock'],
     queryFn: async () => {

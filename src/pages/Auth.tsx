@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { MIN_PASSWORD_LENGTH, passwordProblem, signInErrorMessage } from '@/lib/signInSecurity';
 import { useAuth } from '@/hooks/useAuth';
 import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/integrations/supabase/client';
@@ -24,19 +25,14 @@ const rateLimitMessage = (msg: string) => {
   return 'Too many email requests. Please wait a few minutes before trying again.';
 };
 
-// The bot check. With no usable site key (a production build without
-// VITE_TURNSTILE_SITE_KEY) it draws a configuration message and never yields a
-// token, so every submit button on this page stays disabled.
+// The bot check is on only when a real site key is configured. Without
+// VITE_TURNSTILE_SITE_KEY it draws nothing and the forms submit without a
+// token. Temporary, until the widget is set up: see DEPLOYMENT.md.
+const BOT_CHECK_ON = Boolean(TURNSTILE_SITE_KEY);
+
 const BotCheck = React.forwardRef<TurnstileInstance, { onToken: (token: string) => void }>(
   ({ onToken }, ref) => {
-    if (!TURNSTILE_SITE_KEY) {
-      return (
-        <div role="alert" className="rounded-lg border border-destructive/40 bg-destructive/5 px-4 py-3 text-left text-xs text-destructive space-y-1">
-          <p className="font-semibold">Sign-in is not set up</p>
-          <p>The security check is not configured. Ask an administrator to set VITE_TURNSTILE_SITE_KEY and redeploy.</p>
-        </div>
-      );
-    }
+    if (!TURNSTILE_SITE_KEY) return null;
     return (
       <Turnstile
         ref={ref}
@@ -77,11 +73,39 @@ const Auth = () => {
 
   const navigate = useNavigate();
   const { signIn, signUp, user } = useAuth();
+
+  // Can anyone create an account, or only people who were invited? An
+  // invitation link (/auth?invite=name@company) opens the form with the
+  // address filled in. The database refuses any other address either way.
+  const [publicSignup, setPublicSignup] = useState(true);
+  const invited = useRef(new URLSearchParams(window.location.search).get('invite')?.trim().toLowerCase() ?? '');
+  useEffect(() => {
+    (supabase as any).rpc('fn_public_signup').then((r: any) => { if (!r.error && r.data === false) setPublicSignup(false); });
+    if (invited.current) { setMode('signup'); setEmail(invited.current); }
+  }, []);
   const { toast } = useToast();
 
   useEffect(() => {
-    if (user) navigate('/');
+    if (!user) return;
+    // Arrived from a "reset password" email: go and choose the new password.
+    let recovering = false;
+    try {
+      recovering = sessionStorage.getItem('password-recovery') === '1';
+      sessionStorage.removeItem('password-recovery');
+    } catch { /* private mode */ }
+    navigate(recovering ? '/security?reset=1' : '/');
   }, [user, navigate]);
+
+  // Signed out because the login was disabled: say so once.
+  useEffect(() => {
+    let reason: string | null = null;
+    try { reason = sessionStorage.getItem('signed-out-reason'); sessionStorage.removeItem('signed-out-reason'); } catch { /* private mode */ }
+    if (reason === 'disabled') {
+      toast({ title: 'This login has been disabled', description: 'Speak to an administrator if you think that is a mistake.', variant: 'destructive' });
+    } else if (reason === 'rejected') {
+      toast({ title: 'Your sign-up was not approved', description: 'Speak to an administrator if you think that is a mistake.', variant: 'destructive' });
+    }
+  }, [toast]);
 
   const switchMode = (m: AuthMode, keepEmail = false) => {
     setMode(m);
@@ -100,18 +124,18 @@ const Auth = () => {
 
   const handleSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!signInToken) {
+    if (BOT_CHECK_ON && !signInToken) {
       toast({ title: 'Security check required', description: 'Please complete the verification challenge.', variant: 'destructive' });
       return;
     }
     setIsLoading(true);
     try {
-      const { error } = await signIn(email, password, signInToken);
+      const { error } = await signIn(email, password, signInToken || undefined);
       if (error) {
         if (error.message?.toLowerCase().includes('email not confirmed')) {
           switchMode('verify', true);
         } else {
-          toast({ title: 'Sign in failed', description: error.message, variant: 'destructive' });
+          toast({ title: 'Sign in failed', description: signInErrorMessage(error.message), variant: 'destructive' });
           signInRef.current?.reset();
           setSignInToken('');
         }
@@ -127,7 +151,7 @@ const Auth = () => {
 
   const handleSignUp = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!signUpToken) {
+    if (BOT_CHECK_ON && !signUpToken) {
       toast({ title: 'Security check required', description: 'Please complete the verification challenge.', variant: 'destructive' });
       return;
     }
@@ -135,18 +159,23 @@ const Auth = () => {
       toast({ title: 'Passwords do not match', description: 'Please ensure both passwords are identical.', variant: 'destructive' });
       return;
     }
-    if (password.length < 6) {
-      toast({ title: 'Password too short', description: 'Password must be at least 6 characters.', variant: 'destructive' });
+    const problem = passwordProblem(password, { email });
+    if (problem) {
+      toast({ title: 'Choose a stronger password', description: problem, variant: 'destructive' });
       return;
     }
     setIsLoading(true);
     try {
-      const { error } = await signUp(email, password, fullName, signUpToken);
+      const { error } = await signUp(email, password, fullName, signUpToken || undefined);
       if (error) {
         const msg = error.message ?? '';
+        // With sign-up by invitation, the database refuses an address that was not invited.
+        const notInvited = !publicSignup && /database error|invitation/i.test(msg);
         toast({
-          title: isRateLimit(msg) ? 'Too many requests' : 'Account creation failed',
-          description: isRateLimit(msg) ? rateLimitMessage(msg) : msg,
+          title: isRateLimit(msg) ? 'Too many requests' : notInvited ? 'This address has not been invited' : 'Account creation failed',
+          description: isRateLimit(msg) ? rateLimitMessage(msg)
+            : notInvited ? 'Accounts are created by invitation. Use the exact email address your invitation was sent to, or ask an administrator to invite you.'
+            : msg,
           variant: 'destructive',
         });
         signUpRef.current?.reset();
@@ -165,14 +194,16 @@ const Auth = () => {
 
   const handleResetPassword = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!resetToken) {
+    if (BOT_CHECK_ON && !resetToken) {
       toast({ title: 'Security check required', description: 'Please complete the verification challenge.', variant: 'destructive' });
       return;
     }
     setIsLoading(true);
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: `${window.location.origin}/`,
-      captchaToken: resetToken,
+      // /auth is where the recovery session is picked up and sent on to
+      // Sign-in security to choose the new password.
+      redirectTo: `${window.location.origin}/auth`,
+      captchaToken: resetToken || undefined,
     });
     setIsLoading(false);
     resetRef.current?.reset();
@@ -190,7 +221,7 @@ const Auth = () => {
   };
 
   const handleResendVerification = async () => {
-    if (!verifyToken) {
+    if (BOT_CHECK_ON && !verifyToken) {
       toast({ title: 'Security check required', description: 'Please complete the verification challenge.', variant: 'destructive' });
       return;
     }
@@ -198,7 +229,7 @@ const Auth = () => {
     const { error } = await supabase.auth.resend({
       type: 'signup',
       email,
-      options: { captchaToken: verifyToken },
+      options: { captchaToken: verifyToken || undefined },
     });
     setResendLoading(false);
     verifyRef.current?.reset();
@@ -336,22 +367,28 @@ const Auth = () => {
                 <Button
                   type="submit"
                   className="w-full h-11 bg-gradient-primary hover:shadow-primary transition-all duration-300 font-medium"
-                  disabled={isLoading || !signInToken}
+                  disabled={isLoading || (BOT_CHECK_ON && !signInToken)}
                 >
                   {isLoading ? 'Signing in…' : 'Sign In'}
                 </Button>
               </form>
 
-              <p className="text-center text-sm text-muted-foreground">
-                Don't have an account?{' '}
-                <button
-                  type="button"
-                  onClick={() => switchMode('signup')}
-                  className="text-primary font-medium hover:underline"
-                >
-                  Create one
-                </button>
-              </p>
+              {publicSignup ? (
+                <p className="text-center text-sm text-muted-foreground">
+                  Don't have an account?{' '}
+                  <button
+                    type="button"
+                    onClick={() => switchMode('signup')}
+                    className="text-primary font-medium hover:underline"
+                  >
+                    Create one
+                  </button>
+                </p>
+              ) : (
+                <p className="text-center text-sm text-muted-foreground">
+                  Accounts are created by invitation. Ask an administrator if you need one.
+                </p>
+              )}
             </div>
           )}
 
@@ -403,7 +440,9 @@ const Auth = () => {
                     <Input
                       id="signup-password"
                       type={showPassword ? 'text' : 'password'}
-                      placeholder="Min. 6 characters"
+                      placeholder={`At least ${MIN_PASSWORD_LENGTH} characters`}
+                      minLength={MIN_PASSWORD_LENGTH}
+                      autoComplete="new-password"
                       value={password}
                       onChange={e => setPassword(e.target.value)}
                       className="pl-9 pr-10"
@@ -435,7 +474,7 @@ const Auth = () => {
                 <Button
                   type="submit"
                   className="w-full h-11 bg-gradient-primary hover:shadow-primary transition-all duration-300 font-medium"
-                  disabled={isLoading || !signUpToken}
+                  disabled={isLoading || (BOT_CHECK_ON && !signUpToken)}
                 >
                   {isLoading ? 'Creating account…' : 'Create Account'}
                 </Button>
@@ -480,7 +519,7 @@ const Auth = () => {
                 <Button
                   className="w-full h-11"
                   onClick={handleResendVerification}
-                  disabled={resendLoading || !verifyToken}
+                  disabled={resendLoading || (BOT_CHECK_ON && !verifyToken)}
                   variant="outline"
                 >
                   {resendLoading ? 'Sending…' : 'Resend verification email'}
@@ -561,7 +600,7 @@ const Auth = () => {
                     <Button
                       type="submit"
                       className="w-full h-11 bg-gradient-primary hover:shadow-primary transition-all duration-300 font-medium"
-                      disabled={isLoading || !resetToken}
+                      disabled={isLoading || (BOT_CHECK_ON && !resetToken)}
                     >
                       {isLoading ? 'Sending…' : 'Send Reset Link'}
                     </Button>
