@@ -21,7 +21,7 @@ Configure these in your Vercel project settings:
 - `VITE_SUPABASE_URL` - Your Supabase project URL
 - `VITE_SUPABASE_PUBLISHABLE_KEY` - Your Supabase anon key
 - `VITE_SUPABASE_PROJECT_ID` - Your Supabase project reference
-- `VITE_TURNSTILE_SITE_KEY` - Cloudflare Turnstile site key. Without it nobody can sign in on a production build (see "Sign-in security" below)
+- `VITE_TURNSTILE_SITE_KEY` - Cloudflare Turnstile site key. Optional for now: without it the sign-in forms run with no bot check (see "Sign-in security" below)
 
 **Optional:**
 - `VITE_SENTRY_DSN` - Sentry error tracking DSN
@@ -75,7 +75,9 @@ These are dashboard settings. None of them is in this repo, and the code cannot 
 
 The sign-in, sign-up, password reset and resend-verification forms each show a Turnstile check and send its token to Supabase Auth as `options.captchaToken`. Supabase verifies the token with Cloudflare before it accepts the request.
 
-The site key is read from `VITE_TURNSTILE_SITE_KEY` only. A production build with no key, or with one of Cloudflare's test keys (`1x00000000000000000000AA` and the like), shows "Sign-in is not set up" in place of the check and keeps every submit button disabled. The always-pass test key is used only by `npm run dev`. The old name `VITE_CLOUDFLARE_TURNSTILE_SITE_KEY` is no longer read.
+**Currently off (26 Dec 2026).** No site key is set, so the forms show no check and send no token. Sign-in is protected by Supabase's own rate limits only. Keep "Enable Captcha protection" OFF in Supabase until the steps below are done: with it on and no widget, nobody can sign in. Setting the key (steps 1 to 3) turns the check back on with no code change.
+
+The site key is read from `VITE_TURNSTILE_SITE_KEY` only. A production build with no key, or with one of Cloudflare's test keys (`1x00000000000000000000AA` and the like), runs without the check. The always-pass test key is used only by `npm run dev`. The old name `VITE_CLOUDFLARE_TURNSTILE_SITE_KEY` is no longer read.
 
 Do these in order:
 

@@ -3,8 +3,9 @@
 // The key comes from VITE_TURNSTILE_SITE_KEY and nowhere else. Cloudflare
 // publishes test keys that always pass; they are allowed on a developer's
 // machine and refused in a production build, where a missing or test key
-// returns null and the sign-in screens show a configuration message instead
-// of a check that lets everyone through.
+// returns null. Null means the bot check is off: the sign-in screens draw no
+// widget and send no token. That is a stopgap until a real widget exists;
+// Supabase's "Enable Captcha protection" must stay off for as long as it lasts.
 
 /** Cloudflare's "always passes, visible" test key. Dev only. */
 export const TURNSTILE_DEV_TEST_KEY = '1x00000000000000000000AA';

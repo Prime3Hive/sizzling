@@ -59,7 +59,7 @@ This project is configured for **Vercel** deployment. A `vercel.json` is include
    - `VITE_SUPABASE_PUBLISHABLE_KEY`
    - `VITE_SUPABASE_PROJECT_ID`
    - `VITE_SENTRY_DSN` *(optional)*
-   - `VITE_TURNSTILE_SITE_KEY` (required in production, see DEPLOYMENT.md)
+   - `VITE_TURNSTILE_SITE_KEY` (optional for now; without it there is no bot check, see DEPLOYMENT.md)
 4. Click **Deploy**
 
 See `.env.example` for all required variables.

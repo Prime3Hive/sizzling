@@ -24,19 +24,14 @@ const rateLimitMessage = (msg: string) => {
   return 'Too many email requests. Please wait a few minutes before trying again.';
 };
 
-// The bot check. With no usable site key (a production build without
-// VITE_TURNSTILE_SITE_KEY) it draws a configuration message and never yields a
-// token, so every submit button on this page stays disabled.
+// The bot check is on only when a real site key is configured. Without
+// VITE_TURNSTILE_SITE_KEY it draws nothing and the forms submit without a
+// token. Temporary, until the widget is set up: see DEPLOYMENT.md.
+const BOT_CHECK_ON = Boolean(TURNSTILE_SITE_KEY);
+
 const BotCheck = React.forwardRef<TurnstileInstance, { onToken: (token: string) => void }>(
   ({ onToken }, ref) => {
-    if (!TURNSTILE_SITE_KEY) {
-      return (
-        <div role="alert" className="rounded-lg border border-destructive/40 bg-destructive/5 px-4 py-3 text-left text-xs text-destructive space-y-1">
-          <p className="font-semibold">Sign-in is not set up</p>
-          <p>The security check is not configured. Ask an administrator to set VITE_TURNSTILE_SITE_KEY and redeploy.</p>
-        </div>
-      );
-    }
+    if (!TURNSTILE_SITE_KEY) return null;
     return (
       <Turnstile
         ref={ref}
@@ -100,13 +95,13 @@ const Auth = () => {
 
   const handleSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!signInToken) {
+    if (BOT_CHECK_ON && !signInToken) {
       toast({ title: 'Security check required', description: 'Please complete the verification challenge.', variant: 'destructive' });
       return;
     }
     setIsLoading(true);
     try {
-      const { error } = await signIn(email, password, signInToken);
+      const { error } = await signIn(email, password, signInToken || undefined);
       if (error) {
         if (error.message?.toLowerCase().includes('email not confirmed')) {
           switchMode('verify', true);
@@ -127,7 +122,7 @@ const Auth = () => {
 
   const handleSignUp = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!signUpToken) {
+    if (BOT_CHECK_ON && !signUpToken) {
       toast({ title: 'Security check required', description: 'Please complete the verification challenge.', variant: 'destructive' });
       return;
     }
@@ -141,7 +136,7 @@ const Auth = () => {
     }
     setIsLoading(true);
     try {
-      const { error } = await signUp(email, password, fullName, signUpToken);
+      const { error } = await signUp(email, password, fullName, signUpToken || undefined);
       if (error) {
         const msg = error.message ?? '';
         toast({
@@ -165,14 +160,14 @@ const Auth = () => {
 
   const handleResetPassword = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!resetToken) {
+    if (BOT_CHECK_ON && !resetToken) {
       toast({ title: 'Security check required', description: 'Please complete the verification challenge.', variant: 'destructive' });
       return;
     }
     setIsLoading(true);
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
       redirectTo: `${window.location.origin}/`,
-      captchaToken: resetToken,
+      captchaToken: resetToken || undefined,
     });
     setIsLoading(false);
     resetRef.current?.reset();
@@ -190,7 +185,7 @@ const Auth = () => {
   };
 
   const handleResendVerification = async () => {
-    if (!verifyToken) {
+    if (BOT_CHECK_ON && !verifyToken) {
       toast({ title: 'Security check required', description: 'Please complete the verification challenge.', variant: 'destructive' });
       return;
     }
@@ -198,7 +193,7 @@ const Auth = () => {
     const { error } = await supabase.auth.resend({
       type: 'signup',
       email,
-      options: { captchaToken: verifyToken },
+      options: { captchaToken: verifyToken || undefined },
     });
     setResendLoading(false);
     verifyRef.current?.reset();
@@ -336,7 +331,7 @@ const Auth = () => {
                 <Button
                   type="submit"
                   className="w-full h-11 bg-gradient-primary hover:shadow-primary transition-all duration-300 font-medium"
-                  disabled={isLoading || !signInToken}
+                  disabled={isLoading || (BOT_CHECK_ON && !signInToken)}
                 >
                   {isLoading ? 'Signing in…' : 'Sign In'}
                 </Button>
@@ -435,7 +430,7 @@ const Auth = () => {
                 <Button
                   type="submit"
                   className="w-full h-11 bg-gradient-primary hover:shadow-primary transition-all duration-300 font-medium"
-                  disabled={isLoading || !signUpToken}
+                  disabled={isLoading || (BOT_CHECK_ON && !signUpToken)}
                 >
                   {isLoading ? 'Creating account…' : 'Create Account'}
                 </Button>
@@ -480,7 +475,7 @@ const Auth = () => {
                 <Button
                   className="w-full h-11"
                   onClick={handleResendVerification}
-                  disabled={resendLoading || !verifyToken}
+                  disabled={resendLoading || (BOT_CHECK_ON && !verifyToken)}
                   variant="outline"
                 >
                   {resendLoading ? 'Sending…' : 'Resend verification email'}
@@ -561,7 +556,7 @@ const Auth = () => {
                     <Button
                       type="submit"
                       className="w-full h-11 bg-gradient-primary hover:shadow-primary transition-all duration-300 font-medium"
-                      disabled={isLoading || !resetToken}
+                      disabled={isLoading || (BOT_CHECK_ON && !resetToken)}
                     >
                       {isLoading ? 'Sending…' : 'Send Reset Link'}
                     </Button>

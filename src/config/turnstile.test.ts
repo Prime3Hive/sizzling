@@ -6,12 +6,12 @@ describe('resolveTurnstileSiteKey', () => {
     expect(resolveTurnstileSiteKey({ VITE_TURNSTILE_SITE_KEY: '0x4AAAAAAAreal', DEV: false })).toBe('0x4AAAAAAAreal');
   });
 
-  it('fails closed in production when the key is missing', () => {
+  it('turns the check off in production when the key is missing', () => {
     expect(resolveTurnstileSiteKey({ DEV: false })).toBeNull();
     expect(resolveTurnstileSiteKey({ VITE_TURNSTILE_SITE_KEY: '   ', DEV: false })).toBeNull();
   });
 
-  it('refuses Cloudflare test keys in production', () => {
+  it('treats Cloudflare test keys as no key in production', () => {
     expect(resolveTurnstileSiteKey({ VITE_TURNSTILE_SITE_KEY: TURNSTILE_DEV_TEST_KEY, DEV: false })).toBeNull();
     expect(resolveTurnstileSiteKey({ VITE_TURNSTILE_SITE_KEY: '2x00000000000000000000AB', DEV: false })).toBeNull();
     expect(resolveTurnstileSiteKey({ VITE_TURNSTILE_SITE_KEY: '3x00000000000000000000FF', DEV: false })).toBeNull();
