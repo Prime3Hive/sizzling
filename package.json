@@ -14,7 +14,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
-    "types:supabase": "npx --yes supabase@2 gen types typescript --project-id kqnqzyklwfrhtywimsjm > src/integrations/supabase/types.ts"
+    "types:supabase": "npx --yes supabase@2 gen types typescript --project-id kqnqzyklwfrhtywimsjm > src/integrations/supabase/types.ts",
+    "test:db": "node supabase/tests/run-all.mjs"
   },
   "dependencies": {
     "@marsidev/react-turnstile": "^1.5.0",
@@ -74,6 +75,7 @@
     "zod": "^3.25.76"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
     "@eslint/js": "^9.32.0",
     "@tailwindcss/typography": "^0.5.16",
     "@types/node": "^22.16.5",

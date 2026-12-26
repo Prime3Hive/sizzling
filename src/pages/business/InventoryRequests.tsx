@@ -29,6 +29,7 @@ import {
 import LPOSheet, { type SourceRequest } from "@/components/procurement/LPOSheet";
 import { formatNairaCompact } from "@/lib/currency";
 import { recordStockMovements } from "@/lib/stockMovements";
+import { todayLagos } from "@/lib/dates";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -297,7 +298,7 @@ export default function InventoryRequests() {
         current_quantity:   0,
         notes:              reqNotes || null,
         status:             "pending",
-        request_date:       new Date().toISOString().slice(0, 10),
+        request_date:       todayLagos(),
       }).select("id").single();
       if (error) throw error;
       const { error: itErr } = await supabase.from("inventory_request_items").insert(itemRows(created!.id));
@@ -380,7 +381,7 @@ export default function InventoryRequests() {
       const miscLines = allLines.filter(isMisc);
       if (skuItems.length === 0 && miscLines.length === 0)
         throw new Error("This request has nothing to fulfill");
-      const today = new Date().toISOString().slice(0, 10);
+      const today = todayLagos();
       const skuQty = skuItems.reduce((s, it) => s + it.requested_quantity, 0);
       // The cost is what was paid for the stock lines. It becomes the expense
       // that records the payment, so it can't be left blank.

@@ -161,7 +161,7 @@ export default function StaffComplaints() {
             <TableCell className="font-medium">{c.subject}</TableCell>
             <TableCell><Badge variant="outline" className={priorityColors[c.priority] || ''}>{c.priority}</Badge></TableCell>
             <TableCell><Badge variant="outline" className={statusColors[c.status] || ''}>{c.status.replace('_', ' ')}</Badge></TableCell>
-            <TableCell>{format(new Date(c.created_at), 'MMM d, yyyy')}</TableCell>
+            <TableCell>{format(new Date(c.created_at), 'dd MMM yyyy')}</TableCell>
             <TableCell className="max-w-[200px] truncate">{c.admin_response || '—'}</TableCell>
             {showActions && (
               <TableCell>

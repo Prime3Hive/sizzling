@@ -2,103 +2,36 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
 import { BarChart, Bar, XAxis, YAxis, LineChart, Line, PieChart, Pie, Cell } from "recharts";
 import { TrendingDown, DollarSign, Package, Calendar } from "lucide-react";
-import { Tables } from "@/integrations/supabase/types";
 import { formatNairaCompact } from "@/lib/currency";
-import { format, subDays, startOfDay, eachDayOfInterval } from "date-fns";
+import { todayLagos } from "@/lib/dates";
+import { summariseUsage, type UsageMovement } from "@/lib/stockUsage";
+import { Money } from "@/components/shell/ui";
 
-interface Transaction {
-  id: string;
-  transaction_type: string;
-  sku_id: string;
-  quantity: number;
-  unit_price: number;
-  total_amount: number;
-  notes: string | null;
-  created_at: string;
-  skus?: { name: string; category: string | null; unit_of_measure: string } | null;
-}
-
-interface SKU {
-  id: string;
-  name: string;
-  category: string;
-  unit_of_measure: string;
-  stock_quantity: number;
-  reorder_level: number;
-  cost_per_unit: number;
-  notes?: string;
-}
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const WINDOW_DAYS = 30;
 
 interface UsageAnalyticsProps {
-  transactions: Transaction[];
-  skus: SKU[];
+  /** Stock movements covering at least the last 30 days. */
+  movements: UsageMovement[];
 }
 
-export function UsageAnalytics({ transactions, skus }: UsageAnalyticsProps) {
-  // Consumption only. Usage is logged as transaction_type 'SALE'; stock-take
-  // write-downs ('ADJUSTMENT') are losses, not usage, and stay out.
-  const usageTransactions = transactions.filter((t) => {
-    const type = (t.transaction_type || "").toUpperCase();
-    return type === "SALE" || type === "USAGE";
-  });
+export function UsageAnalytics({ movements }: UsageAnalyticsProps) {
+  // Usage comes from the stock movement record: kitchen usage, materials used
+  // in production and goods sold, net of reversals. See src/lib/stockUsage.ts.
+  const usage = summariseUsage(movements, todayLagos(), WINDOW_DAYS);
 
-  // Get last 30 days of data
-  const last30Days = eachDayOfInterval({
-    start: subDays(new Date(), 29),
-    end: new Date(),
-  });
+  const dailyUsage = usage.days.map((d) => ({
+    date: `${MONTHS[Number(d.date.slice(5, 7)) - 1]} ${d.date.slice(8, 10)}`,
+    quantity: d.quantity,
+    cost: d.cost,
+  }));
+  const topItems = [...usage.byItem].sort((a, b) => b.quantity - a.quantity).slice(0, 5);
+  const categoryData = usage.byCategory;
 
-  // Daily usage trend
-  const dailyUsage = last30Days.map((day) => {
-    const dayStart = startOfDay(day);
-    const dayTransactions = usageTransactions.filter((t) => {
-      const txDate = startOfDay(new Date(t.created_at));
-      return txDate.getTime() === dayStart.getTime();
-    });
-
-    const totalQuantity = dayTransactions.reduce((sum, t) => sum + Math.abs(Number(t.quantity)), 0);
-    const totalCost = dayTransactions.reduce((sum, t) => sum + Math.abs(Number(t.total_amount || 0)), 0);
-
-    return {
-      date: format(day, "MMM dd"),
-      quantity: totalQuantity,
-      cost: totalCost,
-    };
-  });
-
-  // Top consumed items
-  const itemUsage = usageTransactions.reduce((acc, t) => {
-    const skuName = t.skus?.name || "Unknown";
-    if (!acc[skuName]) {
-      acc[skuName] = { name: skuName, quantity: 0, cost: 0, category: t.skus?.category || "general" };
-    }
-    acc[skuName].quantity += Math.abs(Number(t.quantity));
-    acc[skuName].cost += Math.abs(Number(t.total_amount || 0));
-    return acc;
-  }, {} as Record<string, { name: string; quantity: number; cost: number; category: string }>);
-
-  const topItems = Object.values(itemUsage)
-    .sort((a, b) => b.quantity - a.quantity)
-    .slice(0, 5);
-
-  // Usage by category
-  const categoryUsage = usageTransactions.reduce((acc, t) => {
-    const category = t.skus?.category || "general";
-    if (!acc[category]) {
-      acc[category] = { category, quantity: 0, cost: 0 };
-    }
-    acc[category].quantity += Math.abs(Number(t.quantity));
-    acc[category].cost += Math.abs(Number(t.total_amount || 0));
-    return acc;
-  }, {} as Record<string, { category: string; quantity: number; cost: number }>);
-
-  const categoryData = Object.values(categoryUsage).sort((a, b) => b.cost - a.cost);
-
-  // Summary stats
-  const totalUsageQuantity = usageTransactions.reduce((sum, t) => sum + Math.abs(Number(t.quantity)), 0);
-  const totalUsageCost = usageTransactions.reduce((sum, t) => sum + Math.abs(Number(t.total_amount || 0)), 0);
-  const avgDailyUsage = totalUsageQuantity / 30;
-  const avgDailyCost = totalUsageCost / 30;
+  const totalUsageQuantity = usage.totalQuantity;
+  const totalUsageCost = usage.totalCost;
+  const avgDailyUsage = totalUsageQuantity / WINDOW_DAYS;
+  const avgDailyCost = totalUsageCost / WINDOW_DAYS;
 
   const chartConfig = {
     quantity: { label: "Quantity", color: "hsl(var(--primary))" },
@@ -139,7 +72,7 @@ export function UsageAnalytics({ transactions, skus }: UsageAnalyticsProps) {
               </div>
               <div>
                 <p className="text-sm text-muted-foreground">Total Cost (30d)</p>
-                <p className="text-2xl font-bold">{formatNairaCompact(totalUsageCost)}</p>
+                <p className="text-2xl font-bold"><Money amount={totalUsageCost} /></p>
               </div>
             </div>
           </CardContent>
@@ -167,7 +100,7 @@ export function UsageAnalytics({ transactions, skus }: UsageAnalyticsProps) {
               </div>
               <div>
                 <p className="text-sm text-muted-foreground">Avg Daily Cost</p>
-                <p className="text-2xl font-bold">{formatNairaCompact(avgDailyCost)}</p>
+                <p className="text-2xl font-bold"><Money amount={avgDailyCost} /></p>
               </div>
             </div>
           </CardContent>

@@ -174,8 +174,11 @@ describe('validateExpenseLine — receipt threshold', () => {
     expect(fieldsWithErrors(line({ amount: '10,000', receipt_path: null }))).toContain('receipt');
   });
 
-  it('does not require one below the threshold', () => {
-    expect(fieldsWithErrors(line({ amount: '9,999.99', receipt_path: null }))).not.toContain('receipt');
+  it('asks for a receipt or a reason below the threshold too', () => {
+    expect(fieldsWithErrors(line({ amount: '9,999.99', receipt_path: null }))).toContain('receipt');
+    expect(fieldsWithErrors(line({
+      amount: '9,999.99', receipt_path: null, no_receipt_reason: 'Roadside seller, no receipt book',
+    }))).not.toContain('receipt');
   });
 
   it('is satisfied by an uploaded receipt', () => {

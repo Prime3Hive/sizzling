@@ -20,6 +20,10 @@ export interface CustomerRecord {
   phone: string;
   address: string;
   source: "walkin" | "invoice" | "sale";
+  /** The customer record this is, once customer records exist. */
+  customerId?: string;
+  tin?: string;
+  paymentTermsDays?: number;
 }
 
 export const WALK_IN: CustomerRecord = {
@@ -85,8 +89,29 @@ export default function CustomerPicker({ value, onChange, disabled }: Props) {
     },
   });
 
+  // Customer records (fix I2). Null until the customers table exists.
+  const { data: customerRecords = null } = useQuery<CustomerRecord[] | null>({
+    queryKey: ["customer-picker-records"],
+    retry: false,
+    queryFn: async () => {
+      const { data, error } = await (supabase as any)
+        .from("customers")
+        .select("id, name, email, phone, address, tin, payment_terms_days")
+        .is("merged_into", null).eq("is_active", true).order("name");
+      if (error) return null;
+      return (data ?? []).map((c: any) => ({
+        id: c.id, customerId: c.id, name: c.name, email: c.email ?? "", phone: c.phone ?? "",
+        address: c.address ?? "", tin: c.tin ?? "", paymentTermsDays: Number(c.payment_terms_days ?? 0),
+        source: "invoice" as const,
+      }));
+    },
+  });
+
   // Merge and deduplicate: prefer invoice records (have more fields) over sale records
   const allCustomers = useMemo<CustomerRecord[]>(() => {
+    // Once there are customer records, they are the list. Names copied from
+    // old documents (daily sales reports among them) are no longer offered.
+    if (customerRecords && customerRecords.length > 0) return customerRecords;
     const seen = new Map<string, CustomerRecord>();
 
     // Process invoices first — they carry more complete data
@@ -110,7 +135,7 @@ export default function CustomerPicker({ value, onChange, disabled }: Props) {
     }
 
     return Array.from(seen.values());
-  }, [invoiceCustomers, saleCustomers]);
+  }, [invoiceCustomers, saleCustomers, customerRecords]);
 
   // Filter by search term
   const filtered = useMemo(() => {
@@ -226,7 +251,7 @@ export default function CustomerPicker({ value, onChange, disabled }: Props) {
             {filtered.length > 0 && (
               <>
                 <CommandSeparator />
-                <CommandGroup heading={`Previous customers (${filtered.length})`}>
+                <CommandGroup heading={`${customerRecords && customerRecords.length > 0 ? "Customers" : "Previous customers"} (${filtered.length})`}>
                   {filtered.map((c) => (
                     <CommandItem
                       key={c.id}

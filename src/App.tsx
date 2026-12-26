@@ -55,9 +55,14 @@ const InventoryRequests = lazy(() => import("./pages/business/InventoryRequests"
 const InventoryItem     = lazy(() => import("./pages/business/InventoryItem"));
 const Production        = lazy(() => import("./pages/business/Production"));
 const Payments          = lazy(() => import("./pages/business/Payments"));
+const BankReconciliation = lazy(() => import("./pages/business/BankReconciliation"));
 const Analytics         = lazy(() => import("./pages/business/Analytics"));
+const Catalogue         = lazy(() => import("./pages/business/Catalogue"));
+const Customers         = lazy(() => import("./pages/business/Customers"));
+const Suppliers         = lazy(() => import("./pages/business/Suppliers"));
 const KPIDashboard      = lazy(() => import("./pages/business/KPIDashboard"));
 const Invoices          = lazy(() => import("./pages/business/Invoices"));
+const SharedInvoice     = lazy(() => import("./pages/SharedInvoice"));
 const Finance           = lazy(() => import("./pages/business/Finance"));
 const UserManagement    = lazy(() => import("./pages/UserManagement"));
 const StaffProfiles     = lazy(() => import("./pages/StaffProfiles"));
@@ -122,6 +127,8 @@ const App = () => (
               <Route path="/auth" element={<Auth />} />
               {/* Public, no-login contact + newsletter page */}
               <Route path="/contact" element={<Contact />} />
+              {/* Public, no-login view of one invoice, opened from a secure link */}
+              <Route path="/i/:token" element={<SharedInvoice />} />
               <Route path="/" element={<AppShell />}>
                 <Route index element={
                   <ProtectedRoute allowPending>
@@ -259,7 +266,23 @@ const App = () => (
                     <Analytics />
                   </Can>
                 } />
-                <Route path="business/invoices" element={
+                <Route path="business/catalogue" element={
+                  <Can module="inventory" redirect="/dashboard">
+                    <Catalogue />
+                  </Can>
+                } />
+                <Route path="business/suppliers" element={
+                  <Can module="inventory" redirect="/dashboard">
+                    <Suppliers />
+                  </Can>
+                } />
+                <Route path="business/customers" element={
+                  <Can module="invoices" redirect="/dashboard">
+                    <Customers />
+                  </Can>
+                } />
+                {/* :id opens that invoice over the list, so each invoice has its own link */}
+                <Route path="business/invoices/:id?" element={
                   <Can module="invoices" redirect="/dashboard">
                     <Invoices />
                   </Can>
@@ -269,6 +292,7 @@ const App = () => (
                     <Finance />
                   </Can>
                 } />
+                <Route path="business/bank-reconciliation" element={<Can module="finance" redirect="/dashboard"><BankReconciliation /></Can>} />
                 {/* Role-gated routes */}
                 <Route path="users" element={
                   <Can roles={['admin']} redirect="/dashboard">

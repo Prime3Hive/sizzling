@@ -3,6 +3,9 @@
 
 import * as React from 'react';
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Skeleton } from '@/components/ui/skeleton';
+import { formatNairaCard, formatNairaCompact, parseNairaFigure } from '@/lib/currency';
 import { useMediaQuery } from '@/hooks/use-media-query';
 import { cn } from '@/lib/utils';
 
@@ -132,21 +135,99 @@ export function InitialsAvatar({ name, size = 36, className, square }: {
   );
 }
 
+/**
+ * Money on a card. Millions are shortened (₦17.4m) so the figure never wraps
+ * on a phone; the full figure is the tooltip on a desktop and opens in a small
+ * popover on tap. Under a million the full figure is shown and nothing opens.
+ */
+export function Money({ amount, className }: { amount: number; className?: string }) {
+  const n = Number(amount) || 0;
+  const full = formatNairaCompact(n);
+  const short = formatNairaCard(n);
+  if (short === full) {
+    return <span className={cn('whitespace-nowrap tabular-nums', className)}>{full}</span>;
+  }
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          title={full}
+          aria-label={full}
+          onClick={(e) => e.stopPropagation()}
+          className={cn(
+            'cursor-pointer whitespace-nowrap rounded-sm text-left tabular-nums underline decoration-dotted decoration-1 underline-offset-4 decoration-muted-foreground/50',
+            className,
+          )}
+        >
+          {short}
+        </button>
+      </PopoverTrigger>
+      <PopoverContent side="top" align="start" className="w-auto px-3 py-2 text-sm font-semibold tabular-nums whitespace-nowrap">
+        {full}
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+/** A value that is a full Naira figure ("₦17,372,676.80") is drawn with Money. */
+export function statValue(value: React.ReactNode): React.ReactNode {
+  if (typeof value !== 'string') return value;
+  const amount = parseNairaFigure(value);
+  return amount === null ? value : <Money amount={amount} />;
+}
+
+/**
+ * Placeholder for a figure that has not loaded. Use it instead of printing 0
+ * or ₦0.00 while a query is in flight.
+ */
+export function ValueSkeleton({ className }: { className?: string }) {
+  return (
+    <>
+      <span aria-hidden className={cn('inline-block h-[0.85em] w-24 max-w-full animate-pulse rounded-md bg-muted align-middle', className)} />
+      <span className="sr-only">Loading</span>
+    </>
+  );
+}
+
+/** `loading ? skeleton : value`, with money compacted the same way StatTile does. */
+export function StatValue({ loading, value, className }: {
+  loading?: boolean; value: React.ReactNode; className?: string;
+}) {
+  if (loading) return <ValueSkeleton className={className} />;
+  return <>{statValue(value)}</>;
+}
+
 // ── Stat tile ────────────────────────────────────────────────────────────────
 
-export function StatTile({ label, value, sub, className, children }: {
+export function StatTile({ label, value, sub, className, children, loading, money }: {
   label: React.ReactNode;
-  value: React.ReactNode;
+  /** Text or a node. A full Naira figure passed as a string is shortened on its own. */
+  value?: React.ReactNode;
   sub?: React.ReactNode;
   className?: string;
   children?: React.ReactNode;
+  /** Pass the query's isLoading. Draws a placeholder instead of the value and sub. */
+  loading?: boolean;
+  /** A Naira amount. Use this instead of `value` for money. */
+  money?: number;
 }) {
   return (
-    <div className={cn('flex flex-col gap-1.5 rounded-2xl border bg-card p-4 sm:p-5', className)}>
+    <div className={cn('flex min-w-0 flex-col gap-1.5 rounded-2xl border bg-card p-4 sm:p-5', className)} aria-busy={loading || undefined}>
       <span className="text-[13px] font-semibold text-muted-foreground">{label}</span>
-      <span className="font-display text-2xl font-bold tabular-nums sm:text-[1.75rem]">{value}</span>
-      {sub && <span className="text-xs text-muted-foreground sm:text-[12.5px]">{sub}</span>}
-      {children}
+      <span className={cn(
+        'font-display text-2xl font-bold tabular-nums sm:text-[1.75rem]',
+        // Plain figures never break across lines; composed values may wrap between their parts.
+        (money !== undefined || !React.isValidElement(value)) && 'whitespace-nowrap',
+      )}>
+        {loading
+          ? <ValueSkeleton className="h-6 w-28" />
+          : money !== undefined ? <Money amount={money} /> : statValue(value)}
+      </span>
+      {loading
+        ? (sub !== undefined && <Skeleton aria-hidden className="h-3.5 w-32 max-w-full" />)
+        : sub && <span className="text-xs text-muted-foreground sm:text-[12.5px]">{sub}</span>}
+      {!loading && children}
     </div>
   );
 }

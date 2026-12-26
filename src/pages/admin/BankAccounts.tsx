@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { ResponsiveTable, type ResponsiveColumn } from "@/components/ui/responsive-table";
 import { Plus, Pencil, Power, PowerOff, Landmark, Loader2 } from "lucide-react";
+import CompanyProfileCard from "@/components/invoices/CompanyProfileCard";
 
 interface BankAccount {
   id: string;
@@ -183,6 +184,9 @@ export default function BankAccounts() {
           )}
         </CardContent>
       </Card>
+
+      {/* Seller details printed on invoices (name, TIN, address) */}
+      <CompanyProfileCard />
 
       {/* Add / Edit dialog */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>

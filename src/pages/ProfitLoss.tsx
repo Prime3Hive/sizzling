@@ -38,6 +38,7 @@ import {
 import MonthlyExpenseLedger from '@/components/profitloss/MonthlyExpenseLedger';
 import WeeklySalesEntry from '@/components/profitloss/WeeklySalesEntry';
 import { MONTHS } from '@/lib/expenseConstants';
+import { Money } from "@/components/shell/ui";
 
 interface MonthlyPL {
   month: string;
@@ -648,7 +649,7 @@ const ProfitLoss = () => {
                 <DollarSign className="h-4 w-4 text-blue-600" />
               </div>
             </div>
-            <p className="text-2xl font-bold tracking-tight">{formatNairaCompact(activeRevenue)}</p>
+            <p className="text-2xl font-bold tracking-tight"><Money amount={activeRevenue} /></p>
             {plFilter === 'all' && (
               <div className="mt-2 space-y-0.5 text-xs text-muted-foreground">
                 <div className="flex justify-between">
@@ -672,7 +673,7 @@ const ProfitLoss = () => {
                 <Receipt className="h-4 w-4 text-red-500" />
               </div>
             </div>
-            <p className="text-2xl font-bold tracking-tight">{formatNairaCompact(activeCOGS)}</p>
+            <p className="text-2xl font-bold tracking-tight"><Money amount={activeCOGS} /></p>
             {activeRevenue > 0 && (
               <div className="mt-2">
                 <div className="flex justify-between text-xs mb-1.5">
@@ -718,7 +719,7 @@ const ProfitLoss = () => {
                 <Users className="h-4 w-4 text-amber-600" />
               </div>
             </div>
-            <p className="text-2xl font-bold tracking-tight">{formatNairaCompact(activeOpEX)}</p>
+            <p className="text-2xl font-bold tracking-tight"><Money amount={activeOpEX} /></p>
             {plFilter !== 'event' && (
               <div className="mt-2 text-xs text-muted-foreground flex justify-between">
                 <span>{plFilter === 'all' ? 'incl. Payroll / Commission' : 'Payroll + commission (company-wide, not in this total)'}</span>

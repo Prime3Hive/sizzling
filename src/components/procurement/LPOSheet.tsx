@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 import { ACCOUNT_TYPES, COST_CENTERS } from '@/lib/expenseConstants';
 import { useExpenseCategories, usePayees } from '@/hooks/useExpenseReference';
+import { SearchableSelect } from '@/components/ui/searchable-select';
 import { UNITS_OF_MEASURE } from '@/lib/inventoryConstants';
 
 // How the supplier is paid. "Credit" = owed: receiving the goods records the
@@ -372,7 +373,30 @@ export default function LPOSheet({ mode, lpo, templateLPO, sourceRequest, open, 
   const [form, setForm] = useState(defaultForm());
   const { data: expenseCategories = [] } = useExpenseCategories();
   const { data: payees = [] } = usePayees();
-  const supplierNames = payees.filter(p => p.kind === 'supplier').map(p => p.name);
+  // A purchase order names a supplier record, never free text (fix S7).
+  const suppliers = payees.filter(p => p.kind === 'supplier');
+  const supplierPayee = suppliers.find(p => p.name.trim().toLowerCase() === form.supplier_name.trim().toLowerCase());
+  const [newSupplier, setNewSupplier] = useState('');
+  const [addingSupplier, setAddingSupplier] = useState(false);
+  const addSupplier = async () => {
+    const name = newSupplier.trim().replace(/\s+/g, ' ');
+    if (name.length < 2) return;
+    const already = suppliers.find(p => p.name.trim().toLowerCase() === name.toLowerCase());
+    if (already) { setForm(prev => ({ ...prev, supplier_name: already.name })); setNewSupplier(''); return; }
+    setAddingSupplier(true);
+    try {
+      const { error } = await (supabase as any).rpc('fn_payee_for', { p_name: name, p_kind: 'supplier' });
+      if (error) throw error;
+      await qc.invalidateQueries({ queryKey: ['payees'] });
+      setForm(prev => ({ ...prev, supplier_name: name }));
+      setNewSupplier('');
+      toast({ title: 'Supplier added', description: 'Add their contacts and bank details under Suppliers.' });
+    } catch (e: any) {
+      toast({ title: 'Could not add the supplier', description: e.message, variant: 'destructive' });
+    } finally {
+      setAddingSupplier(false);
+    }
+  };
   const [lines, setLines] = useState<LineDraft[]>([newLine()]);
   // Pack sizes are offered only once goods received notes convert them
   // (migration 20261123200000); before that an order stays in the stock unit.
@@ -536,8 +560,8 @@ export default function LPOSheet({ mode, lpo, templateLPO, sourceRequest, open, 
   // ── Submit ────────────────────────────────────────────────────────────────────
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!form.supplier_name.trim()) {
-      toast({ title: 'Supplier name is required', variant: 'destructive' });
+    if (!supplierPayee) {
+      toast({ title: 'Choose the supplier from the list', description: 'Add them first if they are new.', variant: 'destructive' });
       return;
     }
     if (lines.some(l => !l.item_name.trim())) {
@@ -547,7 +571,8 @@ export default function LPOSheet({ mode, lpo, templateLPO, sourceRequest, open, 
     setSaving(true);
     try {
       const lpoPayload = {
-        supplier_name: form.supplier_name.trim(),
+        supplier_name: supplierPayee.name,
+        payee_id: supplierPayee.id,
         supplier_email: form.supplier_email || null,
         supplier_phone: form.supplier_phone || null,
         supplier_address: form.supplier_address || null,
@@ -699,20 +724,40 @@ export default function LPOSheet({ mode, lpo, templateLPO, sourceRequest, open, 
                   </h3>
                   <div className="grid gap-3">
                     <div>
-                      <Label>Supplier Name <span className="text-destructive">*</span></Label>
-                      <Input
-                        className="mt-1"
-                        value={form.supplier_name}
-                        onChange={f('supplier_name')}
-                        placeholder="ABC Suppliers Ltd"
-                        disabled={!isEditable}
-                        list="lpo-supplier-list"
-                        required
-                      />
-                      <datalist id="lpo-supplier-list">
-                        {supplierNames.map(n => <option key={n} value={n} />)}
-                      </datalist>
-                      <p className="text-[11px] text-muted-foreground mt-1">Pick an existing supplier where you can; the same name is used for every LPO and expense.</p>
+                      <Label htmlFor="lpo-supplier">Supplier <span className="text-destructive">*</span></Label>
+                      {isEditable ? (
+                        <>
+                          <SearchableSelect
+                            id="lpo-supplier"
+                            className="mt-1"
+                            options={suppliers.map(p => ({ value: p.id, label: p.name }))}
+                            value={supplierPayee?.id ?? ''}
+                            onChange={(id) => setForm(prev => ({ ...prev, supplier_name: suppliers.find(p => p.id === id)?.name ?? '' }))}
+                            placeholder="Choose a supplier"
+                            required
+                          />
+                          {form.supplier_name.trim() && !supplierPayee && (
+                            <p role="alert" className="text-[11px] text-destructive mt-1">
+                              "{form.supplier_name}" is not on the supplier list. Choose the supplier it should be, or add it below.
+                            </p>
+                          )}
+                          <div className="mt-2 flex gap-2">
+                            <Input
+                              value={newSupplier}
+                              onChange={(e) => setNewSupplier(e.target.value)}
+                              placeholder="New supplier's name"
+                              aria-label="New supplier's name"
+                              onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addSupplier(); } }}
+                            />
+                            <Button type="button" variant="outline" disabled={addingSupplier || newSupplier.trim().length < 2} onClick={addSupplier}>
+                              Add supplier
+                            </Button>
+                          </div>
+                          <p className="text-[11px] text-muted-foreground mt-1">One record per supplier: the same name is used for every LPO, bill and expense.</p>
+                        </>
+                      ) : (
+                        <Input id="lpo-supplier" className="mt-1" value={form.supplier_name} disabled />
+                      )}
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>

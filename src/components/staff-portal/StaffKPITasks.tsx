@@ -268,7 +268,7 @@ export default function StaffKPITasks() {
                         <div className="flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
                           <span>Period: {task.kpi_periods?.name || "—"}</span>
                           {task.due_date && (
-                            <span>Due: {safeFormat(task.due_date, "MMM d, yyyy")}</span>
+                            <span>Due: {safeFormat(task.due_date, "dd MMM yyyy")}</span>
                           )}
                           <span>Weight: {task.weight} · Max: {task.max_score} pts</span>
                           {task.score !== null && (

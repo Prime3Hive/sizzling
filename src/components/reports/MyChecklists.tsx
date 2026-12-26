@@ -19,6 +19,7 @@ import {
   CHECKLIST_STATUS_COLOR, checklistTypeLabel, checklistAutoScore, completionScore,
   type ChecklistItem, type ChecklistResult,
 } from '@/lib/checklists';
+import { todayLagos } from "@/lib/dates";
 
 interface Template { id: string; name: string; checklist_type: string; description: string | null; items: ChecklistItem[]; }
 interface Assignment { id: string; template_id: string; cadence: string; due_time: string | null; active: boolean; }
@@ -29,7 +30,7 @@ interface Submission {
 }
 
 const db = supabase as any;
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => todayLagos();
 
 export default function MyChecklists() {
   const { user } = useAuth();

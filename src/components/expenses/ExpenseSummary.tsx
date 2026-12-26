@@ -2,6 +2,7 @@ import React from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { formatMinor, sumMinor } from '@/lib/money';
+import { Money } from "@/components/shell/ui";
 
 interface Expense {
   id: string;
@@ -52,7 +53,7 @@ const ExpenseSummary = ({ expenses }: { expenses: Expense[] }) => {
             </div>
             <div className="p-4 bg-muted rounded-lg">
               <p className="text-sm text-muted-foreground">Total Amount</p>
-              <p className="text-2xl font-bold">{formatMinor(totalMinor)}</p>
+              <p className="text-2xl font-bold"><Money amount={Number(totalMinor) / 100} /></p>
             </div>
             <div className="p-4 bg-muted rounded-lg">
               <p className="text-sm text-muted-foreground">With Receipts</p>

@@ -17,6 +17,11 @@ import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
 import { formatNairaCompact } from "@/lib/currency";
 import { useMoneyReceived, type MoneyReceived } from "@/hooks/useProfitAndLoss";
+import { ExportMenu } from "@/components/ExportMenu";
+import { StatValue } from "@/components/shell/ui";
+import { Skeleton } from "@/components/ui/skeleton";
+import { formatRange } from "@/lib/dates";
+import type { ExportTableSpec } from "@/lib/exportTable";
 
 const KIND_LABEL: Record<MoneyReceived["kind"], string> = {
   sale_payment: "Sale payment",
@@ -219,13 +224,35 @@ const Payments = () => {
     { key: "amount", header: "Amount", align: "right", cell: (r) => <span className="font-semibold tabular-nums">{formatNairaCompact(r.amount)}</span> },
   ];
 
+  // The export is the list on screen: same dates, type and search.
+  const receivedExport = (): ExportTableSpec<MoneyReceived> => ({
+    title: "Money received",
+    subtitle: [
+      formatRange(from, to),
+      kindFilter === "all" ? "all types" : kindFilter === "takings" ? "takings" : `${KIND_LABEL[kindFilter].toLowerCase()}s`,
+      q ? `matching "${searchTerm.trim()}"` : null,
+    ].filter(Boolean).join(", "),
+    fileName: `money-received_${from}_to_${to}`,
+    columns: [
+      { header: "Date", value: (r) => r.received_on, kind: "date" },
+      { header: "Sale / invoice", value: (r) => r.document },
+      { header: "Type", value: (r) => KIND_LABEL[r.kind] },
+      { header: "Customer", value: (r) => r.customer },
+      { header: "Method", value: (r) => r.method.replace(/_/g, " ") },
+      { header: "Reference", value: (r) => r.reference },
+      { header: "Amount (NGN)", value: (r) => r.amount, kind: "money" },
+    ],
+    rows: receivedRows,
+    footer: ["", "", "", "", "", "Total", receivedTotal],
+  });
+
   const paymentColumns: ResponsiveColumn<Payment>[] = [
     { key: "sale", header: "Sale Number", primary: true, cell: (p) => <span className="font-medium">{p.sale.sale_number}</span> },
     { key: "customer", header: "Customer", cell: (p) => p.sale.customer_name || 'N/A' },
     { key: "method", header: "Payment Method", cell: (p) => <span className="capitalize">{p.payment_method.replace('_', ' ')}</span> },
     { key: "total", header: "Sale Total", align: "right", cell: (p) => formatNairaCompact(p.sale.total_amount) },
     { key: "paid", header: "Amount Paid", align: "right", cell: (p) => formatNairaCompact(p.amount) },
-    { key: "date", header: "Date", cell: (p) => p.payment_date ? format(new Date(p.payment_date), 'MMM dd, yyyy') : 'N/A' },
+    { key: "date", header: "Date", cell: (p) => p.payment_date ? format(new Date(p.payment_date), 'dd MMM yyyy') : 'N/A' },
     { key: "txn", header: "Transaction ID", hideOnMobile: true, cell: (p) => p.transaction_id || 'N/A' },
     {
       key: "status", header: "Status",
@@ -371,8 +398,12 @@ const Payments = () => {
             <CreditCard className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{formatNairaCompact(received.error ? totalPayments : received.total)}</div>
-            <p className="text-xs text-muted-foreground mt-1">{received.rows.length} payment record{received.rows.length === 1 ? '' : 's'}</p>
+            <div className="text-2xl font-bold whitespace-nowrap tabular-nums">
+              <StatValue loading={received.isLoading} value={formatNairaCompact(received.error ? totalPayments : received.total)} />
+            </div>
+            {received.isLoading
+              ? <Skeleton aria-hidden className="mt-1.5 h-3.5 w-28" />
+              : <p className="text-xs text-muted-foreground mt-1">{received.rows.length} payment record{received.rows.length === 1 ? '' : 's'}</p>}
           </CardContent>
         </Card>
         <Card>
@@ -435,7 +466,9 @@ const Payments = () => {
             <div>
               <CardTitle>Money received</CardTitle>
               <CardDescription>
-                {receivedRows.length} record{receivedRows.length === 1 ? '' : 's'} · {formatNairaCompact(receivedTotal)}
+                {received.isLoading
+                  ? <span aria-hidden className="inline-block h-4 w-40 animate-pulse rounded-md bg-muted align-middle" />
+                  : <>{receivedRows.length} record{receivedRows.length === 1 ? '' : 's'} · {formatNairaCompact(receivedTotal)}</>}
               </CardDescription>
             </div>
             <div className="flex flex-wrap items-end gap-2">
@@ -456,6 +489,7 @@ const Payments = () => {
                   <SelectItem value="takings">Takings</SelectItem>
                 </SelectContent>
               </Select>
+              <ExportMenu table={receivedExport} size="sm" className="h-9" disabled={received.isLoading || !!received.error} />
             </div>
           </div>
         </CardHeader>

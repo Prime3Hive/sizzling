@@ -80,14 +80,14 @@ export default function Me() {
       {!isPending && (
         <>
           <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3">
-            <StatTile label="Latest payslip"
+            <StatTile label="Latest payslip" loading={s.payslipLoading}
               value={s.payslip ? formatNairaCompact(Number(s.payslip.net_pay)) : '—'}
               sub={s.payslip
                 ? `${s.payslip.salary_period ?? format(parseISO(s.payslip.period_start), 'MMMM yyyy')} · ${s.payslip.status}`
                 : s.hasProfile ? 'No payslip yet' : 'Your staff profile isn’t linked yet'}>
               <Button asChild variant="outline" size="sm" className="mt-1 self-start"><Link to="/my-payslip">View & download</Link></Button>
             </StatTile>
-            <StatTile label="Casual leave left"
+            <StatTile label="Casual leave left" loading={s.loading}
               value={`${Math.max(0, s.leave.casualDaysRemaining)} days`}
               sub={`${s.leave.casualDaysUsed} of ${CASUAL_LIMIT} used · ${s.leave.sickRemaining} sick leave left`}>
               <Meter value={(s.leave.casualDaysUsed / CASUAL_LIMIT) * 100} className="mt-1" />
@@ -139,7 +139,7 @@ export default function Me() {
                           <FileText className="h-[17px] w-[17px]" aria-hidden />
                         </span>
                         <span className="min-w-0 flex-1 truncate font-semibold">{d.file_name}</span>
-                        <span className="text-[12.5px] text-muted-foreground">{format(parseISO(d.created_at), 'd MMM yyyy')}</span>
+                        <span className="text-[12.5px] text-muted-foreground">{format(parseISO(d.created_at), 'dd MMM yyyy')}</span>
                       </Link>
                     </li>
                   ))}

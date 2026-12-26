@@ -1,20 +1,23 @@
-import { format } from "date-fns";
 import { formatNairaCompact } from "@/lib/currency";
 import { type Invoice } from "@/types/invoices";
-
-const COMPANY = {
-  name: "Sizzling Spices",
-  tagline: "Delectable finger foods, spices and more.",
-  address: "No 4 Ogbu E.O Street, Off Abdurrahman Mora Street, Kado Estate, Nigeria",
-  phone: "07011000453, 08127575751",
-  email: "",
-};
+import { formatDate } from "@/lib/dates";
+import { type SellerDetails } from "@/lib/company";
+import { useSeller } from "@/hooks/useSeller";
+import { invoiceSummaryRows, lineDiscountLabel, storedInvoiceTotals, toNaira } from "@/lib/invoiceTotals";
 
 interface Props {
   invoice: Invoice;
+  /** Seller details; looked up from the company profile when left out. */
+  seller?: SellerDetails;
 }
 
-export default function InvoicePrintView({ invoice }: Props) {
+const termsLabel = (days: number | null | undefined) => {
+  const d = Math.max(0, Math.round(Number(days) || 0));
+  return d === 0 ? "Due on receipt" : `${d} days`;
+};
+
+export default function InvoicePrintView({ invoice, seller }: Props) {
+  const COMPANY = useSeller(seller);
   const isEvent = invoice.invoice_type === "event";
   const docType = invoice.status === "quotation" ? "QUOTATION" : "INVOICE";
   const displayNumber = invoice.invoice_number ?? invoice.quotation_number;
@@ -49,9 +52,11 @@ export default function InvoicePrintView({ invoice }: Props) {
     waiterRow:    { background: "#f9fafb", borderTop: "1px dashed #d1d5db", borderBottom: "1px dashed #d1d5db" },
   };
 
-  // Subtotal = invoice.subtotal which already includes waiter_total
-  // Items-only subtotal for display purposes
-  const itemsSubtotal = invoice.subtotal - (invoice.waiter_total ?? 0);
+  // The same figures the PDF prints (src/lib/invoiceTotals.ts). What was saved
+  // is what is shown: nothing here recalculates a stored total.
+  const totals = storedInvoiceTotals(invoice, items);
+  const summary = invoiceSummaryRows(invoice, totals);
+  const hasLineDiscount = totals.lines.some((l) => l.discountMinor > 0);
 
   const isCancelled = invoice.status === "cancelled";
 
@@ -85,7 +90,12 @@ export default function InvoicePrintView({ invoice }: Props) {
             <div style={s.companyName}>{COMPANY.name}</div>
             <div style={{ ...s.companyInfo, fontStyle: "italic", marginBottom: 4 }}>{COMPANY.tagline}</div>
             <div style={s.companyInfo}>{COMPANY.address}</div>
-            <div style={s.companyInfo}>{COMPANY.phone}</div>
+            <div style={s.companyInfo}>{[COMPANY.phone, COMPANY.email].filter(Boolean).join(" | ")}</div>
+            {(COMPANY.tin || COMPANY.rcNumber) && (
+              <div style={{ ...s.companyInfo, color: "#111", fontWeight: 600, marginTop: 2 }}>
+                {[COMPANY.tin && `TIN: ${COMPANY.tin}`, COMPANY.rcNumber && `RC: ${COMPANY.rcNumber}`].filter(Boolean).join("   ")}
+              </div>
+            )}
           </div>
         </div>
         <div>
@@ -122,18 +132,31 @@ export default function InvoicePrintView({ invoice }: Props) {
         <div>
           <div style={s.sectionTitle}>Details</div>
           <div style={{ display: "grid", gridTemplateColumns: "auto 1fr", gap: "3px 12px" }}>
-            <span style={s.label}>Issue Date</span>
-            <span style={s.valueLight}>{format(new Date(invoice.issue_date), "dd MMM yyyy")}</span>
-            {invoice.valid_until && (
+            <span style={s.label}>Issue date</span>
+            <span style={s.valueLight}>{formatDate(invoice.issue_date)}</span>
+            {/* A validity date belongs to a quotation; an invoice has a due date. */}
+            {invoice.status === "quotation" && invoice.valid_until && (
               <>
-                <span style={s.label}>Valid Until</span>
-                <span style={s.valueLight}>{format(new Date(invoice.valid_until), "dd MMM yyyy")}</span>
+                <span style={s.label}>Valid until</span>
+                <span style={s.valueLight}>{formatDate(invoice.valid_until)}</span>
               </>
             )}
             {invoice.converted_at && (
               <>
-                <span style={s.label}>Invoice Date</span>
-                <span style={s.valueLight}>{format(new Date(invoice.converted_at), "dd MMM yyyy")}</span>
+                <span style={s.label}>Invoice date</span>
+                <span style={s.valueLight}>{formatDate(invoice.converted_at)}</span>
+              </>
+            )}
+            {invoice.status !== "quotation" && invoice.due_date && (
+              <>
+                <span style={s.label}>Due date</span>
+                <span style={{ ...s.valueLight, fontWeight: 700 }}>{formatDate(invoice.due_date)}</span>
+              </>
+            )}
+            {invoice.payment_terms_days != null && (
+              <>
+                <span style={s.label}>Payment terms</span>
+                <span style={s.valueLight}>{termsLabel(invoice.payment_terms_days)}</span>
               </>
             )}
             <span style={s.label}>Status</span>
@@ -160,7 +183,7 @@ export default function InvoicePrintView({ invoice }: Props) {
               {invoice.event_date && (
                 <>
                   <span style={s.label}>Date</span>
-                  <span style={s.valueLight}>{format(new Date(invoice.event_date), "dd MMMM yyyy")}</span>
+                  <span style={s.valueLight}>{formatDate(invoice.event_date)}</span>
                 </>
               )}
               {invoice.event_venue && (
@@ -194,6 +217,7 @@ export default function InvoicePrintView({ invoice }: Props) {
             <th style={s.thRight}>Qty</th>
             <th style={s.th}>Unit</th>
             <th style={s.thRight}>Unit Price</th>
+            {hasLineDiscount && <th style={s.thRight}>Discount</th>}
             <th style={s.thRight}>Amount</th>
           </tr>
         </thead>
@@ -202,11 +226,17 @@ export default function InvoicePrintView({ invoice }: Props) {
             const subLines = item.item_details
               ? item.item_details.split("\n").filter(Boolean)
               : [];
+            const line = totals.lines[idx];
             return (
               <tr key={item.id ?? idx}>
                 <td style={{ ...s.td, color: "#999", width: 24 }}>{idx + 1}</td>
                 <td style={s.td}>
                   <div style={{ fontWeight: 600 }}>{item.description}</div>
+                  {line.lineType !== "item" && (
+                    <div style={{ fontSize: 11, color: "#666", fontStyle: "italic" }}>
+                      {line.lineType === "delivery" ? "Delivery charge" : "Packaging charge"}
+                    </div>
+                  )}
                   {subLines.length > 0 && (
                     <ul style={{ marginTop: 4, paddingLeft: 0, listStyle: "none" }}>
                       {subLines.map((line, li) => (
@@ -221,7 +251,19 @@ export default function InvoicePrintView({ invoice }: Props) {
                 <td style={s.tdRight}>{item.quantity}</td>
                 <td style={s.td}>{item.unit}</td>
                 <td style={s.tdRight}>{formatNairaCompact(item.unit_price)}</td>
-                <td style={{ ...s.tdRight, fontWeight: 600 }}>{formatNairaCompact(item.total_price)}</td>
+                {hasLineDiscount && (
+                  <td style={{ ...s.tdRight, color: "#dc2626" }}>
+                    {line.discountMinor > 0 && (
+                      <>
+                        − {formatNairaCompact(toNaira(line.discountMinor))}
+                        {item.discount_type !== "amount" && lineDiscountLabel(item) && (
+                          <div style={{ fontSize: 11 }}>{lineDiscountLabel(item)}</div>
+                        )}
+                      </>
+                    )}
+                  </td>
+                )}
+                <td style={{ ...s.tdRight, fontWeight: 600 }}>{formatNairaCompact(toNaira(line.netMinor))}</td>
               </tr>
             );
           })}
@@ -244,6 +286,7 @@ export default function InvoicePrintView({ invoice }: Props) {
               <td style={s.tdRight}>
                 {invoice.cost_per_waiter != null ? formatNairaCompact(invoice.cost_per_waiter) : ""}
               </td>
+              {hasLineDiscount && <td style={s.tdRight} />}
               <td style={{ ...s.tdRight, fontWeight: 600 }}>{formatNairaCompact(invoice.waiter_total)}</td>
             </tr>
           )}
@@ -252,58 +295,25 @@ export default function InvoicePrintView({ invoice }: Props) {
 
       {/* ── Totals ── */}
       <div style={s.totalsBox}>
-        {(invoice.waiter_total ?? 0) > 0 && (
-          <>
-            <div style={s.totalsRow}>
-              <span style={{ color: "#555" }}>Items subtotal</span>
-              <span>{formatNairaCompact(itemsSubtotal)}</span>
-            </div>
-            <div style={s.totalsRow}>
-              <span style={{ color: "#555" }}>Waiter service</span>
-              <span>{formatNairaCompact(invoice.waiter_total)}</span>
-            </div>
-          </>
-        )}
-        {(invoice.waiter_total ?? 0) === 0 && (
-          <div style={s.totalsRow}>
-            <span style={{ color: "#555" }}>Subtotal</span>
-            <span>{formatNairaCompact(invoice.subtotal)}</span>
+        {summary.map((row) => row.kind === "total" ? (
+          <div key={row.label} style={s.totalsTotal}>
+            <span>Total</span>
+            <span style={{ color: accentColor }}>{formatNairaCompact(toNaira(row.minor))}</span>
           </div>
-        )}
-        {invoice.discount_amount > 0 && (
-          <div style={{ ...s.totalsRow, color: "#dc2626" }}>
-            <span>Discount ({invoice.discount_percent}%)</span>
-            <span>− {formatNairaCompact(invoice.discount_amount)}</span>
-          </div>
-        )}
-        {invoice.service_charge_amount > 0 && (
-          <div style={s.totalsRow}>
-            <span style={{ color: "#555" }}>Service Charge ({invoice.service_charge_percent}%)</span>
-            <span>{formatNairaCompact(invoice.service_charge_amount)}</span>
-          </div>
-        )}
-        {invoice.tax_amount > 0 && (
-          <div style={s.totalsRow}>
-            <span style={{ color: "#555" }}>Tax / VAT ({invoice.tax_percent}%)</span>
-            <span>{formatNairaCompact(invoice.tax_amount)}</span>
-          </div>
-        )}
-        <div style={s.totalsTotal}>
-          <span>Total</span>
-          <span style={{ color: accentColor }}>{formatNairaCompact(invoice.total_amount)}</span>
-        </div>
-        {invoice.amount_paid > 0 && (
-          <>
-            <div style={{ ...s.totalsRow, color: "#16a34a" }}>
-              <span>Amount Paid</span>
-              <span>{formatNairaCompact(invoice.amount_paid)}</span>
+        ) : (
+          <div key={row.label}>
+            <div style={{
+              ...s.totalsRow,
+              ...(row.kind === "discount" ? { color: "#dc2626" } : {}),
+              ...(row.kind === "paid" ? { color: "#16a34a" } : {}),
+              ...(row.kind === "balance" ? { fontWeight: 700 } : {}),
+            }}>
+              <span style={row.kind === "normal" ? { color: "#555" } : undefined}>{row.label}</span>
+              <span>{row.minor < 0 ? "− " : ""}{formatNairaCompact(toNaira(Math.abs(row.minor)))}</span>
             </div>
-            <div style={{ ...s.totalsRow, fontWeight: 700 }}>
-              <span>Balance Due</span>
-              <span>{formatNairaCompact(invoice.total_amount - invoice.amount_paid)}</span>
-            </div>
-          </>
-        )}
+            {row.note && <div style={{ fontSize: 11, color: "#888", marginTop: -2 }}>{row.note}</div>}
+          </div>
+        ))}
       </div>
 
       {/* ── Account details ── */}

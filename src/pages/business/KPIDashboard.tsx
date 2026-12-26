@@ -14,6 +14,7 @@ import KPIAssignTasks from "@/components/kpi/KPIAssignTasks";
 import KPIScoreEntry from "@/components/kpi/KPIScoreEntry";
 import KPIStaffScores from "@/components/kpi/KPIStaffScores";
 import KPIMyScore from "@/components/kpi/KPIMyScore";
+import { todayLagos } from "@/lib/dates";
 
 const leaveTypeLabels: Record<string, string> = {
   casual: "Casual",
@@ -82,7 +83,7 @@ const KPIDashboard = () => {
   // ── Computed metrics ──────────────────────────────────────
   const totalStaff = staffProfiles.length;
 
-  const today = new Date().toISOString().split('T')[0];
+  const today = todayLagos();
   const onLeaveToday = leaveRequests.filter(r =>
     r.status === 'approved' &&
     r.start_date <= today &&

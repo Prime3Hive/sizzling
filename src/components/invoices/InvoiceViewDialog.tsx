@@ -21,8 +21,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   Printer, FileCheck, Edit, XCircle, CheckCircle2, Users, Building2,
-  Download, Archive, ArchiveRestore, Loader2, Banknote,
+  Download, Archive, ArchiveRestore, Loader2, Banknote, MoreHorizontal,
 } from "lucide-react";
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { format } from "date-fns";
 import { formatNairaCompact } from "@/lib/currency";
 import {
@@ -30,6 +33,12 @@ import {
   STATUS_LABELS, TYPE_LABELS, PAYMENT_STATUS_LABELS,
 } from "@/types/invoices";
 import InvoicePrintView from "./InvoicePrintView";
+import { todayLagos } from "@/lib/dates";
+
+import { CreditNoteDialog } from "@/components/invoices/CreditNoteDialog";
+import InvoiceShareMenu from "./InvoiceShareMenu";
+import { formatDate } from "@/lib/dates";
+import { RecordHistory } from "@/components/RecordHistory";
 
 interface Props {
   invoice: Invoice | null;
@@ -58,18 +67,20 @@ export default function InvoiceViewDialog({ invoice, open, onOpenChange, onEdit 
   const [auditNames, setAuditNames] = useState<Record<string, string>>({});
   const [showConvertConfirm, setShowConvertConfirm] = useState(false);
   const [showCancelConfirm, setShowCancelConfirm] = useState(false);
+  const [showCreditNote, setShowCreditNote] = useState(false);
+  const [showHistory, setShowHistory] = useState(false);
   const [recordingPayment, setRecordingPayment] = useState(false);
   const [downloadingPdf, setDownloadingPdf] = useState(false);
 
   // New-payment form. `wht` is tax withheld at source by corporate/government
   // customers (5%/10%) — it settles the receivable alongside the cash received.
   const [payForm, setPayForm] = useState({
-    amount: "", wht: "", date: new Date().toISOString().split("T")[0], method: "bank_transfer", reference: "",
+    amount: "", wht: "", date: todayLagos(), method: "bank_transfer", reference: "",
   });
 
   // Reset the new-payment form when the viewed invoice changes
   useEffect(() => {
-    setPayForm({ amount: "", wht: "", date: new Date().toISOString().split("T")[0], method: "bank_transfer", reference: "" });
+    setPayForm({ amount: "", wht: "", date: todayLagos(), method: "bank_transfer", reference: "" });
   }, [invoice?.id]);
 
   // Dated payment history for this invoice
@@ -190,7 +201,11 @@ export default function InvoiceViewDialog({ invoice, open, onOpenChange, onEdit 
   const isInvoice = invoice.status === "invoice";
   const isCancelled = invoice.status === "cancelled";
 
-  const balanceDue = Number(invoice.total_amount) - Number(invoice.amount_paid ?? 0);
+  // Credit notes reduce what is owed, the same as payments.
+  const amountCredited = Number((invoice as any).amount_credited ?? 0);
+  const balanceDue = Math.max(Number(invoice.total_amount) - Number(invoice.amount_paid ?? 0) - amountCredited, 0);
+  // An invoice with money or credit against it is corrected by credit note, never cancelled.
+  const hasSettlement = Number(invoice.amount_paid ?? 0) > 0 || amountCredited > 0;
 
   // Record a dated payment. Inserts into invoice_payments (a DB trigger keeps
   // invoices.amount_paid / payment_status in sync) and mirrors a dated receipt
@@ -229,7 +244,7 @@ export default function InvoiceViewDialog({ invoice, open, onOpenChange, onEdit 
       queryClient.invalidateQueries({ queryKey: ["invoices"] });
       queryClient.invalidateQueries({ queryKey: ["invoice-payments", invoice.id] });
       queryClient.invalidateQueries({ queryKey: ["finance-ledger"] });
-      setPayForm({ amount: "", wht: "", date: new Date().toISOString().split("T")[0], method: "bank_transfer", reference: "" });
+      setPayForm({ amount: "", wht: "", date: todayLagos(), method: "bank_transfer", reference: "" });
       toast({ title: "Payment recorded", description: `${formatNairaCompact(amt)} recorded.` });
     } catch (err: any) {
       toast({ title: "Error", description: err.message, variant: "destructive" });
@@ -238,37 +253,12 @@ export default function InvoiceViewDialog({ invoice, open, onOpenChange, onEdit 
     }
   };
 
+  // A real text PDF (selectable, small), not a picture of the screen.
   const handleDownloadPdf = async () => {
-    const el = printRef.current;
-    if (!el) return;
     setDownloadingPdf(true);
     try {
-      const [{ captureElement, savePdf }, { jsPDF }] = await Promise.all([
-        import("@/lib/htmlToPdf"),
-        import("jspdf"),
-      ]);
-      // width is pinned to the A4 pixel width the template is authored at, so
-      // the capture is identical on a phone and on a desktop.
-      const canvas = await captureElement(el, { scale: 1.5, width: 794 });
-      // JPEG at high quality is dramatically smaller than PNG for a
-      // mostly-white document, and the resulting PDF stays legible.
-      const imgData = canvas.toDataURL("image/jpeg", 0.92);
-      const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4", compress: true });
-      const pageW  = pdf.internal.pageSize.getWidth();
-      const pageH  = pdf.internal.pageSize.getHeight();
-      const ratio  = pageW / canvas.width;
-      const imgH   = canvas.height * ratio;
-      let remaining = imgH;
-      let offset    = 0;
-      pdf.addImage(imgData, "JPEG", 0, offset, pageW, imgH, undefined, "MEDIUM");
-      remaining -= pageH;
-      while (remaining > 0) {
-        offset -= pageH;
-        pdf.addPage();
-        pdf.addImage(imgData, "JPEG", 0, offset, pageW, imgH, undefined, "MEDIUM");
-        remaining -= pageH;
-      }
-      savePdf(pdf, `${displayNumber}.pdf`);
+      const { downloadInvoicePdf } = await import("@/lib/invoicePdf");
+      await downloadInvoicePdf(invoice, invoice.items ?? []);
     } catch (err: any) {
       toast({ title: "PDF generation failed", description: err.message, variant: "destructive" });
     } finally {
@@ -322,11 +312,14 @@ export default function InvoiceViewDialog({ invoice, open, onOpenChange, onEdit 
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="max-w-3xl max-h-[92vh] overflow-y-auto">
+        {/* The single column is minmax(0,1fr): without it the grid track grows to
+            the widest child (the line-item table) and the sheet ends up wider
+            than a phone screen. Wide content scrolls inside its own box. */}
+        <DialogContent className="max-w-3xl grid-cols-[minmax(0,1fr)] overflow-x-hidden">
           <DialogHeader>
-            <div className="flex items-start justify-between gap-3 flex-wrap">
-              <div>
-                <DialogTitle className="text-xl">{displayNumber}</DialogTitle>
+            <div className="flex items-start justify-between gap-x-3 gap-y-2 flex-wrap">
+              <div className="min-w-0">
+                <DialogTitle className="text-xl leading-tight [overflow-wrap:anywhere]">{displayNumber}</DialogTitle>
                 <p className="text-sm text-muted-foreground mt-0.5">
                   {TYPE_LABELS[invoice.invoice_type]} · Issued {format(new Date(invoice.issue_date), "dd MMM yyyy")}
                 </p>
@@ -346,12 +339,12 @@ export default function InvoiceViewDialog({ invoice, open, onOpenChange, onEdit 
           <div className="rounded-lg bg-muted/40 p-3 text-sm space-y-1">
             <div className="grid grid-cols-2 gap-x-6">
               <span className="text-muted-foreground">Quotation No.</span>
-              <span className="font-mono font-medium">{invoice.quotation_number}</span>
+              <span className="font-mono font-medium [overflow-wrap:anywhere]">{invoice.quotation_number}</span>
             </div>
             {invoice.invoice_number && (
               <div className="grid grid-cols-2 gap-x-6">
                 <span className="text-muted-foreground">Invoice No.</span>
-                <span className="font-mono font-medium">{invoice.invoice_number}</span>
+                <span className="font-mono font-medium [overflow-wrap:anywhere]">{invoice.invoice_number}</span>
               </div>
             )}
             {invoice.converted_at && (
@@ -360,7 +353,13 @@ export default function InvoiceViewDialog({ invoice, open, onOpenChange, onEdit 
                 <span>{format(new Date(invoice.converted_at), "dd MMM yyyy")}</span>
               </div>
             )}
-            {invoice.valid_until && (
+            {invoice.status !== "quotation" && (invoice as any).due_date && (
+              <div className="grid grid-cols-2 gap-x-6">
+                <span className="text-muted-foreground">Due date</span>
+                <span>{formatDate((invoice as any).due_date)}</span>
+              </div>
+            )}
+            {invoice.status === "quotation" && invoice.valid_until && (
               <div className="grid grid-cols-2 gap-x-6">
                 <span className="text-muted-foreground">Valid until</span>
                 <span>{format(new Date(invoice.valid_until), "dd MMM yyyy")}</span>
@@ -373,7 +372,7 @@ export default function InvoiceViewDialog({ invoice, open, onOpenChange, onEdit 
             <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2">
               Customer
             </h3>
-            <div className="text-sm space-y-0.5">
+            <div className="text-sm space-y-0.5 [overflow-wrap:anywhere]">
               <p className="font-semibold">{invoice.customer_name}</p>
               {invoice.customer_email && <p className="text-muted-foreground">{invoice.customer_email}</p>}
               {invoice.customer_phone && <p className="text-muted-foreground">{invoice.customer_phone}</p>}
@@ -389,7 +388,7 @@ export default function InvoiceViewDialog({ invoice, open, onOpenChange, onEdit 
                 <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2">
                   Event Details
                 </h3>
-                <div className="text-sm grid grid-cols-2 gap-x-6 gap-y-1">
+                <div className="text-sm grid grid-cols-2 gap-x-6 gap-y-1 [overflow-wrap:anywhere]">
                   {invoice.event_name && (
                     <>
                       <span className="text-muted-foreground">Event</span>
@@ -425,8 +424,10 @@ export default function InvoiceViewDialog({ invoice, open, onOpenChange, onEdit 
             <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2">
               {invoice.invoice_type === "event" ? "Services & Packages" : "Items"}
             </h3>
-            <div className="rounded-lg border overflow-hidden">
-              <table className="w-full text-sm">
+            {/* The table keeps a readable width and scrolls sideways in this box
+                on a phone instead of stretching the sheet. */}
+            <div className="rounded-lg border overflow-x-auto overscroll-x-contain">
+              <table className="w-full min-w-[30rem] text-sm">
                 <thead className="bg-muted/50">
                   <tr>
                     <th className="text-left p-2 pl-3 font-medium">Description</th>
@@ -454,8 +455,8 @@ export default function InvoiceViewDialog({ invoice, open, onOpenChange, onEdit 
                       </td>
                       <td className="p-2 text-right align-top">{item.quantity}</td>
                       <td className="p-2 align-top">{item.unit}</td>
-                      <td className="p-2 text-right align-top">{formatNairaCompact(item.unit_price)}</td>
-                      <td className="p-2 pr-3 text-right font-medium align-top">{formatNairaCompact(item.total_price)}</td>
+                      <td className="p-2 text-right align-top whitespace-nowrap tabular-nums">{formatNairaCompact(item.unit_price)}</td>
+                      <td className="p-2 pr-3 text-right font-medium align-top whitespace-nowrap tabular-nums">{formatNairaCompact(item.total_price)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -466,7 +467,7 @@ export default function InvoiceViewDialog({ invoice, open, onOpenChange, onEdit 
             {invoice.invoice_type === "event" && invoice.waiter_required && invoice.waiter_total > 0 && (
               <div className="mt-2 rounded-lg border border-dashed bg-muted/20 p-3 flex items-center gap-3 text-sm">
                 <Users className="h-4 w-4 text-muted-foreground shrink-0" />
-                <span className="flex-1 font-medium">
+                <span className="min-w-0 flex-1 font-medium">
                   Waiter Service
                   {invoice.number_of_waiters != null && invoice.cost_per_waiter != null && (
                     <span className="font-normal text-muted-foreground ml-2">
@@ -474,13 +475,13 @@ export default function InvoiceViewDialog({ invoice, open, onOpenChange, onEdit 
                     </span>
                   )}
                 </span>
-                <span className="font-semibold">{formatNairaCompact(invoice.waiter_total)}</span>
+                <span className="shrink-0 font-semibold whitespace-nowrap tabular-nums">{formatNairaCompact(invoice.waiter_total)}</span>
               </div>
             )}
           </section>
 
           {/* Totals */}
-          <div className="rounded-lg bg-muted/40 p-4 space-y-1.5 text-sm ml-auto w-full sm:w-80">
+          <div className="rounded-lg bg-muted/40 p-4 space-y-1.5 text-sm ml-auto w-full sm:w-80 tabular-nums [&>div]:gap-3 [&>div>span:last-child]:shrink-0 [&>div>span:last-child]:whitespace-nowrap">
             <div className="flex justify-between">
               <span className="text-muted-foreground">Items subtotal</span>
               <span>{formatNairaCompact(invoice.subtotal - (invoice.waiter_total ?? 0))}</span>
@@ -514,18 +515,35 @@ export default function InvoiceViewDialog({ invoice, open, onOpenChange, onEdit 
               <span>Total</span>
               <span>{formatNairaCompact(invoice.total_amount)}</span>
             </div>
-            {invoice.amount_paid > 0 && (
+            {hasSettlement && (
               <>
-                <div className="flex justify-between text-green-700">
-                  <span>Amount Paid</span>
-                  <span>{formatNairaCompact(invoice.amount_paid)}</span>
-                </div>
+                {invoice.amount_paid > 0 && (
+                  <div className="flex justify-between text-green-700">
+                    <span>Amount Paid</span>
+                    <span>{formatNairaCompact(invoice.amount_paid)}</span>
+                  </div>
+                )}
+                {amountCredited > 0 && (
+                  <div className="flex justify-between text-green-700">
+                    <span>Credit notes</span>
+                    <span>{formatNairaCompact(amountCredited)}</span>
+                  </div>
+                )}
                 <div className="flex justify-between font-semibold">
                   <span>Balance Due</span>
-                  <span>{formatNairaCompact(invoice.total_amount - invoice.amount_paid)}</span>
+                  <span>{formatNairaCompact(balanceDue)}</span>
                 </div>
               </>
             )}
+          </div>
+
+          {/* Who changed what, and when */}
+          <div className="text-sm">
+            <button type="button" className="font-medium text-primary underline-offset-4 hover:underline"
+              aria-expanded={showHistory} onClick={() => setShowHistory((v) => !v)}>
+              {showHistory ? "Hide change history" : "Show change history"}
+            </button>
+            {showHistory && <div className="mt-2"><RecordHistory table="invoices" recordId={invoice.id} /></div>}
           </div>
 
           {/* Notes & Terms */}
@@ -570,7 +588,7 @@ export default function InvoiceViewDialog({ invoice, open, onOpenChange, onEdit 
                   {invoice.account_number && (
                     <div>
                       <p className="text-xs text-muted-foreground mb-0.5">Account No.</p>
-                      <p className="font-mono font-semibold tracking-wider">{invoice.account_number}</p>
+                      <p className="font-mono font-semibold tracking-wider [overflow-wrap:anywhere]">{invoice.account_number}</p>
                     </div>
                   )}
                   {invoice.account_name && (
@@ -603,8 +621,8 @@ export default function InvoiceViewDialog({ invoice, open, onOpenChange, onEdit 
                 {invoicePayments.length > 0 && (
                   <div className="rounded-lg border divide-y">
                     {invoicePayments.map((p: any) => (
-                      <div key={p.id} className="flex items-center justify-between px-3 py-2 text-sm gap-2">
-                        <div className="flex items-center gap-2 min-w-0">
+                      <div key={p.id} className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 px-3 py-2 text-sm">
+                        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                           <Banknote className="h-3.5 w-3.5 text-green-600 shrink-0" />
                           <span className="text-muted-foreground whitespace-nowrap">
                             {format(new Date(p.payment_date), "dd MMM yyyy")}
@@ -702,7 +720,7 @@ export default function InvoiceViewDialog({ invoice, open, onOpenChange, onEdit 
           <Separator />
           <section className="text-xs text-muted-foreground space-y-1">
             <p className="font-semibold uppercase tracking-wide text-[10px] mb-1.5">Audit Trail</p>
-            <div className="flex gap-1.5">
+            <div className="flex flex-wrap gap-x-1.5">
               <span className="shrink-0">Created by:</span>
               <span className="font-medium text-foreground">
                 {invoice.created_by
@@ -713,7 +731,7 @@ export default function InvoiceViewDialog({ invoice, open, onOpenChange, onEdit 
               <span>{format(new Date(invoice.created_at), "dd MMM yyyy, HH:mm")}</span>
             </div>
             {invoice.updated_by && (
-              <div className="flex gap-1.5">
+              <div className="flex flex-wrap gap-x-1.5">
                 <span className="shrink-0">Last edited by:</span>
                 <span className="font-medium text-foreground">
                   {auditNames[invoice.updated_by] ?? "Loading…"}
@@ -744,69 +762,84 @@ export default function InvoiceViewDialog({ invoice, open, onOpenChange, onEdit 
             document.body,
           )}
 
-          <DialogFooter className="gap-2 flex-wrap">
-            {/* Always: print */}
-            <Button variant="outline" onClick={handlePrint}>
-              <Printer className="h-4 w-4 mr-1.5" /> Print
-            </Button>
-
-            {/* Always: download PDF */}
-            <Button variant="outline" onClick={handleDownloadPdf} disabled={downloadingPdf}>
-              {downloadingPdf
-                ? <><Loader2 className="h-4 w-4 mr-1.5 animate-spin" /> Generating…</>
-                : <><Download className="h-4 w-4 mr-1.5" /> Download PDF</>
-              }
-            </Button>
-
-            {/* Cancelled: archive / restore */}
-            {isCancelled && (
-              invoice.archived ? (
-                <Button
-                  variant="outline"
-                  onClick={() => archiveMutation.mutate(false)}
-                  disabled={archiveMutation.isPending}
-                >
-                  <ArchiveRestore className="h-4 w-4 mr-1.5" />
-                  {archiveMutation.isPending ? "Restoring…" : "Restore from Archive"}
+          {/* One primary action and a More menu, in a single row, so the bar
+              takes about 60px of a phone screen instead of a stack of five
+              buttons. Cancelling is in the menu and still asks first. */}
+          <DialogFooter className="flex-row items-center justify-end gap-2 max-sm:pt-2 max-sm:pb-[max(0.5rem,env(safe-area-inset-bottom))] max-sm:[&>*]:h-11">
+            <InvoiceShareMenu invoice={invoice} />
+            <DropdownMenu modal={false}>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" className="!w-auto shrink-0">
+                  <MoreHorizontal className="h-4 w-4 mr-1.5" aria-hidden /> More
                 </Button>
-              ) : (
-                <Button
-                  variant="outline"
-                  onClick={() => archiveMutation.mutate(true)}
-                  disabled={archiveMutation.isPending}
-                >
-                  <Archive className="h-4 w-4 mr-1.5" />
-                  {archiveMutation.isPending ? "Archiving…" : "Archive"}
-                </Button>
-              )
-            )}
-
-            {/* Quotation actions */}
-            {isQuotation && (
-              <>
-                {onEdit && (
-                  <Button variant="outline" onClick={() => { onOpenChange(false); onEdit(invoice); }}>
-                    <Edit className="h-4 w-4 mr-1.5" /> Edit
-                  </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" side="top" className="min-w-52">
+                <DropdownMenuItem onSelect={handlePrint}>
+                  <Printer className="h-4 w-4 mr-2" aria-hidden /> Print
+                </DropdownMenuItem>
+                {isQuotation && (
+                  <DropdownMenuItem onSelect={handleDownloadPdf} disabled={downloadingPdf}>
+                    <Download className="h-4 w-4 mr-2" aria-hidden /> Download PDF
+                  </DropdownMenuItem>
                 )}
-                <Button variant="outline" onClick={() => setShowCancelConfirm(true)}>
-                  <XCircle className="h-4 w-4 mr-1.5" /> Cancel
-                </Button>
-                <Button onClick={() => setShowConvertConfirm(true)}>
-                  <FileCheck className="h-4 w-4 mr-1.5" /> Convert to Invoice
-                </Button>
-              </>
-            )}
+                {isQuotation && onEdit && (
+                  <DropdownMenuItem onSelect={() => { onOpenChange(false); onEdit(invoice); }}>
+                    <Edit className="h-4 w-4 mr-2" aria-hidden /> Edit
+                  </DropdownMenuItem>
+                )}
+                {isCancelled && (
+                  <DropdownMenuItem
+                    disabled={archiveMutation.isPending}
+                    onSelect={() => archiveMutation.mutate(!invoice.archived)}
+                  >
+                    {invoice.archived
+                      ? <><ArchiveRestore className="h-4 w-4 mr-2" aria-hidden /> Restore from archive</>
+                      : <><Archive className="h-4 w-4 mr-2" aria-hidden /> Archive</>}
+                  </DropdownMenuItem>
+                )}
+                {isInvoice && (
+                  <DropdownMenuItem onSelect={() => setShowCreditNote(true)}>
+                    <Edit className="h-4 w-4 mr-2" aria-hidden /> Raise credit note
+                  </DropdownMenuItem>
+                )}
+                {(isQuotation || (isInvoice && !hasSettlement)) && (
+                  <>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                      className="text-destructive focus:text-destructive"
+                      onSelect={() => setShowCancelConfirm(true)}
+                    >
+                      <XCircle className="h-4 w-4 mr-2" aria-hidden />
+                      {isQuotation ? "Cancel quotation" : "Cancel invoice"}
+                    </DropdownMenuItem>
+                  </>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
 
-            {/* Invoice actions */}
-            {isInvoice && (
-              <Button variant="outline" onClick={() => setShowCancelConfirm(true)}>
-                <XCircle className="h-4 w-4 mr-1.5" /> Cancel Invoice
+            {isQuotation ? (
+              <Button className="max-sm:flex-1" onClick={() => setShowConvertConfirm(true)}>
+                <FileCheck className="h-4 w-4 mr-1.5" aria-hidden /> Convert to invoice
+              </Button>
+            ) : (
+              <Button className="max-sm:flex-1" onClick={handleDownloadPdf} disabled={downloadingPdf}>
+                {downloadingPdf
+                  ? <><Loader2 className="h-4 w-4 mr-1.5 animate-spin" aria-hidden /> Generating…</>
+                  : <><Download className="h-4 w-4 mr-1.5" aria-hidden /> Download PDF</>
+                }
               </Button>
             )}
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {isInvoice && (
+        <CreditNoteDialog
+          open={showCreditNote} onOpenChange={setShowCreditNote}
+          invoice={invoice as any}
+          onDone={() => onOpenChange(false)}
+        />
+      )}
 
       {/* Convert confirm */}
       <AlertDialog open={showConvertConfirm} onOpenChange={setShowConvertConfirm}>
@@ -833,9 +866,9 @@ export default function InvoiceViewDialog({ invoice, open, onOpenChange, onEdit 
       <AlertDialog open={showCancelConfirm} onOpenChange={setShowCancelConfirm}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Cancel this document?</AlertDialogTitle>
+            <AlertDialogTitle>Cancel this {invoice.status}?</AlertDialogTitle>
             <AlertDialogDescription>
-              The {invoice.status} will be marked as cancelled and can no longer be acted upon.
+              {displayNumber} will be marked as cancelled and can no longer be acted on.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -844,7 +877,7 @@ export default function InvoiceViewDialog({ invoice, open, onOpenChange, onEdit 
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               onClick={() => { setShowCancelConfirm(false); cancelMutation.mutate(); }}
             >
-              Yes, Cancel
+              Yes, cancel it
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

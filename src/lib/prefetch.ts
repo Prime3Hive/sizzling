@@ -37,6 +37,8 @@ const ROUTES: Record<string, () => Promise<unknown>> = {
   '/business/finance': () => import('@/pages/business/Finance'),
   '/business/kpi': () => import('@/pages/business/KPIDashboard'),
   '/business/analytics': () => import('@/pages/business/Analytics'),
+  '/business/catalogue': () => import('@/pages/business/Catalogue'),
+  '/business/customers': () => import('@/pages/business/Customers'),
 };
 
 const started = new Set<string>();

@@ -6,15 +6,19 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar as CalendarComponent } from "@/components/ui/calendar";
 import { Progress } from "@/components/ui/progress";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
-  BarChart3, Download, TrendingUp, TrendingDown, Calendar, DollarSign,
+  BarChart3, TrendingUp, TrendingDown, Calendar, DollarSign,
   Banknote, CreditCard, Wallet, Receipt, FileText, ShoppingCart,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { useToast } from "@/hooks/use-toast";
+import { ExportMenu } from "@/components/ExportMenu";
+import { StatValue } from "@/components/shell/ui";
+import type { ExportTableSpec } from "@/lib/exportTable";
 import { useProfitAndLoss } from "@/hooks/useProfitAndLoss";
 import { formatNairaCompact, formatNairaShort } from "@/lib/currency";
 import { format } from "date-fns";
+import { periodRange, ymd, formatDate, formatRange, type PeriodKey } from "@/lib/dates";
 
 const RANGE_LABELS: Record<string, string> = {
   "current-week": "This Week",
@@ -25,40 +29,25 @@ const RANGE_LABELS: Record<string, string> = {
 };
 
 const Reports = () => {
-  const { toast } = useToast();
   const [timeRange, setTimeRange] = useState("current-month");
   const [customStart, setCustomStart] = useState<Date>();
   const [customEnd, setCustomEnd] = useState<Date>();
 
+  // Periods are Lagos calendar dates. They are never built from a Date and
+  // converted with toISOString(), which moved each bound back a day.
   const { start, end } = useMemo(() => {
-    const now = new Date();
-    let s: Date, e: Date;
-    switch (timeRange) {
-      case "current-week": {
-        const day = now.getDay();
-        const offset = day === 0 ? 6 : day - 1;
-        s = new Date(now); s.setDate(now.getDate() - offset);
-        e = new Date(s); e.setDate(s.getDate() + 6); break;
-      }
-      case "last-month":
-        s = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-        e = new Date(now.getFullYear(), now.getMonth(), 0); break;
-      case "current-year":
-        s = new Date(now.getFullYear(), 0, 1);
-        e = new Date(now.getFullYear(), 11, 31); break;
-      case "custom":
-        s = customStart || new Date(now.getFullYear(), now.getMonth(), 1);
-        e = customEnd || new Date(now.getFullYear(), now.getMonth() + 1, 0); break;
-      case "current-month":
-      default:
-        s = new Date(now.getFullYear(), now.getMonth(), 1);
-        e = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+    if (timeRange === "custom") {
+      const month = periodRange("current-month");
+      return {
+        start: customStart ? ymd(customStart) : month.start,
+        end: customEnd ? ymd(customEnd) : month.end,
+      };
     }
-    return { start: s.toISOString().split("T")[0], end: e.toISOString().split("T")[0] };
+    return periodRange(timeRange as PeriodKey);
   }, [timeRange, customStart, customEnd]);
 
   // ── Queries (company-wide finance) ──
-  const { data: invoices = [] } = useQuery({
+  const { data: invoices = [], isLoading: invoicesLoading } = useQuery({
     queryKey: ["rep-invoices", start, end],
     queryFn: async () => {
       const { data, error } = await supabase.from("invoices")
@@ -67,7 +56,7 @@ const Reports = () => {
       if (error) throw error; return data || [];
     },
   });
-  const { data: sales = [] } = useQuery({
+  const { data: sales = [], isLoading: salesLoading } = useQuery({
     queryKey: ["rep-sales", start, end],
     queryFn: async () => {
       const { data, error } = await supabase.from("sales")
@@ -76,7 +65,7 @@ const Reports = () => {
       if (error) throw error; return data || [];
     },
   });
-  const { data: expenses = [] } = useQuery({
+  const { data: expenses = [], isLoading: expensesLoading } = useQuery({
     queryKey: ["rep-expenses", start, end],
     queryFn: async () => {
       const { data, error } = await supabase.from("expenses")
@@ -86,7 +75,7 @@ const Reports = () => {
       if (error) throw error; return data || [];
     },
   });
-  const { data: payroll = [] } = useQuery({
+  const { data: payroll = [], isLoading: payrollLoading } = useQuery({
     queryKey: ["rep-payroll", start, end],
     queryFn: async () => {
       const { data, error } = await supabase.from("payroll_records")
@@ -95,7 +84,7 @@ const Reports = () => {
       if (error) throw error; return data || [];
     },
   });
-  const { data: salePayments = [] } = useQuery({
+  const { data: salePayments = [], isLoading: salePaymentsLoading } = useQuery({
     queryKey: ["rep-sale-payments", start, end],
     queryFn: async () => {
       const { data, error } = await supabase.from("payments")
@@ -104,7 +93,7 @@ const Reports = () => {
       if (error) throw error; return data || [];
     },
   });
-  const { data: invoiceReceipts = [] } = useQuery({
+  const { data: invoiceReceipts = [], isLoading: invoiceReceiptsLoading } = useQuery({
     queryKey: ["rep-invoice-receipts", start, end],
     queryFn: async () => {
       const { data, error } = await (supabase as any).from("invoice_payments")
@@ -112,7 +101,7 @@ const Reports = () => {
       if (error) throw error; return data || [];
     },
   });
-  const { data: outstanding = [] } = useQuery({
+  const { data: outstanding = [], isLoading: outstandingLoading } = useQuery({
     queryKey: ["rep-outstanding"],
     queryFn: async () => {
       const { data, error } = await supabase.from("invoices")
@@ -167,42 +156,43 @@ const Reports = () => {
 
   const rangeLabel = RANGE_LABELS[timeRange] ?? "This Month";
 
-  const exportCSV = () => {
-    const rows: string[] = [];
-    rows.push("Finance Report");
-    rows.push(`Period,${start} to ${end} (${rangeLabel})`);
-    rows.push("");
-    rows.push("Income Statement,Amount (NGN)");
-    rows.push(`Invoice Revenue,${r.invoiceRevenue.toFixed(2)}`);
-    rows.push(`  Daily Sales Invoices,${r.dailyInvoiceRevenue.toFixed(2)}`);
-    rows.push(`  Event Invoices,${r.eventRevenue.toFixed(2)}`);
-    rows.push(`Legacy Sales Revenue,${r.salesRevenue.toFixed(2)}`);
-    rows.push(`Gross Revenue,${r.grossRevenue.toFixed(2)}`);
-    rows.push(`Cost of Goods Sold,${r.cogs.toFixed(2)}`);
-    rows.push(`Gross Profit,${r.grossProfit.toFixed(2)}`);
-    rows.push(`Operating Expenses,${r.opex.toFixed(2)}`);
-    rows.push(`Payroll,${r.payrollCost.toFixed(2)}`);
-    rows.push(`Other Expenses,${r.otherExp.toFixed(2)}`);
-    rows.push(`Total Costs,${r.totalCosts.toFixed(2)}`);
-    rows.push(`Net Profit,${r.netProfit.toFixed(2)}`);
-    rows.push(`Net Margin %,${r.margin.toFixed(1)}`);
-    rows.push("");
-    rows.push("Cash & Receivables,Amount (NGN)");
-    rows.push(`Cash Collected,${r.cashCollected.toFixed(2)}`);
-    rows.push(`Outstanding Receivables,${r.receivables.toFixed(2)}`);
-    rows.push("");
-    rows.push("Expense Breakdown,Amount (NGN)");
-    r.expenseByCategory.forEach(([cat, amt]) => rows.push(`${cat},${amt.toFixed(2)}`));
+  // Figures are placeholders until every source has answered, so a card never
+  // shows ₦0.00 and then changes.
+  const loading = invoicesLoading || salesLoading || expensesLoading || payrollLoading
+    || salePaymentsLoading || invoiceReceiptsLoading || outstandingLoading || gl.isLoading;
 
-    const blob = new Blob([rows.join("\n")], { type: "text/csv" });
-    const url = window.URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `finance-report-${start}_to_${end}.csv`;
-    a.click();
-    window.URL.revokeObjectURL(url);
-    toast({ title: "Finance report exported", description: "Downloaded as CSV." });
-  };
+  // One table for PDF, Excel and CSV, for the period on screen.
+  type ReportLine = { label: string; amount: number | null; style?: "heading" | "total" };
+  const exportSpec = (): ExportTableSpec<ReportLine> => ({
+    title: "Finance Report",
+    subtitle: `${rangeLabel}: ${formatRange(start, end)}`,
+    fileName: `finance-report_${start}_to_${end}`,
+    columns: [
+      { header: "Line", value: (l) => l.label, width: 110 },
+      { header: "Amount (NGN)", value: (l) => l.amount, kind: "money", width: 50 },
+    ],
+    rowStyle: (l) => l.style,
+    rows: [
+      { label: "Income statement", amount: null, style: "heading" },
+      { label: "Invoice revenue", amount: r.invoiceRevenue },
+      { label: "  Daily sales invoices", amount: r.dailyInvoiceRevenue },
+      { label: "  Event invoices", amount: r.eventRevenue },
+      { label: "Legacy sales revenue", amount: r.salesRevenue },
+      { label: "Gross revenue", amount: r.grossRevenue, style: "total" },
+      { label: "Cost of goods sold", amount: r.cogs },
+      { label: "Gross profit", amount: r.grossProfit, style: "total" },
+      { label: "Operating expenses", amount: r.opex },
+      { label: "Payroll and commission", amount: r.payrollCost },
+      { label: "Other expenses", amount: r.otherExp },
+      { label: "Total costs", amount: r.totalCosts, style: "total" },
+      { label: `Net ${r.netProfit >= 0 ? "profit" : "loss"} (${r.margin.toFixed(1)}% margin)`, amount: r.netProfit, style: "total" },
+      { label: "Cash and receivables", amount: null, style: "heading" },
+      { label: "Cash collected in period", amount: r.cashCollected },
+      { label: "Outstanding receivables now", amount: r.receivables },
+      { label: "Expense breakdown", amount: null, style: "heading" },
+      ...r.expenseByCategory.map(([cat, amt]): ReportLine => ({ label: cat, amount: amt })),
+    ],
+  });
 
   const Kpi = ({ label, value, sub, icon: Icon, accent, valueClass }: any) => (
     <Card>
@@ -211,7 +201,9 @@ const Reports = () => {
         <div className={`h-8 w-8 rounded-lg flex items-center justify-center ${accent}`}><Icon className="h-4 w-4" /></div>
       </CardHeader>
       <CardContent>
-        <div className={`text-xl font-bold ${valueClass ?? ""}`}>{value}</div>
+        <div className={`text-xl font-bold whitespace-nowrap tabular-nums ${valueClass ?? ""}`}>
+          <StatValue loading={loading} value={value} />
+        </div>
         {sub && <p className="text-xs text-muted-foreground mt-0.5">{sub}</p>}
       </CardContent>
     </Card>
@@ -242,7 +234,7 @@ const Reports = () => {
               <Popover>
                 <PopoverTrigger asChild>
                   <Button variant="outline" className="w-36 justify-start text-left font-normal">
-                    <Calendar className="mr-2 h-4 w-4" />{customStart ? format(customStart, "MMM d, yyyy") : "Start"}
+                    <Calendar className="mr-2 h-4 w-4" />{customStart ? formatDate(customStart) : "Start"}
                   </Button>
                 </PopoverTrigger>
                 <PopoverContent className="w-auto p-0" align="start">
@@ -252,7 +244,7 @@ const Reports = () => {
               <Popover>
                 <PopoverTrigger asChild>
                   <Button variant="outline" className="w-36 justify-start text-left font-normal">
-                    <Calendar className="mr-2 h-4 w-4" />{customEnd ? format(customEnd, "MMM d, yyyy") : "End"}
+                    <Calendar className="mr-2 h-4 w-4" />{customEnd ? formatDate(customEnd) : "End"}
                   </Button>
                 </PopoverTrigger>
                 <PopoverContent className="w-auto p-0" align="start">
@@ -261,9 +253,7 @@ const Reports = () => {
               </Popover>
             </div>
           )}
-          <Button onClick={exportCSV} variant="outline">
-            <Download className="h-4 w-4 mr-2" />Export CSV
-          </Button>
+          <ExportMenu table={exportSpec} disabled={loading} />
         </div>
       </div>
 
@@ -277,12 +267,18 @@ const Reports = () => {
         <Kpi label="Payroll" value={formatNairaCompact(r.payrollCost)} sub={rangeLabel} icon={Wallet} accent="bg-orange-100 text-orange-700" />
       </div>
 
+      {loading ? (
+        <div className="grid gap-6 lg:grid-cols-3" aria-busy="true">
+          <Skeleton className="h-80 rounded-xl lg:col-span-2" />
+          <Skeleton className="h-80 rounded-xl" />
+        </div>
+      ) : (<>
       <div className="grid gap-6 lg:grid-cols-3">
         {/* Income statement summary */}
         <Card className="lg:col-span-2">
           <CardHeader className="pb-3">
             <CardTitle className="text-base">Income Statement — {rangeLabel}</CardTitle>
-            <CardDescription>{start} to {end}</CardDescription>
+            <CardDescription>{formatDate(start)} to {formatDate(end)}</CardDescription>
           </CardHeader>
           <CardContent>
             <div className="space-y-2 text-sm max-w-lg">
@@ -353,6 +349,7 @@ const Reports = () => {
           </CardContent>
         </Card>
       </div>
+      </>)}
     </div>
   );
 };

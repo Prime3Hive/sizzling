@@ -15,6 +15,7 @@ import { Progress } from '@/components/ui/progress';
 import { Badge } from '@/components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { formatDate } from "@/lib/dates";
 
 interface BudgetItem {
   id: string;
@@ -536,7 +537,7 @@ const Budgets = () => {
                   </div>
 
                   <p className="text-xs text-muted-foreground text-center">
-                    {new Date(budget.start_date).toLocaleDateString()} - {new Date(budget.end_date).toLocaleDateString()}
+                    {formatDate(budget.start_date)} - {formatDate(budget.end_date)}
                   </p>
 
                   <div className="flex items-center justify-center gap-1 text-xs text-muted-foreground pt-2 border-t border-border">
@@ -561,7 +562,7 @@ const Budgets = () => {
                   <Badge variant="outline" className="mr-2">
                     {selectedBudget.type.charAt(0).toUpperCase() + selectedBudget.type.slice(1)}
                   </Badge>
-                  {new Date(selectedBudget.start_date).toLocaleDateString()} - {new Date(selectedBudget.end_date).toLocaleDateString()}
+                  {formatDate(selectedBudget.start_date)} - {formatDate(selectedBudget.end_date)}
                 </DialogDescription>
               </DialogHeader>
 
@@ -658,7 +659,7 @@ const Budgets = () => {
                           {selectedBudget.expenses.map((expense) => (
                             <TableRow key={expense.id}>
                               <TableCell className="text-sm">
-                                {new Date(expense.date).toLocaleDateString()}
+                                {formatDate(expense.date)}
                               </TableCell>
                               <TableCell className="font-medium">{expense.description}</TableCell>
                               <TableCell>

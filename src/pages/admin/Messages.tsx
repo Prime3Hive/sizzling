@@ -17,6 +17,7 @@ import {
   Download, Phone, CornerUpLeft, BellRing,
 } from "lucide-react";
 import { safeFormat } from "@/lib/safeDate";
+import { todayLagos } from "@/lib/dates";
 
 interface ContactMessage {
   id: string;
@@ -156,7 +157,7 @@ export default function Messages() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `subscribers-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `subscribers-${todayLagos()}.csv`;
     a.click();
     URL.revokeObjectURL(url);
     toast({ title: `Exported ${subscribers.length} subscriber${subscribers.length === 1 ? "" : "s"}`, description: `${active.length} active` });
@@ -165,7 +166,7 @@ export default function Messages() {
   const subscriberColumns: ResponsiveColumn<Subscriber>[] = [
     { key: "email", header: "Email", primary: true, cell: (s) => <span className="font-medium">{s.email}</span> },
     { key: "name", header: "Name", cell: (s) => s.name || "—" },
-    { key: "subscribed", header: "Subscribed", cell: (s) => <span className="text-sm text-muted-foreground">{safeFormat(s.subscribed_at, "MMM d, yyyy")}</span> },
+    { key: "subscribed", header: "Subscribed", cell: (s) => <span className="text-sm text-muted-foreground">{safeFormat(s.subscribed_at, "dd MMM yyyy")}</span> },
     {
       key: "status", header: "Status",
       cell: (s) => (

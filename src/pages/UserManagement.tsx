@@ -84,6 +84,14 @@ export default function UserManagement() {
       ]);
       for (const r of [profiles, roles, depts, staff, deptPerms, userPerms]) if (r.error) throw r.error;
 
+      // Accounts that signed up but have not confirmed their email address.
+      // The database hides their pending role row, so without this they would
+      // be listed as people with no role. They appear once they verify.
+      // (Migration 20261226400000_signup_verification; before it is applied
+      // the function does not exist and nobody is left out.)
+      const held = await db.rpc('fn_unverified_signups');
+      const unverified = new Set<string>(held.error ? [] : ((held.data ?? []) as string[]));
+
       const roleBy = new Map((roles.data ?? []).map((r: any) => [r.user_id, r]));
       const staffBy = new Map((staff.data ?? []).filter((s: any) => s.linked_user_id).map((s: any) => [s.linked_user_id, s.full_name]));
       const group = <T extends { module_name: string }>(rows: T[], key: (r: T) => string) => {
@@ -94,7 +102,7 @@ export default function UserManagement() {
       const userPermsBy = group((userPerms.data ?? []) as (PermRow & { user_id: string })[], (r) => r.user_id);
       const deptPermsBy = group((deptPerms.data ?? []) as (PermRow & { department_id: string })[], (r) => r.department_id);
 
-      const people: Person[] = (profiles.data ?? []).map((p: any) => {
+      const people: Person[] = (profiles.data ?? []).filter((p: any) => !unverified.has(p.user_id)).map((p: any) => {
         const r: any = roleBy.get(p.user_id);
         return {
           user_id: p.user_id,

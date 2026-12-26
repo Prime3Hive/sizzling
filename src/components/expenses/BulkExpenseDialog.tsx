@@ -560,7 +560,7 @@ export default function BulkExpenseDialog({ onDone }: Props) {
               <div>
                 <span className="text-sm font-medium">One receipt for the batch</span>
                 <p className="text-xs text-muted-foreground mb-1.5">
-                  For example the market list. Used for every row of {formatMinor(RECEIPT_THRESHOLD_MINOR)} or more that has no receipt of its own.
+                  For example the market list. Used for every row that has no receipt of its own.
                 </p>
                 <ReceiptUpload
                   id="bulk-shared-receipt"
@@ -646,7 +646,7 @@ export default function BulkExpenseDialog({ onDone }: Props) {
               const hasError = Object.keys(rowErrors).length > 0;
               const v = resolved[i];
               const dupe = dupes?.[i];
-              const needsReceipt = v.amountMinor >= RECEIPT_THRESHOLD_MINOR && !v.receipt;
+              const needsReceipt = v.amountMinor > 0n && !v.receipt;
               const detailError = rowErrors.receipt || rowErrors.no_receipt_reason || rowErrors.reference || rowErrors.payee || rowErrors.date;
               const showDetail = row.open || !!detailError;
               return (

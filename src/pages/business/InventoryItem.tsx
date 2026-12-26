@@ -1,6 +1,6 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { format, parseISO } from "date-fns";
 import { Line, LineChart, ReferenceLine, XAxis, YAxis } from "recharts";
 import {
@@ -16,10 +16,16 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
 import { ResponsiveTable, type ResponsiveColumn } from "@/components/ui/responsive-table";
 import { TablePagination } from "@/components/ui/table-pagination";
-import { usePagination } from "@/hooks/usePagination";
+import { useToast } from "@/hooks/use-toast";
+import {
+  pageFromRpc, pageOfHistory, withBalances,
+  type HistoryMovement, type HistoryPage, type HistoryRow,
+} from "@/lib/stockHistory";
 import { formatNairaCompact } from "@/lib/currency";
+import { stockStatus } from "@/lib/stockStatus";
 import { getCategoryColor, getCategoryLabel, MOVEMENT_META, movementMeta } from "@/lib/inventoryConstants";
 import { beforeUnitChange, buildItemUnits, movementQuantity, withPurchaseEquivalent } from "@/lib/units";
+import { statValue } from "@/components/shell/ui";
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 interface ItemSku {
@@ -40,27 +46,7 @@ interface StockRow {
   warehouses: { name: string } | null;
 }
 
-interface MovementRow {
-  id: string;
-  movement_type: string;
-  quantity_change: number;
-  reference_type: string | null;
-  occurred_on: string;
-  note: string | null;
-  created_by: string | null;
-  created_at: string;
-  unit_cost: number | null;
-  entered_qty?: number | null;
-  entered_unit?: string | null;
-  stock_unit?: string | null;
-}
-
-/** A ledger line with the stock level it left behind. */
-interface HistoryRow extends MovementRow {
-  /** null for movements before the unit changed: they are in the old unit. */
-  balance: number | null;
-  old: boolean;
-}
+type MovementRow = HistoryMovement;
 
 interface UnitChange {
   kind: "unit_change" | "opening_count";
@@ -71,7 +57,10 @@ interface UnitChange {
   changed_at: string;
 }
 
-const HISTORY_LIMIT = 2000;
+/** Rows per page of the history table. */
+const PAGE_SIZE = 25;
+/** How much the fallback loads when the database cannot page for us. */
+const FALLBACK_LIMIT = 2000;
 
 const REFERENCE_LABEL: Record<string, string> = {
   manual: "Manual entry",
@@ -92,6 +81,11 @@ export default function InventoryItem() {
   const [typeFilter, setTypeFilter] = useState("all");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
+  const [page, setPage] = useState(1);
+  const [exporting, setExporting] = useState(false);
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  useEffect(() => { setPage(1); }, [typeFilter, from, to, skuId]);
 
   const { data, isLoading, error } = useQuery({
     queryKey: ["inventory-item", skuId],
@@ -139,23 +133,8 @@ export default function InventoryItem() {
         }));
       }
 
-      let movements: MovementRow[] = [];
-      let totalMovements = 0;
       let changes: UnitChange[] = [];
       if (ids.length) {
-        const base = "id, movement_type, quantity_change, reference_type, occurred_on, note, created_by, created_at, unit_cost";
-        const run = (cols: string) => db.from("inventory_movements")
-          .select(cols, { count: "exact" })
-          .in("product_id", ids)
-          .order("occurred_on", { ascending: false })
-          .order("created_at", { ascending: false })
-          .limit(HISTORY_LIMIT);
-        let mv = await run(`${base}, entered_qty, entered_unit, stock_unit`);
-        if (mv.error) mv = await run(base);   // before the units migration
-        if (mv.error) throw mv.error;
-        movements = mv.data ?? [];
-        totalMovements = mv.count ?? movements.length;
-
         const ch = await db.from("product_unit_changes")
           .select("kind, old_unit, new_unit, factor, note, changed_at")
           .in("product_id", ids).order("changed_at", { ascending: false });
@@ -166,8 +145,7 @@ export default function InventoryItem() {
       return {
         sku: sku as unknown as ItemSku,
         stock,
-        movements,
-        totalMovements,
+        productIds: ids as string[],
         changes,
         units: buildItemUnits(main?.uom ?? (sku as any).unit_of_measure, main?.product_units ?? [], main?.purchase_unit),
       };
@@ -189,24 +167,61 @@ export default function InventoryItem() {
   const onHand = Number(sku?.stock_quantity ?? 0);
   const uom = sku?.unit_of_measure ?? "";
 
-  // Running balance, worked backwards from today's stock: the newest line left
-  // the stock at its current level, and each older line left it at that level
-  // minus everything that happened after it. This stays right even when the
-  // ledger doesn't start at zero (opening stock entered on the item itself).
+  // The history is paged and filtered by the database (fn_stock_item_history):
+  // only the 25 rows on screen are fetched, each with the balance it left
+  // behind. The walk back from today's stock stops at the latest unit change
+  // or opening count, because movements before it are in the old unit.
   //
-  // The walk stops at the latest unit change or opening count: movements
-  // before it are in the old unit (or the old, mixed-up numbers), so a balance
-  // in today's unit would be wrong for them.
+  // Before migration 20261226300000 that function is missing. The page then
+  // loads the item's latest movements once and does the same sums here.
   const resetAt = data?.changes?.[0]?.changed_at ?? null;
-  const history = useMemo<HistoryRow[]>(() => {
-    let balance = onHand;
-    return (data?.movements ?? []).map(m => {
-      const old = beforeUnitChange(m.created_at, resetAt);
-      const row = { ...m, balance: old ? null : balance, old };
-      if (!old) balance -= Number(m.quantity_change);
-      return row;
+  const productIds = data?.productIds;
+
+  const loadFallback = (): Promise<{ history: HistoryRow[]; allTotal: number }> => queryClient.fetchQuery({
+    queryKey: ["inventory-item-history-all", skuId, onHand, resetAt],
+    staleTime: 60_000,
+    queryFn: async () => {
+      const db = supabase as any;
+      if (!productIds?.length) return { history: [], allTotal: 0 };
+      const base = "id, movement_type, quantity_change, reference_type, occurred_on, note, created_by, created_at, unit_cost";
+      const run = (cols: string) => db.from("inventory_movements")
+        .select(cols, { count: "exact" })
+        .in("product_id", productIds)
+        .order("occurred_on", { ascending: false })
+        .order("created_at", { ascending: false })
+        .limit(FALLBACK_LIMIT);
+      let mv = await run(`${base}, entered_qty, entered_unit, stock_unit`);
+      if (mv.error) mv = await run(base);   // before the units migration
+      if (mv.error) throw mv.error;
+      const rows: MovementRow[] = mv.data ?? [];
+      return { history: withBalances(rows, onHand, resetAt), allTotal: mv.count ?? rows.length };
+    },
+  });
+
+  const fetchPage = async (pageNo: number, size: number): Promise<HistoryPage> => {
+    const { data: payload, error: rpcErr } = await (supabase as any).rpc("fn_stock_item_history", {
+      p_sku_id: skuId,
+      p_type: typeFilter === "all" ? null : typeFilter,
+      p_from: from || null,
+      p_to: to || null,
+      p_limit: size,
+      p_offset: (pageNo - 1) * size,
     });
-  }, [data?.movements, onHand, resetAt]);
+    if (!rpcErr && payload) return pageFromRpc(payload);
+    const { history, allTotal } = await loadFallback();
+    return pageOfHistory(history, { type: typeFilter, from, to }, pageNo, size, allTotal);
+  };
+
+  const historyQuery = useQuery<HistoryPage>({
+    queryKey: ["inventory-item-history", skuId, typeFilter, from, to, page, onHand, resetAt],
+    enabled: !!skuId && !!data,
+    placeholderData: keepPreviousData,
+    queryFn: () => fetchPage(page, PAGE_SIZE),
+  });
+  const pageData = historyQuery.data;
+  const rows = pageData?.rows ?? [];
+  const total = pageData?.total ?? 0;
+  const totals = { in: pageData?.totalIn ?? 0, out: pageData?.totalOut ?? 0 };
 
   // The unit an old movement was in: recorded on it, else the unit the item
   // had before the first change made after it.
@@ -216,40 +231,31 @@ export default function InventoryItem() {
     return later.length ? later[later.length - 1].old_unit ?? uom : uom;
   };
 
-  const filtered = useMemo(() => history.filter(h =>
-    (typeFilter === "all" || h.movement_type === typeFilter) &&
-    (!from || h.occurred_on >= from) &&
-    (!to || h.occurred_on <= to),
-  ), [history, typeFilter, from, to]);
-
-  const totals = useMemo(() => filtered.reduce(
-    (acc, h) => {
-      // Old-unit movements can't be added to today's unit.
-      if (h.old) return acc;
-      const q = Number(h.quantity_change);
-      if (q > 0) acc.in += q; else acc.out += -q;
-      return acc;
-    },
-    { in: 0, out: 0 },
-  ), [filtered]);
-
   // Closing stock per day, oldest first, for the chart (date filter applies).
-  const chartData = useMemo(() => {
-    const byDay = new Map<string, number>();
-    for (const h of history) {
-      if (h.balance == null || (from && h.occurred_on < from) || (to && h.occurred_on > to)) continue;
-      // history is newest first, so the first line seen for a day is its close
-      if (!byDay.has(h.occurred_on)) byDay.set(h.occurred_on, h.balance as number);
-    }
-    return [...byDay]
-      .map(([date, balance]) => ({ date, label: format(parseISO(date), "dd MMM"), balance }))
-      .reverse();
-  }, [history, from, to]);
+  const chartData = useMemo(
+    () => (pageData?.chart ?? []).map(c => ({ ...c, label: format(parseISO(c.date), "dd MMM") })),
+    [pageData?.chart],
+  );
 
-  const pagination = usePagination(filtered, 25);
-
-  const exportCsv = () => {
+  // The export covers every movement that matches the filters, not just the
+  // page on screen, so it is fetched in batches when the button is pressed.
+  const exportCsv = async () => {
     if (!sku) return;
+    setExporting(true);
+    let filtered: HistoryRow[] = [];
+    try {
+      const BATCH = 1000;
+      for (let p = 1; ; p++) {
+        const batch = await fetchPage(p, BATCH);
+        filtered = filtered.concat(batch.rows);
+        if (batch.rows.length < BATCH || filtered.length >= batch.total) break;
+      }
+    } catch (e: any) {
+      toast({ title: "Export failed", description: e?.message ?? "Try again.", variant: "destructive" });
+      setExporting(false);
+      return;
+    }
+    setExporting(false);
     const lines = [
       `Stock history — ${sku.name}`,
       `Generated,${format(new Date(), "yyyy-MM-dd HH:mm")}`,
@@ -350,9 +356,9 @@ export default function InventoryItem() {
   const status =
     onHand < 0 ? <Badge variant="destructive">Negative stock</Badge>
       : onHand <= 0 ? <Badge variant="destructive">Out of stock</Badge>
-        : onHand <= sku.reorder_level ? <Badge className="bg-orange-100 text-orange-700">Low stock</Badge>
+        : stockStatus({ stock_quantity: onHand, reorder_level: sku.reorder_level }) === "low" ? <Badge className="bg-orange-100 text-orange-700">Low stock</Badge>
           : <Badge variant="secondary">In stock</Badge>;
-  const truncated = (data?.totalMovements ?? 0) > history.length;
+  const truncated = !!pageData && !pageData.complete;
 
   return (
     <div className="space-y-5 sm:space-y-6">
@@ -373,8 +379,8 @@ export default function InventoryItem() {
             ))}
           </div>
         </div>
-        <Button variant="outline" size="sm" onClick={exportCsv} className="gap-2 self-start" disabled={filtered.length === 0}>
-          <Download className="h-4 w-4" /> Export history
+        <Button variant="outline" size="sm" onClick={exportCsv} className="gap-2 self-start" disabled={total === 0 || exporting}>
+          <Download className="h-4 w-4" /> {exporting ? "Exporting…" : "Export history"}
         </Button>
       </div>
 
@@ -391,7 +397,7 @@ export default function InventoryItem() {
       {/* ── KPIs ── */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <Kpi label="On hand" value={`${fmtQty(onHand)} ${uom}`} tone={onHand < 0 ? "bad" : undefined}
-          sub={[withPurchaseEquivalent(onHand, data?.units).split(", ")[1], `Reorder at ${fmtQty(Number(sku.reorder_level))} ${uom}`].filter(Boolean).join(" · ")} />
+          sub={[withPurchaseEquivalent(onHand, data?.units).split(", ")[1], Number(sku.reorder_level) > 0 ? `Reorder at ${fmtQty(Number(sku.reorder_level))} ${uom}` : "No reorder level set"].filter(Boolean).join(" · ")} />
         <Kpi label="Stock value" value={formatNairaCompact(Math.max(onHand, 0) * Number(sku.cost_per_unit || 0))}
           sub={`${formatNairaCompact(Number(sku.cost_per_unit || 0))} per ${uom}`} />
         <Kpi label="In (shown period)" value={`+${fmtQty(totals.in)} ${uom}`} icon={<TrendingUp className="h-4 w-4 text-green-600" />} />
@@ -495,31 +501,37 @@ export default function InventoryItem() {
           <CardDescription>
             Every stock-in, usage, sale and adjustment for this item, newest first, with the balance after each.
             {" "}{from || to
-              ? `Showing ${from ? format(parseISO(from), "d MMM yyyy") : "the start"} to ${to ? format(parseISO(to), "d MMM yyyy") : "today"}.`
+              ? `Showing ${from ? format(parseISO(from), "dd MMM yyyy") : "the start"} to ${to ? format(parseISO(to), "dd MMM yyyy") : "today"}.`
               : "Showing all dates."}
-            {truncated && ` Showing the latest ${history.length.toLocaleString()} of ${data!.totalMovements.toLocaleString()} movements.`}
+            {total > 0 && ` ${total.toLocaleString("en-NG")} movement${total === 1 ? "" : "s"}.`}
+            {truncated && ` Only the latest ${FALLBACK_LIMIT.toLocaleString("en-NG")} of ${pageData!.allTotal.toLocaleString("en-NG")} are loaded.`}
           </CardDescription>
         </CardHeader>
         <CardContent>
           <ResponsiveTable
             columns={columns}
-            data={pagination.pageData}
+            data={rows}
             rowKey={(h) => h.id}
             mobileSubtitle={(h) => h.note || undefined}
             emptyState={
               <div className="flex flex-col items-center justify-center py-12 text-center gap-2 text-muted-foreground">
                 <History className="h-8 w-8 opacity-40" />
-                <p className="text-sm">{history.length === 0 ? "No stock movements recorded for this item yet." : "No movements match these filters."}</p>
+                <p className="text-sm">
+                  {historyQuery.isError ? "The history could not be loaded. Try again."
+                    : historyQuery.isPending ? "Loading movements"
+                    : (pageData?.allTotal ?? 0) === 0 ? "No stock movements recorded for this item yet."
+                    : "No movements match these filters."}
+                </p>
               </div>
             }
           />
-          {filtered.length > pagination.pageSize && (
+          {total > PAGE_SIZE && (
             <TablePagination
-              page={pagination.page}
-              pageCount={pagination.pageCount}
-              total={pagination.total}
-              pageSize={pagination.pageSize}
-              onPageChange={pagination.setPage}
+              page={page}
+              pageCount={Math.max(1, Math.ceil(total / PAGE_SIZE))}
+              total={total}
+              pageSize={PAGE_SIZE}
+              onPageChange={setPage}
             />
           )}
         </CardContent>
@@ -543,7 +555,7 @@ function Kpi({ label, value, sub, icon, tone }: {
     <Card>
       <CardContent className="pt-5">
         <p className="text-xs text-muted-foreground uppercase tracking-wide flex items-center gap-1.5">{icon}{label}</p>
-        <p className={`text-xl sm:text-2xl font-bold mt-1 tabular-nums break-words ${tone === "bad" ? "text-destructive" : ""}`}>{value}</p>
+        <p className={`text-xl sm:text-2xl font-bold mt-1 tabular-nums whitespace-nowrap ${tone === "bad" ? "text-destructive" : ""}`}>{statValue(value)}</p>
         {sub && <p className="text-xs text-muted-foreground mt-0.5">{sub}</p>}
       </CardContent>
     </Card>

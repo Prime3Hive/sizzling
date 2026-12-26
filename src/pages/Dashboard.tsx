@@ -41,6 +41,8 @@ import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RTooltip,
   Legend, ResponsiveContainer,
 } from 'recharts';
+import { formatDate } from "@/lib/dates";
+import { Money } from "@/components/shell/ui";
 
 function ExecKpi({ to, label, value, sub, icon: Icon, accent, valueClass }: {
   to: string; label: string; value: string; sub?: string;
@@ -868,7 +870,7 @@ const Dashboard = () => {
           </CardHeader>
           <CardContent>
             <div className="text-center py-2">
-              <p className="text-3xl font-bold">{formatNairaCompact(receivablesTotal)}</p>
+              <p className="text-3xl font-bold"><Money amount={receivablesTotal} /></p>
               <p className="text-xs text-muted-foreground mt-1">{dashOutstanding.length} open invoice{dashOutstanding.length !== 1 ? 's' : ''}</p>
             </div>
             <div className="grid grid-cols-2 gap-2 mt-3">
@@ -903,7 +905,7 @@ const Dashboard = () => {
                       <span className={`h-2 w-2 rounded-full shrink-0 ${e.entry_type === 'payment_received' ? 'bg-blue-500' : 'bg-green-500'}`} />
                       <div className="min-w-0">
                         <p className="text-sm truncate">{e.description}</p>
-                        <p className="text-[11px] text-muted-foreground">{new Date(e.entry_date).toLocaleDateString()}</p>
+                        <p className="text-[11px] text-muted-foreground">{formatDate(e.entry_date)}</p>
                       </div>
                     </div>
                     <span className="text-sm font-semibold shrink-0">{formatNairaShort(Number(e.amount))}</span>
@@ -935,7 +937,7 @@ const Dashboard = () => {
                   <div key={expense.id} className="flex items-center justify-between">
                     <div className="min-w-0">
                       <p className="font-medium text-sm truncate">{expense.description}</p>
-                      <p className="text-xs text-muted-foreground">{expense.category} · {new Date(expense.date).toLocaleDateString()}</p>
+                      <p className="text-xs text-muted-foreground">{expense.category} · {formatDate(expense.date)}</p>
                     </div>
                     <p className="font-semibold text-sm ml-3 shrink-0">{formatNairaCompact(Number(expense.amount))}</p>
                   </div>

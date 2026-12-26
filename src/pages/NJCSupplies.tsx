@@ -18,6 +18,7 @@ import NJCSupplyDialog, { defaultFormData } from "@/components/njc/NJCSupplyDial
 import NJCViewDialog from "@/components/njc/NJCViewDialog";
 import { exportToExcel, exportToWord, type NJCSupplyWithItems, type NJCSupplyItem } from "@/lib/njcExport";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { formatDate } from "@/lib/dates";
 
 const NJCSupplies = () => {
   const { toast } = useToast();
@@ -101,6 +102,8 @@ const NJCSupplies = () => {
         supply_date: formData.supply_date,
         invoice_title: formData.invoice_title,
         payment_status: formData.payment_status,
+        // Posted to the ledger on this date, so the receipt can be matched to the bank statement.
+        ...(formData.payment_status === "paid" && formData.paid_on ? { paid_on: formData.paid_on } : {}),
         supply_details: formData.supply_details,
         number_of_supplies: formData.items.length,
         subtotal,
@@ -158,6 +161,8 @@ const NJCSupplies = () => {
         supply_date: formData.supply_date,
         invoice_title: formData.invoice_title,
         payment_status: formData.payment_status,
+        // Posted to the ledger on this date, so the receipt can be matched to the bank statement.
+        ...(formData.payment_status === "paid" && formData.paid_on ? { paid_on: formData.paid_on } : {}),
         supply_details: formData.supply_details,
         number_of_supplies: formData.items.length,
         subtotal,
@@ -223,6 +228,7 @@ const NJCSupplies = () => {
       supply_date: supply.supply_date,
       invoice_title: supply.invoice_title || "PROVISION OF SNACKS",
       payment_status: supply.payment_status,
+      paid_on: (supply as any).paid_on ?? "",
       supply_details: supply.supply_details,
       service_charge_percent: supply.service_charge_percent?.toString() || "15",
       vat_percent: supply.vat_percent?.toString() || "7.5",
@@ -303,7 +309,7 @@ const NJCSupplies = () => {
       cell: (s) => <Checkbox checked={selectedIds.has(s.id)} onCheckedChange={() => toggleSelect(s.id)} />,
     },
     { key: "title", header: "Title", primary: true, cell: (s) => <span className="font-medium">{s.invoice_title || "PROVISION OF SNACKS"}</span> },
-    { key: "date", header: "Date", cell: (s) => new Date(s.supply_date).toLocaleDateString() },
+    { key: "date", header: "Date", cell: (s) => formatDate(s.supply_date) },
     { key: "items", header: "Items", align: "center", cell: (s) => s.items.length || s.number_of_supplies },
     { key: "subtotal", header: "Subtotal", align: "right", cell: (s) => formatNairaCompact(s.subtotal || 0) },
     { key: "total", header: "Grand Total", align: "right", cell: (s) => <span className="font-semibold">{formatNairaCompact(s.total_amount)}</span> },
@@ -455,7 +461,7 @@ const NJCSupplies = () => {
               columns={supplyColumns}
               data={filteredSupplies}
               rowKey={(s) => s.id}
-              mobileSubtitle={(s) => new Date(s.supply_date).toLocaleDateString()}
+              mobileSubtitle={(s) => formatDate(s.supply_date)}
             />
           ) : (
             <div className="text-center py-8 text-muted-foreground">

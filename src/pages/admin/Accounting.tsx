@@ -19,6 +19,12 @@ import { safeFormat } from "@/lib/safeDate";
 import { useProfitAndLoss } from "@/hooks/useProfitAndLoss";
 import { fetchAll } from "@/lib/fetchAll";
 import AmountCorrectionScreen from "@/components/expenses/AmountCorrectionScreen";
+import { todayLagos, formatDate, formatRange } from "@/lib/dates";
+import { ExportMenu } from "@/components/ExportMenu";
+import { ControlAccountChecks } from "@/components/finance/ControlAccountChecks";
+import { CashUp } from "@/components/finance/CashUp";
+import { PeriodLockCard } from "@/components/finance/PeriodLockCard";
+import { useRoles } from "@/hooks/useRoles";
 
 interface Account {
   id: string; code: string; name: string;
@@ -39,8 +45,10 @@ const BLANK_LINE = () => ({ account_id: "", debit: "", credit: "", description: 
 // Liability accounts tracked in the Remittances register, with the party each
 // balance is owed to and its deadline (statutory where applicable).
 const REMITTANCE_ACCOUNTS: { code: string; agency: string; deadline: string }[] = [
-  { code: "2000", agency: "Trade suppliers (goods received)", deadline: "Per supplier terms" },
-  { code: "2100", agency: "FIRS (VAT)", deadline: "21st of the following month" },
+  // Suppliers are not paid from here. A payment posted straight to 2000 with no
+  // bill behind it is what left Accounts Payable below zero; supplier payments
+  // settle a recorded payable (Staff reports > Payables) instead.
+  { code: "2100", agency: "NRS (VAT)", deadline: "21st of the following month" },
   { code: "2300", agency: "State IRS (PAYE)", deadline: "10th of the following month" },
   { code: "2310", agency: "Staff PFAs (Pension)", deadline: "7 working days after payday" },
   { code: "2320", agency: "Federal Mortgage Bank (NHF)", deadline: "Monthly" },
@@ -49,17 +57,18 @@ const REMITTANCE_ACCOUNTS: { code: string; agency: string; deadline: string }[] 
 
 export default function Accounting() {
   const { user } = useAuth();
+  const { isAdmin } = useRoles();
   const { toast } = useToast();
   const qc = useQueryClient();
 
-  const today = new Date().toISOString().split("T")[0];
+  const today = todayLagos();
   const yearStart = `${new Date().getFullYear()}-01-01`;
   const [asOf, setAsOf] = useState(today);
   const [isFrom, setIsFrom] = useState(yearStart);
   const [isTo, setIsTo] = useState(today);
   const [bsAsOf, setBsAsOf] = useState(today);
   const [entryOpen, setEntryOpen] = useState(false);
-  const [entryDate, setEntryDate] = useState(new Date().toISOString().split("T")[0]);
+  const [entryDate, setEntryDate] = useState(todayLagos());
   const [entryMemo, setEntryMemo] = useState("");
   const [lines, setLines] = useState([BLANK_LINE(), BLANK_LINE()]);
   const [saving, setSaving] = useState(false);
@@ -174,6 +183,16 @@ export default function Accounting() {
     return { byAccount, orphans: { lines: orphanLines, debit: orphanDebit, credit: orphanCredit } };
   };
 
+  // Cash and bank accounts (1000 to 1099) with today's balance, for the Cash tab.
+  const moneyAccounts = useMemo(() => {
+    const { byAccount } = aggregate(null, todayLagos());
+    return Object.values(byAccount)
+      .filter((r) => r.account.type === "asset" && r.account.code >= "1000" && r.account.code <= "1099")
+      .map((r) => ({ code: r.account.code, name: r.account.name, balance: r.debit - r.credit }))
+      .sort((a, b) => a.code.localeCompare(b.code));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [allLines, accounts]);
+
   // ── Trial balance (as of date) ──
   const trialBalance = useMemo(() => {
     const { byAccount, orphans } = aggregate(null, asOf);
@@ -267,7 +286,7 @@ export default function Accounting() {
   }, [lines]);
 
   const resetEntry = () => {
-    setEntryDate(new Date().toISOString().split("T")[0]);
+    setEntryDate(todayLagos());
     setEntryMemo("");
     setLines([BLANK_LINE(), BLANK_LINE()]);
   };
@@ -556,6 +575,7 @@ export default function Accounting() {
           <TabsTrigger value="balance-sheet" className="gap-2"><Landmark className="h-4 w-4" /> Balance Sheet</TabsTrigger>
           <TabsTrigger value="remittances" className="gap-2"><Receipt className="h-4 w-4" /> Remittances</TabsTrigger>
           <TabsTrigger value="bank-rec" className="gap-2"><Banknote className="h-4 w-4" /> Bank Rec</TabsTrigger>
+          <TabsTrigger value="cash" className="gap-2"><Banknote className="h-4 w-4" /> Cash</TabsTrigger>
           <TabsTrigger value="books-check" className="gap-2"><CheckCircle2 className="h-4 w-4" /> Books Check</TabsTrigger>
           <TabsTrigger value="journal" className="gap-2"><BookOpen className="h-4 w-4" /> Journal</TabsTrigger>
           <TabsTrigger value="accounts" className="gap-2"><ListTree className="h-4 w-4" /> Chart of Accounts</TabsTrigger>
@@ -581,6 +601,24 @@ export default function Accounting() {
                     <Label className="text-xs">As of</Label>
                     <Input type="date" className="h-9 w-40" value={asOf} onChange={(e) => setAsOf(e.target.value)} />
                   </div>
+                  <ExportMenu size="sm" className="h-9" disabled={tbLoading} table={() => ({
+                    title: "Trial Balance",
+                    subtitle: `As of ${formatDate(asOf)}`,
+                    columns: [
+                      { header: "Code", value: (r: any) => r.code },
+                      { header: "Account", value: (r: any) => r.name },
+                      { header: "Debit (NGN)", value: (r: any) => r.debit || null, kind: "money" as const },
+                      { header: "Credit (NGN)", value: (r: any) => r.credit || null, kind: "money" as const },
+                    ],
+                    rows: [
+                      ...trialBalance.rows.map((r) => ({ code: r.account.code, name: r.account.name, debit: r.balanceDebit, credit: r.balanceCredit })),
+                      // Lines whose account is missing still count, so the rows add up to the total.
+                      ...(trialBalance.orphans.lines > 0
+                        ? [{ code: "", name: "Lines with no account", debit: trialBalance.orphans.debit, credit: trialBalance.orphans.credit }]
+                        : []),
+                    ],
+                    footer: ["", "Total", trialBalance.totalDebit, trialBalance.totalCredit],
+                  })} />
                   <Badge variant="outline" className={trialBalance.balanced ? "bg-green-50 text-green-700 border-green-200 h-9 px-3" : "bg-red-50 text-red-700 border-red-200 h-9 px-3"}>
                     {trialBalance.balanced ? <><CheckCircle2 className="h-3.5 w-3.5 mr-1" /> Balanced</> : <><AlertTriangle className="h-3.5 w-3.5 mr-1" /> Out of balance</>}
                   </Badge>
@@ -640,6 +678,25 @@ export default function Accounting() {
                 <div className="flex items-end gap-2">
                   <div className="space-y-1"><Label className="text-xs">From</Label><Input type="date" className="h-9 w-36" value={isFrom} onChange={(e) => setIsFrom(e.target.value)} /></div>
                   <div className="space-y-1"><Label className="text-xs">To</Label><Input type="date" className="h-9 w-36" value={isTo} onChange={(e) => setIsTo(e.target.value)} /></div>
+                  <ExportMenu size="sm" className="h-9" disabled={tbLoading} table={() => ({
+                    title: "Income Statement",
+                    subtitle: formatRange(isFrom, isTo),
+                    columns: [
+                      { header: "Code", value: (l: any) => l.code },
+                      { header: "Line", value: (l: any) => l.label },
+                      { header: "Amount (NGN)", value: (l: any) => l.amount, kind: "money" as const },
+                    ],
+                    rowStyle: (l: any) => l.style,
+                    rows: [
+                      { label: "Revenue", amount: null, style: "heading" },
+                      ...incomeStatement.income.map((r: any) => ({ code: r.account.code, label: r.account.name, amount: r.balance })),
+                      { label: "Total revenue", amount: incomeStatement.totalIncome, style: "total" },
+                      { label: "Expenses", amount: null, style: "heading" },
+                      ...incomeStatement.expense.map((r: any) => ({ code: r.account.code, label: r.account.name, amount: r.balance })),
+                      { label: "Total expenses", amount: incomeStatement.totalExpense, style: "total" },
+                      { label: incomeStatement.netIncome >= 0 ? "Net profit" : "Net loss", amount: incomeStatement.netIncome, style: "total" },
+                    ] as any[],
+                  })} />
                 </div>
               </div>
             </CardHeader>
@@ -702,6 +759,29 @@ export default function Accounting() {
                 </div>
                 <div className="flex items-end gap-2">
                   <div className="space-y-1"><Label className="text-xs">As of</Label><Input type="date" className="h-9 w-40" value={bsAsOf} onChange={(e) => setBsAsOf(e.target.value)} /></div>
+                  <ExportMenu size="sm" className="h-9" disabled={tbLoading} table={() => ({
+                    title: "Balance Sheet",
+                    subtitle: `As of ${formatDate(bsAsOf)}`,
+                    columns: [
+                      { header: "Code", value: (l: any) => l.code },
+                      { header: "Line", value: (l: any) => l.label },
+                      { header: "Amount (NGN)", value: (l: any) => l.amount, kind: "money" as const },
+                    ],
+                    rowStyle: (l: any) => l.style,
+                    rows: [
+                      { label: "Assets", amount: null, style: "heading" },
+                      ...balanceSheet.assets.map((r: any) => ({ code: r.account.code, label: r.account.name, amount: r.balance })),
+                      { label: "Total assets", amount: balanceSheet.totalAssets, style: "total" },
+                      { label: "Liabilities", amount: null, style: "heading" },
+                      ...balanceSheet.liabilities.map((r: any) => ({ code: r.account.code, label: r.overdraft ? `${r.account.name} (overdraft)` : r.account.name, amount: r.balance })),
+                      { label: "Total liabilities", amount: balanceSheet.totalLiabilities, style: "total" },
+                      { label: "Equity", amount: null, style: "heading" },
+                      ...balanceSheet.equity.map((r: any) => ({ code: r.account.code, label: r.account.name, amount: r.balance })),
+                      { label: "Retained earnings to date", amount: balanceSheet.retainedEarnings },
+                      { label: "Total equity", amount: balanceSheet.totalEquity, style: "total" },
+                      { label: "Liabilities and equity", amount: balanceSheet.totalLiabEquity, style: "total" },
+                    ] as any[],
+                  })} />
                   <Badge variant="outline" className={balanceSheet.balanced ? "bg-green-50 text-green-700 border-green-200 h-9 px-3" : "bg-red-50 text-red-700 border-red-200 h-9 px-3"}>
                     {balanceSheet.balanced ? <><CheckCircle2 className="h-3.5 w-3.5 mr-1" /> Balanced</> : <><AlertTriangle className="h-3.5 w-3.5 mr-1" /> Out of balance</>}
                   </Badge>
@@ -830,13 +910,25 @@ export default function Accounting() {
                 </Table>
               )}
               <p className="text-xs text-muted-foreground mt-3">
-                PAYE is due to the relevant State IRS by the 10th, VAT to FIRS by the 21st of the month
+                PAYE is due to the relevant State IRS by the 10th, VAT to the NRS by the 21st of the month
                 following the deduction; pension contributions must reach the PFAs within 7 working days of
                 salary payment. Late remittance attracts penalties and interest, and directors can be held
                 personally liable for unremitted PAYE/VAT.
               </p>
             </CardContent>
           </Card>
+        </TabsContent>
+
+        {/* ── Cash: deposits, transfers and the daily count ── */}
+        <TabsContent value="cash" className="space-y-4">
+          <CashUp
+            accounts={moneyAccounts}
+            isAdmin={isAdmin}
+            onPosted={() => {
+              qc.invalidateQueries({ queryKey: ["journal-all-lines"] });
+              qc.invalidateQueries({ queryKey: ["journal-entries"] });
+            }}
+          />
         </TabsContent>
 
         {/* ── Books Check ── */}
@@ -905,6 +997,10 @@ export default function Accounting() {
             </CardContent>
           </Card>
 
+          <ControlAccountChecks />
+
+          <PeriodLockCard isAdmin={isAdmin} />
+
           <Card>
             <CardHeader className="pb-3">
               <CardTitle className="text-base">Inventory — stock value vs ledger</CardTitle>
@@ -962,7 +1058,7 @@ export default function Accounting() {
               <div className="flex items-center justify-between flex-wrap gap-3">
                 <div>
                   <CardTitle className="text-base">Bank Reconciliation</CardTitle>
-                  <CardDescription>Tick each ledger line off against the bank/cash statement.</CardDescription>
+                  <CardDescription>Tick each ledger line off against the bank/cash statement. To import a bank statement and match it, use <a href="/business/bank-reconciliation" className="font-medium underline">Bank reconciliation</a>.</CardDescription>
                 </div>
                 <div className="flex items-end gap-2 flex-wrap">
                   <div className="space-y-1">
@@ -1155,7 +1251,7 @@ export default function Accounting() {
             </div>
             <div className="space-y-1">
               <Label className="text-xs">Receipt / reference number</Label>
-              <Input className="h-9" placeholder="e.g. FIRS receipt no., PFA schedule ref" value={remitRef} onChange={(e) => setRemitRef(e.target.value)} />
+              <Input className="h-9" placeholder="e.g. NRS receipt no., PFA schedule ref" value={remitRef} onChange={(e) => setRemitRef(e.target.value)} />
             </div>
           </div>
           <DialogFooter>

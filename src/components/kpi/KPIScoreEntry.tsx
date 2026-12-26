@@ -213,7 +213,7 @@ export default function KPIScoreEntry() {
             {task.staff_profiles?.full_name || "—"}
           </span>
           <span>Period: {task.kpi_periods?.name || "—"}</span>
-          {task.due_date && <span>Due: {safeFormat(task.due_date, "MMM d, yyyy")}</span>}
+          {task.due_date && <span>Due: {safeFormat(task.due_date, "dd MMM yyyy")}</span>}
           <span>Weight: {task.weight}% · Max: {task.max_score} pts</span>
           {task.score != null && !editingScored.has(task.id) && (
             <>

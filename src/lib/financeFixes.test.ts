@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { stockStatus, countStock, stockValue, needsReorder } from './stockStatus';
+import { stockStatus, countStock, stockValue, needsReorder, isReorderTracked } from './stockStatus';
 import { guessExpenseCategory, EXPENSE_CATEGORY_LIST } from './expenseCategories';
 import { sumPL, toPLRow } from './profitAndLoss';
 
@@ -10,8 +10,44 @@ describe('one low-stock rule', () => {
     expect(stockStatus({ stock_quantity: 4, reorder_level: 5 })).toBe('low');
     expect(stockStatus({ stock_quantity: 5, reorder_level: 5 })).toBe('low');
     expect(stockStatus({ stock_quantity: 6, reorder_level: 5 })).toBe('ok');
-    // No reorder level set: only out/negative need attention.
+    // No reorder level set: never "low", whatever the quantity.
     expect(stockStatus({ stock_quantity: 1, reorder_level: 0 })).toBe('ok');
+    expect(stockStatus({ stock_quantity: 0.5, reorder_level: null })).toBe('ok');
+  });
+
+  it('treats a reorder level of 0 or none as not tracked', () => {
+    expect(isReorderTracked({ reorder_level: 0 })).toBe(false);
+    expect(isReorderTracked({ reorder_level: null })).toBe(false);
+    expect(isReorderTracked({})).toBe(false);
+    expect(isReorderTracked({ reorder_level: '0' })).toBe(false);
+    expect(isReorderTracked({ reorder_level: 0.5 })).toBe(true);
+    expect(isReorderTracked({ reorder_level: '12' })).toBe(true);
+  });
+
+  it('never flags an untracked item for reorder, even at zero or below', () => {
+    expect(needsReorder({ stock_quantity: 0, reorder_level: 0 })).toBe(false);
+    expect(needsReorder({ stock_quantity: -4, reorder_level: 0 })).toBe(false);
+    expect(needsReorder({ stock_quantity: 0, reorder_level: null })).toBe(false);
+    expect(needsReorder({ stock_quantity: 3 })).toBe(false);
+    // The same quantities with a level set are flagged.
+    expect(needsReorder({ stock_quantity: 0, reorder_level: 2 })).toBe(true);
+    expect(needsReorder({ stock_quantity: -4, reorder_level: 2 })).toBe(true);
+    expect(needsReorder({ stock_quantity: 2, reorder_level: 2 })).toBe(true);
+    expect(needsReorder({ stock_quantity: 3, reorder_level: 2 })).toBe(false);
+  });
+
+  it('the low-stock list holds only items with a level set', () => {
+    const items = [
+      { name: 'Rice', stock_quantity: 2, reorder_level: 10 },
+      { name: 'Fuel', stock_quantity: 0, reorder_level: 0 },
+      { name: 'Salt', stock_quantity: 0, reorder_level: null },
+      { name: 'Oil', stock_quantity: 0, reorder_level: 5 },
+      { name: 'Gas', stock_quantity: -1, reorder_level: 0 },
+    ];
+    const list = items.filter(needsReorder);
+    expect(list.map((i) => i.name)).toEqual(['Rice', 'Oil']);
+    expect(list.every(isReorderTracked)).toBe(true);
+    expect(countStock(items)).toEqual({ low: 1, out: 3, negative: 1, needsReorder: 2, untracked: 3 });
   });
 
   it('dashboard count = running low + out of stock (+ negative)', () => {
@@ -22,7 +58,7 @@ describe('one low-stock rule', () => {
       { stock_quantity: 50, reorder_level: 5 },
     ];
     const c = countStock(items);
-    expect(c).toEqual({ low: 1, out: 1, negative: 1, needsReorder: 3 });
+    expect(c).toEqual({ low: 1, out: 1, negative: 1, needsReorder: 3, untracked: 0 });
     expect(items.filter(needsReorder).length).toBe(c.needsReorder);
   });
 
