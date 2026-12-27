@@ -8,6 +8,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { formatNairaCard, formatNairaCompact, parseNairaFigure } from '@/lib/currency';
 import { useMediaQuery } from '@/hooks/use-media-query';
 import { cn } from '@/lib/utils';
+import { Grow } from '@/components/charts/ChartMotion';
 
 // ── Page header ──────────────────────────────────────────────────────────────
 
@@ -236,7 +237,7 @@ export function Meter({ value, className }: { value: number; className?: string 
   const pct = Math.max(0, Math.min(100, value));
   return (
     <div className={cn('h-2 overflow-hidden rounded-full bg-muted', className)} role="presentation">
-      <div className="h-full rounded-full bg-brand" style={{ width: `${pct}%` }} />
+      <Grow className="h-full rounded-full bg-brand" style={{ width: `${pct}%` }} />
     </div>
   );
 }

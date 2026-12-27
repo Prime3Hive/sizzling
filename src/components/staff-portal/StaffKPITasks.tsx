@@ -1,3 +1,4 @@
+import { Paged } from "@/components/ui/paged";
 import { useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -197,9 +198,9 @@ export default function StaffKPITasks() {
             {myScores.map((s) => (
               <Card key={s.period_id} className="border-2 border-primary/20">
                 <CardContent className="pt-5 pb-4">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="text-xs text-muted-foreground font-medium uppercase tracking-wide">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-xs text-muted-foreground font-medium uppercase tracking-wide [overflow-wrap:anywhere]">
                         {(s.kpi_periods as any)?.name ?? "Period"}
                       </p>
                       <p className="text-2xl font-bold mt-1">{Number(s.percentage).toFixed(1)}%</p>
@@ -207,7 +208,7 @@ export default function StaffKPITasks() {
                         {s.total_score} / {s.max_possible_score} pts
                       </p>
                     </div>
-                    <Badge className={`${gradeColors[s.grade] ?? gradeColors["N/A"]} text-2xl font-bold px-4 py-2`}>
+                    <Badge className={`${gradeColors[s.grade] ?? gradeColors["N/A"]} shrink-0 text-2xl font-bold px-4 py-2`}>
                       {s.grade}
                     </Badge>
                   </div>
@@ -239,8 +240,8 @@ export default function StaffKPITasks() {
             </CardContent>
           </Card>
         ) : (
-          <div className="space-y-3">
-            {tasks.map((task) => {
+          <Paged items={tasks}>{(rows) => <div className="space-y-3">
+            {rows.map((task) => {
               const next  = nextStatus(task.status);
               const label = actionLabel(task.status);
               return (
@@ -315,7 +316,7 @@ export default function StaffKPITasks() {
                 </Card>
               );
             })}
-          </div>
+          </div>}</Paged>
         )}
       </div>
     </div>

@@ -9,6 +9,7 @@ import { RoleProvider, useRoles } from "./hooks/useRoles";
 import { Can } from "./components/Can";
 import * as Sentry from "@sentry/react";
 import AppShell from "./components/shell/AppShell";
+import SmoothScroll from "./components/shell/SmoothScroll";
 import SessionTimeoutWarning from "./components/SessionTimeoutWarning";
 import PageLoader from "./components/PageLoader";
 import NoAccess from "./components/NoAccess";
@@ -138,6 +139,7 @@ const App = () => (
         <RoleProvider>
           <Toaster />
           <BrowserRouter>
+            <SmoothScroll />
             <Suspense fallback={<PageLoader />}>
             <Routes>
               <Route path="/auth" element={<Auth />} />

@@ -268,12 +268,12 @@ const Reports = () => {
       </div>
 
       {loading ? (
-        <div className="grid gap-6 lg:grid-cols-3" aria-busy="true">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3" aria-busy="true">
           <Skeleton className="h-80 rounded-xl lg:col-span-2" />
           <Skeleton className="h-80 rounded-xl" />
         </div>
       ) : (<>
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         {/* Income statement summary */}
         <Card className="lg:col-span-2">
           <CardHeader className="pb-3">
@@ -332,7 +332,7 @@ const Reports = () => {
       </div>
 
       {/* Revenue split + cash */}
-      <div className="grid gap-6 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
         <Card>
           <CardHeader className="pb-3"><CardTitle className="text-sm flex items-center gap-2"><TrendingUp className="h-4 w-4 text-green-600" />Revenue Split</CardTitle></CardHeader>
           <CardContent className="space-y-2 text-sm">

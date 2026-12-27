@@ -1,3 +1,4 @@
+import { Paged } from '@/components/ui/paged';
 import { useMemo, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
@@ -137,12 +138,12 @@ export default function MyChecklists() {
 
       {/* Assigned checklists */}
       {cards.length > 0 ? (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {cards.map(c => (
+        <Paged items={cards}>{(shown) => <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {shown.map(c => (
             <Card key={c.assignment.id}>
               <CardHeader className="pb-2">
                 <CardTitle className="text-sm flex items-center gap-2">
-                  <ListChecks className="h-4 w-4 text-primary" />{c.template.name}
+                  <ListChecks className="h-4 w-4 shrink-0 text-primary" /><span className="min-w-0 [overflow-wrap:anywhere]">{c.template.name}</span>
                 </CardTitle>
               </CardHeader>
               <CardContent className="text-xs text-muted-foreground space-y-1">
@@ -155,7 +156,7 @@ export default function MyChecklists() {
               </CardContent>
             </Card>
           ))}
-        </div>
+        </div>}</Paged>
       ) : (
         <Card><CardContent className="flex flex-col items-center justify-center py-14 text-muted-foreground gap-2">
           <ClipboardCheck className="h-8 w-8 opacity-30" /><p className="text-sm">No checklists assigned to you yet.</p>
@@ -170,7 +171,7 @@ export default function MyChecklists() {
               <ListChecks className="h-8 w-8 opacity-30" /><p className="text-sm">You have not completed any checklists yet.</p>
             </div>
           ) : (
-            <Table>
+            <Paged items={submissions} inset>{(rows) => <Table>
               <TableHeader>
                 <TableRow>
                   <TableHead>Checklist</TableHead><TableHead>For date</TableHead><TableHead>Submitted</TableHead>
@@ -178,7 +179,7 @@ export default function MyChecklists() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {submissions.map(s => (
+                {rows.map(s => (
                   <TableRow key={s.id}>
                     <TableCell className="font-medium">{s.title ?? '—'}</TableCell>
                     <TableCell className="text-sm">{format(parseISO(s.checklist_date), 'dd MMM yyyy')}</TableCell>
@@ -189,7 +190,7 @@ export default function MyChecklists() {
                   </TableRow>
                 ))}
               </TableBody>
-            </Table>
+            </Table>}</Paged>
           )}
         </CardContent>
       </Card>

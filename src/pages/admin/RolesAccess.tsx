@@ -3,6 +3,7 @@
 // never typed here), requests, invitations, approval limits and stand-ins,
 // the access review, and the switch from the old model to the new.
 
+import { plural } from '@/lib/utils';
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -811,7 +812,7 @@ function SwitchTab({ d }: { d: RoleData }) {
 
       {d.limits.length > 0 && (
         <p className="text-xs text-muted-foreground">
-          Limits in force: {d.limits.map((l) => `tier ${l.tier} ${l.max_amount ? formatNaira(Number(l.max_amount)) : 'no ceiling'}`).join(', ')}. Escalation after {d.settings.escalation_days} days.
+          Limits in force: {d.limits.map((l) => `tier ${l.tier} ${l.max_amount ? formatNaira(Number(l.max_amount)) : 'no ceiling'}`).join(', ')}. Escalation after {plural(d.settings.escalation_days, 'day')}.
         </p>
       )}
     </div>

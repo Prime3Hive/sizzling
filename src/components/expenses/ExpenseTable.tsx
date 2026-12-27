@@ -1,3 +1,4 @@
+import { Paged } from '@/components/ui/paged';
 import React, { useMemo, useState } from 'react';
 import { format, isToday, isYesterday, parseISO } from 'date-fns';
 import {
@@ -73,6 +74,8 @@ interface Props {
   stockReceived?: Set<string>;
   /** user_id → display name, for the approver column. */
   nameOf?: (id: string | null | undefined) => string;
+  /** The filters in force; a change goes back to the first page. */
+  resetKey?: string;
 }
 
 const STATUS_BADGE: Record<string, string> = {
@@ -101,7 +104,7 @@ function truncateWords(text: string, max: number): { shown: string; truncated: b
 function TruncatedText({ text, max, className }: { text: string; max: number; className?: string }) {
   const [expanded, setExpanded] = useState(false);
   const { shown, truncated } = truncateWords(text, max);
-  if (!truncated) return <span className={className}>{text}</span>;
+  if (!truncated) return <span className={cn('[overflow-wrap:anywhere]', className)}>{text}</span>;
   return (
     <TooltipProvider delayDuration={200}>
       <Tooltip>
@@ -109,7 +112,7 @@ function TruncatedText({ text, max, className }: { text: string; max: number; cl
           <button
             type="button"
             onClick={(e) => { e.stopPropagation(); setExpanded((v) => !v); }}
-            className={cn('text-left', className)}
+            className={cn('text-left [overflow-wrap:anywhere]', className)}
             aria-expanded={expanded}
           >
             {expanded ? text : shown}
@@ -123,7 +126,7 @@ function TruncatedText({ text, max, className }: { text: string; max: number; cl
 
 export default function ExpenseTable({
   expenses, totalCount, hasActiveFilters, onClearFilters, onAddExpense,
-  onEdit, onDelete, onSetStatus, onReceiveStock, isStockPurchase, stockReceived, nameOf,
+  onEdit, onDelete, onSetStatus, onReceiveStock, isStockPurchase, stockReceived, nameOf, resetKey,
 }: Props) {
   const { toast } = useToast();
   const [sort, setSort] = useState<{ key: SortKey; dir: 'asc' | 'desc' }>({ key: 'date', dir: 'desc' });
@@ -306,6 +309,13 @@ export default function ExpenseTable({
       </CardHeader>
 
       <CardContent>
+        <Paged items={sorted} resetKey={`${sort.key}|${sort.dir}|${resetKey ?? ''}`}>{(rows) => {
+        const onPage = new Set(rows);
+        // A day split across two pages keeps its whole-day total.
+        const groups = mobileGroups
+          .map((g) => ({ ...g, rows: g.rows.filter((e) => onPage.has(e)) }))
+          .filter((g) => g.rows.length > 0);
+        return (<>
         {/* ── Desktop: sortable table ── */}
         {wide && <div className="overflow-x-auto">
           <Table>
@@ -325,7 +335,7 @@ export default function ExpenseTable({
               </TableRow>
             </TableHeader>
             <TableBody>
-              {sorted.map((e) => (
+              {rows.map((e) => (
                 <TableRow key={e.id}>
                   <TableCell className="whitespace-nowrap font-medium">
                     {format(new Date(e.date), 'dd MMM yyyy')}
@@ -408,7 +418,7 @@ export default function ExpenseTable({
             Grouping only applies to the date sort, where it reads as a
             diary; any other sort is one plain list in that order. */}
         {!wide && <div className="-mx-2">
-          {mobileGroups.map((g) => (
+          {groups.map((g) => (
             <section key={g.key} aria-label={g.label ?? undefined}>
               {g.label && (
                 <h3 className="flex justify-between px-2 pb-1.5 pt-4 text-xs font-extrabold uppercase tracking-[0.08em] text-muted-foreground first:pt-1">
@@ -456,7 +466,7 @@ export default function ExpenseTable({
                       </div>
 
                       {(onEdit || onDelete || (onSetStatus && st === 'pending') || (onReceiveStock && isStockPurchase?.(e) && !stockReceived?.has(e.id))) && (
-                        <div className="flex gap-2">
+                        <div className="flex flex-wrap gap-2">
                           {onSetStatus && st === 'pending' && (
                             <>
                               <Button variant="outline" className="h-11 flex-1" onClick={() => onSetStatus(e.id, 'rejected')}>
@@ -491,6 +501,8 @@ export default function ExpenseTable({
             </section>
           ))}
         </div>}
+        </>);
+        }}</Paged>
       </CardContent>
     </Card>
   );

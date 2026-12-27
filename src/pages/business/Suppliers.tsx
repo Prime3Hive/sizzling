@@ -1,3 +1,4 @@
+import { plural } from "@/lib/utils";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -163,7 +164,7 @@ export default function Suppliers() {
                   <td className="px-3 py-2 whitespace-nowrap">{s.phone ?? "—"}</td>
                   <td className="px-3 py-2 whitespace-nowrap">{s.tin ?? "—"}</td>
                   <td className="px-3 py-2">{s.bank_account_number ? `${s.bank_name ?? "Bank"} ${s.bank_account_number}` : "—"}</td>
-                  <td className="px-3 py-2 text-right whitespace-nowrap">{Number(s.payment_terms_days ?? 0) > 0 ? `${s.payment_terms_days} days` : "On delivery"}</td>
+                  <td className="px-3 py-2 text-right whitespace-nowrap">{Number(s.payment_terms_days ?? 0) > 0 ? plural(Number(s.payment_terms_days), "day") : "On delivery"}</td>
                   <td className="px-3 py-2 text-right">{isFinance && <Button size="sm" variant="ghost" onClick={() => setForm({ ...s })}>Edit</Button>}</td>
                 </tr>
               ))}

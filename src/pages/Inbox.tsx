@@ -95,13 +95,13 @@ function Row({ item, active, onOpen, onQuick }: {
             <span className="truncate"><b className="font-bold text-foreground">{who}</b>{item.dept ? ` · ${item.dept}` : ''}</span>
             <span className="shrink-0">{when(item.at)}</span>
           </span>
-          <span className="text-[15px] font-bold leading-snug">{item.title}</span>
+          <span className="text-[15px] font-bold leading-snug [overflow-wrap:anywhere]">{item.title}</span>
           <span className="flex items-center justify-between gap-2">
-            <span className="flex items-center gap-2">
+            <span className="flex shrink-0 items-center gap-2">
               <TypeTag kind={item.kind}>{KIND_LABEL[item.kind]}</TypeTag>
               {item.status && <StatusPill status={item.status} />}
             </span>
-            {item.amount && <span className="shrink-0 font-display text-base font-bold tabular-nums">{item.amount}</span>}
+            {item.amount && <span className="min-w-0 text-right [overflow-wrap:anywhere] font-display text-base font-bold tabular-nums">{item.amount}</span>}
           </span>
         </span>
       </button>
@@ -254,6 +254,9 @@ function useDecisionQueue() {
   return { hidden, enqueue };
 }
 
+/** How many requests the list draws at a time. */
+const PAGE = 50;
+
 export default function Inbox() {
   const { canApproveAnything, waiting: allWaiting, mine, loading } = useInbox();
   const { hidden, enqueue } = useDecisionQueue();
@@ -292,6 +295,14 @@ export default function Inbox() {
   // desktop selection moves on to the next one by itself.
   const selected = visible.find((i) => i.key === selectedKey) ?? (wide ? visible[0] : undefined);
 
+  // A long queue is drawn 50 at a time, and always far enough to include the
+  // selected item, so a link straight to it still shows it in the list.
+  const listKey = `${view}|${kind}`;
+  const [more, setMore] = useState({ key: listKey, extra: 0 });
+  const extra = more.key === listKey ? more.extra : 0;
+  const shown = visible.slice(0, Math.max(PAGE + extra, selected ? visible.indexOf(selected) + 1 : 0));
+  const left = visible.length - shown.length;
+
   const decideSelected = (item: InboxItem, approve: boolean, note: string) => {
     enqueue(item, approve, note);
     if (!wide) set({ item: null });
@@ -311,7 +322,8 @@ export default function Inbox() {
             : 'Leave, expense claims and stock requests you make will be tracked here.'}
         />
       ) : (
-        visible.map((i) => (
+        <>
+        {shown.map((i) => (
           <Row
             key={i.key}
             item={i}
@@ -319,13 +331,19 @@ export default function Inbox() {
             onOpen={() => set({ item: i.key })}
             onQuick={view === 'waiting' && QUICK.includes(i.kind) ? (approve) => enqueue(i, approve) : undefined}
           />
-        ))
+        ))}
+        {left > 0 && (
+          <Button variant="outline" className="h-11 shrink-0" onClick={() => setMore({ key: listKey, extra: shown.length })}>
+            Show {Math.min(PAGE, left)} more of {left}
+          </Button>
+        )}
+        </>
       )}
     </div>
   );
 
   return (
-    <div className="flex flex-col gap-4 lg:h-[calc(100svh-64px-64px)] lg:gap-5">
+    <div className="flex flex-col gap-4 lg:min-h-[calc(100svh-64px-64px)] lg:gap-5">
       {view === 'waiting' && <ApprovalsPanel />}
       <PageHeader
         className="max-lg:hidden"
@@ -368,7 +386,9 @@ export default function Inbox() {
       </div>
 
       {wide ? (
-        <div className="grid min-h-0 flex-1 gap-4 lg:grid-cols-[400px_minmax(0,1fr)]">
+        // Fills the screen, but keeps a usable height when the approvals panel
+        // above is tall; the page then scrolls instead of squeezing the list.
+        <div className="grid min-h-[480px] flex-[1_0_0px] gap-4 lg:grid-cols-[400px_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)]">
           {list}
           <div className="min-h-0 overflow-hidden rounded-2xl border bg-card">
             {selected ? (

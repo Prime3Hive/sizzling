@@ -73,12 +73,12 @@ export default function AuditLog() {
 
       <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
         <FilterChips<AuditArea> label="Show" value={area} onChange={setArea} options={AUDIT_AREAS} />
-        <div className="flex gap-3">
-          <div className="space-y-1">
+        <div className="grid grid-cols-2 gap-3 sm:flex">
+          <div className="min-w-0 space-y-1">
             <Label htmlFor="audit-from" className="text-xs">From</Label>
             <Input id="audit-from" type="date" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} />
           </div>
-          <div className="space-y-1">
+          <div className="min-w-0 space-y-1">
             <Label htmlFor="audit-to" className="text-xs">To</Label>
             <Input id="audit-to" type="date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} />
           </div>

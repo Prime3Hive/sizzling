@@ -26,7 +26,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { useProfitAndLoss } from '@/hooks/useProfitAndLoss';
 import { fetchAll } from '@/lib/fetchAll';
-import { formatNairaCompact } from '@/lib/currency';
+import { formatNairaCompact, formatNairaShort } from '@/lib/currency';
 import { format } from 'date-fns';
 import {
   XAxis, YAxis, CartesianGrid, Tooltip, Legend,
@@ -39,6 +39,8 @@ import MonthlyExpenseLedger from '@/components/profitloss/MonthlyExpenseLedger';
 import WeeklySalesEntry from '@/components/profitloss/WeeklySalesEntry';
 import { MONTHS } from '@/lib/expenseConstants';
 import { Money } from "@/components/shell/ui";
+import { useChartMotion } from '@/hooks/useChartMotion';
+import { ChartInView } from '@/components/charts/ChartMotion';
 
 interface MonthlyPL {
   month: string;
@@ -77,7 +79,8 @@ interface MonthlyPL {
   profitMargin: number;
 }
 
-const PIE_COLORS = ['#ef4444', '#f97316', '#8b5cf6'];
+// One per cost type: COGS, OpEX, payroll, commission.
+const PIE_COLORS = ['#ef4444', '#f97316', '#8b5cf6', '#0ea5e9'];
 
 const CustomTooltip = ({ active, payload, label }: any) => {
   if (!active || !payload?.length) return null;
@@ -125,6 +128,7 @@ const ValueCell = ({ value }: { value: number }) => (
 
 // ─── Main Component ──────────────────────────────────────────────────────────
 const ProfitLoss = () => {
+  const motion = useChartMotion();
   const { user } = useAuth();
   const currentYear = new Date().getFullYear();
   const [selectedYear, setSelectedYear] = useState(currentYear.toString());
@@ -771,7 +775,7 @@ const ProfitLoss = () => {
               </span>
             </div>
           </div>
-          <ResponsiveContainer width="100%" height={108}>
+          <ChartInView height={108}><ResponsiveContainer width="100%" height="100%">
             <AreaChart data={chartData} margin={{ top: 6, right: 4, bottom: 0, left: 0 }}>
               <defs>
                 <linearGradient id="sparkGross" x1="0" y1="0" x2="0" y2="1">
@@ -786,10 +790,10 @@ const ProfitLoss = () => {
               <XAxis dataKey="name" tick={{ fontSize: 10 }} tickLine={false} axisLine={false} />
               <Tooltip content={<CustomTooltip />} />
               <ReferenceLine y={0} stroke="hsl(var(--border))" strokeDasharray="4 3" />
-              <Area type="monotone" dataKey="Gross Profit" stroke="#10b981" fill="url(#sparkGross)" strokeWidth={1.5} dot={false} />
-              <Area type="monotone" dataKey="Net Profit" stroke="#8b5cf6" fill="url(#sparkNet)" strokeWidth={2} dot={false} />
+              <Area type="monotone" dataKey="Gross Profit" stroke="#10b981" fill="url(#sparkGross)" strokeWidth={1.5} dot={false} {...motion()} />
+              <Area type="monotone" dataKey="Net Profit" stroke="#8b5cf6" fill="url(#sparkNet)" strokeWidth={2} dot={false} {...motion(1)} />
             </AreaChart>
-          </ResponsiveContainer>
+          </ResponsiveContainer></ChartInView>
         </CardContent>
       </Card>
 
@@ -1028,13 +1032,13 @@ const ProfitLoss = () => {
               <CardDescription>Monthly comparison with profit margin overlay (right axis)</CardDescription>
             </CardHeader>
             <CardContent>
-              <ResponsiveContainer width="100%" height={360}>
+              <ChartInView height={360}><ResponsiveContainer width="100%" height="100%">
                 <ComposedChart data={chartData} barGap={3} barCategoryGap="28%">
                   <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" opacity={0.4} vertical={false} />
                   <XAxis dataKey="name" fontSize={12} tickLine={false} axisLine={false} />
                   <YAxis
                     yAxisId="left"
-                    tickFormatter={v => `₦${(v / 1_000_000).toFixed(1)}M`}
+                    tickFormatter={formatNairaShort}
                     fontSize={11} tickLine={false} axisLine={false}
                   />
                   <YAxis
@@ -1045,9 +1049,9 @@ const ProfitLoss = () => {
                   />
                   <Tooltip content={<CustomTooltip />} />
                   <Legend wrapperStyle={{ fontSize: 12 }} />
-                  <Bar yAxisId="left" dataKey="Revenue" fill="#3b82f6" radius={[4, 4, 0, 0]} maxBarSize={28} />
-                  <Bar yAxisId="left" dataKey="COGS" fill="#ef4444" radius={[4, 4, 0, 0]} maxBarSize={28} />
-                  <Bar yAxisId="left" dataKey="OpEX" fill="#f59e0b" radius={[4, 4, 0, 0]} maxBarSize={28} />
+                  <Bar yAxisId="left" dataKey="Revenue" fill="#3b82f6" radius={[4, 4, 0, 0]} maxBarSize={28} {...motion()} />
+                  <Bar yAxisId="left" dataKey="COGS" fill="#ef4444" radius={[4, 4, 0, 0]} maxBarSize={28} {...motion(1)} />
+                  <Bar yAxisId="left" dataKey="OpEX" fill="#f59e0b" radius={[4, 4, 0, 0]} maxBarSize={28} {...motion(2)} />
                   <Line
                     yAxisId="right"
                     type="monotone"
@@ -1056,9 +1060,10 @@ const ProfitLoss = () => {
                     strokeWidth={2.5}
                     dot={{ fill: '#8b5cf6', r: 3, strokeWidth: 0 }}
                     connectNulls={false}
+                    {...motion(3)}
                   />
                 </ComposedChart>
-              </ResponsiveContainer>
+              </ResponsiveContainer></ChartInView>
             </CardContent>
           </Card>
 
@@ -1070,7 +1075,7 @@ const ProfitLoss = () => {
                 <CardDescription>Gross and net profit month by month</CardDescription>
               </CardHeader>
               <CardContent>
-                <ResponsiveContainer width="100%" height={260}>
+                <ChartInView height={260}><ResponsiveContainer width="100%" height="100%">
                   <AreaChart data={chartData} margin={{ top: 4, right: 4, bottom: 0, left: 0 }}>
                     <defs>
                       <linearGradient id="areaGross" x1="0" y1="0" x2="0" y2="1">
@@ -1084,14 +1089,14 @@ const ProfitLoss = () => {
                     </defs>
                     <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" opacity={0.4} vertical={false} />
                     <XAxis dataKey="name" fontSize={12} tickLine={false} axisLine={false} />
-                    <YAxis tickFormatter={v => `₦${(v / 1_000_000).toFixed(1)}M`} fontSize={11} tickLine={false} axisLine={false} />
+                    <YAxis tickFormatter={formatNairaShort} fontSize={11} tickLine={false} axisLine={false} />
                     <Tooltip content={<CustomTooltip />} />
                     <Legend wrapperStyle={{ fontSize: 12 }} />
                     <ReferenceLine y={0} stroke="hsl(var(--border))" strokeDasharray="4 3" />
-                    <Area type="monotone" dataKey="Gross Profit" stroke="#10b981" fill="url(#areaGross)" strokeWidth={2} dot={false} />
-                    <Area type="monotone" dataKey="Net Profit" stroke="#8b5cf6" fill="url(#areaNet)" strokeWidth={2} dot={false} />
+                    <Area type="monotone" dataKey="Gross Profit" stroke="#10b981" fill="url(#areaGross)" strokeWidth={2} dot={false} {...motion()} />
+                    <Area type="monotone" dataKey="Net Profit" stroke="#8b5cf6" fill="url(#areaNet)" strokeWidth={2} dot={false} {...motion(1)} />
                   </AreaChart>
-                </ResponsiveContainer>
+                </ResponsiveContainer></ChartInView>
               </CardContent>
             </Card>
 
@@ -1103,7 +1108,7 @@ const ProfitLoss = () => {
               <CardContent>
                 {costPieData.length > 0 ? (
                   <>
-                    <ResponsiveContainer width="100%" height={170}>
+                    <ChartInView height={170}><ResponsiveContainer width="100%" height="100%">
                       <PieChart>
                         <Pie
                           data={costPieData}
@@ -1111,6 +1116,7 @@ const ProfitLoss = () => {
                           innerRadius={52} outerRadius={76}
                           paddingAngle={3}
                           dataKey="value"
+                          {...motion()}
                         >
                           {costPieData.map((_, i) => (
                             <Cell key={i} fill={PIE_COLORS[i % PIE_COLORS.length]} />
@@ -1121,14 +1127,14 @@ const ProfitLoss = () => {
                           contentStyle={{ borderRadius: '0.75rem', border: '1px solid hsl(var(--border))' }}
                         />
                       </PieChart>
-                    </ResponsiveContainer>
+                    </ResponsiveContainer></ChartInView>
                     <div className="space-y-2 mt-1">
                       {costPieData.map((d, i) => {
                         const total = costPieData.reduce((s, x) => s + x.value, 0);
                         return (
                           <div key={d.name} className="flex items-center justify-between text-sm">
                             <div className="flex items-center gap-2">
-                              <div className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: PIE_COLORS[i] }} />
+                              <div className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: PIE_COLORS[i % PIE_COLORS.length] }} />
                               <span className="text-muted-foreground">{d.name}</span>
                             </div>
                             <div className="text-right">

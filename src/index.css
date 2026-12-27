@@ -50,6 +50,14 @@ All colors MUST be HSL.
     --input: 32 23% 86%;
     --ring: 21 90% 48%;
 
+    /* Chart series. Used by the stock usage charts, which drew in black
+       because these were never defined. */
+    --chart-1: 17 88% 40%;
+    --chart-2: 173 58% 32%;
+    --chart-3: 217 60% 45%;
+    --chart-4: 38 92% 45%;
+    --chart-5: 330 55% 45%;
+
     /* Solid on purpose: the new look has no decorative gradients. The names
        stay so older pages that still use them render in brand colours. */
     --gradient-primary: linear-gradient(135deg, hsl(21 90% 48%), hsl(17 88% 40%));
@@ -116,6 +124,12 @@ All colors MUST be HSL.
     --border: 24 8% 18%;
     --input: 24 8% 22%;
     --ring: 24 95% 58%;
+
+    --chart-1: 24 95% 58%;
+    --chart-2: 173 50% 48%;
+    --chart-3: 214 80% 66%;
+    --chart-4: 45 90% 60%;
+    --chart-5: 330 65% 66%;
 
     --gradient-primary: linear-gradient(135deg, hsl(24 95% 58%), hsl(21 90% 50%));
     --gradient-card: linear-gradient(hsl(24 8% 10%), hsl(24 8% 10%));
@@ -335,3 +349,22 @@ All colors MUST be HSL.
 .loader-dot:nth-child(1) { animation-delay: 0s; }
 .loader-dot:nth-child(2) { animation-delay: 0.18s; }
 .loader-dot:nth-child(3) { animation-delay: 0.36s; }
+
+/* ── Chart motion ────────────────────────────────────────────────
+   Hand-made bars and columns (<Grow>) and the KPI ring. The clip opens from
+   the base, so rounded ends are never stretched. Recharts series take the same
+   timing from useChartMotion. No motion for people who ask for less. */
+@media (prefers-reduced-motion: no-preference) {
+  .chart-grow {
+    clip-path: inset(0 100% 0 0);
+    transition: clip-path 0.7s cubic-bezier(0.22, 1, 0.36, 1) var(--grow-delay, 0ms),
+      width 0.4s ease-out, height 0.4s ease-out, background-color 0.15s;
+  }
+  .chart-grow-up { clip-path: inset(100% 0 0 0); }
+  .chart-grow[data-seen="true"] { clip-path: inset(0); }
+
+  .chart-ring { transition: stroke-dashoffset 0.9s cubic-bezier(0.22, 1, 0.36, 1); }
+}
+@media print {
+  .chart-grow { clip-path: none; }
+}

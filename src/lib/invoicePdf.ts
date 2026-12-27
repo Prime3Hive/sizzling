@@ -9,6 +9,7 @@
 // jsPDF's built-in Helvetica has no naira sign, so amounts are plain grouped
 // numbers under an "NGN" heading.
 
+import { plural } from '@/lib/utils';
 import type { jsPDF } from 'jspdf';
 import type { Invoice, InvoiceItem } from '@/types/invoices';
 import { formatDate } from './dates';
@@ -132,7 +133,7 @@ export function invoiceColumns(hasDiscount: boolean, isEvent = false): PdfColumn
 
 const termsLabel = (days: unknown): string => {
   const d = Math.max(0, Math.round(Number(days) || 0));
-  return d === 0 ? 'Due on receipt' : `${d} days`;
+  return d === 0 ? 'Due on receipt' : plural(d, 'day');
 };
 
 interface RowLine { text: string; size: number; style: FontStyle; color: RGB }

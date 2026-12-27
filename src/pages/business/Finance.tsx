@@ -31,6 +31,8 @@ import { usePagination } from "@/hooks/usePagination";
 import { useProfitAndLoss, useMoneyReceived, totalCost } from "@/hooks/useProfitAndLoss";
 import { useReceivables } from "@/hooks/useReceivables";
 import { StatValue } from "@/components/shell/ui";
+import { useChartMotion } from "@/hooks/useChartMotion";
+import { ChartInView } from "@/components/charts/ChartMotion";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TablePagination } from "@/components/ui/table-pagination";
 
@@ -242,6 +244,7 @@ function LedgerEntryDialog({ entry, onClose }: { entry: LedgerRow | null; onClos
 // ── Finance Component ─────────────────────────────────────────────────────────
 
 export default function Finance() {
+  const motion = useChartMotion();
   const today = new Date();
   const [periodDate, setPeriodDate] = useState(today);
   const [selectedEntry, setSelectedEntry] = useState<LedgerRow | null>(null);
@@ -560,7 +563,7 @@ export default function Finance() {
           <p className="text-xs text-muted-foreground mt-0.5 flex items-center gap-1">
             {trend === "up"   && <ArrowUpRight  className="h-3 w-3 text-green-600" />}
             {trend === "down" && <ArrowDownRight className="h-3 w-3 text-red-600" />}
-            {sub}
+            <span className="min-w-0 [overflow-wrap:anywhere]">{sub}</span>
           </p>
         )}
       </CardContent>
@@ -695,17 +698,17 @@ export default function Finance() {
               <CardDescription>Monthly revenue (invoices + sales) against total expenses</CardDescription>
             </CardHeader>
             <CardContent>
-              <ResponsiveContainer width="100%" height={280}>
+              <ChartInView height={280}><ResponsiveContainer width="100%" height="100%">
                 <BarChart data={chartData} barGap={4}>
                   <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" opacity={0.5} />
                   <XAxis dataKey="name" fontSize={12} tickLine={false} axisLine={false} />
                   <YAxis tickFormatter={v => formatNairaShort(v)} fontSize={11} tickLine={false} axisLine={false} />
                   <Tooltip formatter={(v: number) => formatNairaCompact(v)} contentStyle={{ borderRadius: "0.75rem", border: "1px solid hsl(var(--border))" }} />
                   <Legend />
-                  <Bar dataKey="Revenue"  fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="Expenses" fill="hsl(0, 72%, 55%)"    radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="Revenue"  fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} {...motion()} />
+                  <Bar dataKey="Expenses" fill="hsl(0, 72%, 55%)"    radius={[4, 4, 0, 0]} {...motion(1)} />
                 </BarChart>
-              </ResponsiveContainer>
+              </ResponsiveContainer></ChartInView>
             </CardContent>
           </Card>
 

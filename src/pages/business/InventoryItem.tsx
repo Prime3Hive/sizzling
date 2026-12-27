@@ -26,6 +26,7 @@ import { stockStatus } from "@/lib/stockStatus";
 import { getCategoryColor, getCategoryLabel, MOVEMENT_META, movementMeta } from "@/lib/inventoryConstants";
 import { beforeUnitChange, buildItemUnits, movementQuantity, withPurchaseEquivalent } from "@/lib/units";
 import { statValue } from "@/components/shell/ui";
+import { useChartMotion } from "@/hooks/useChartMotion";
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 interface ItemSku {
@@ -77,6 +78,7 @@ const REFERENCE_LABEL: Record<string, string> = {
 const fmtQty = (n: number) => Number(n.toFixed(2)).toLocaleString();
 
 export default function InventoryItem() {
+  const motion = useChartMotion();
   const { skuId } = useParams<{ skuId: string }>();
   const [typeFilter, setTypeFilter] = useState("all");
   const [from, setFrom] = useState("");
@@ -487,7 +489,7 @@ export default function InventoryItem() {
                   <ReferenceLine y={Number(sku.reorder_level)} stroke="hsl(var(--muted-foreground))" strokeDasharray="4 4" />
                 )}
                 {chartData.some(d => d.balance < 0) && <ReferenceLine y={0} stroke="hsl(var(--destructive))" />}
-                <Line type="stepAfter" dataKey="balance" stroke="var(--color-balance)" strokeWidth={2} dot={false} />
+                <Line type="stepAfter" dataKey="balance" stroke="var(--color-balance)" strokeWidth={2} dot={false} {...motion()} />
               </LineChart>
             </ChartContainer>
           </CardContent>
@@ -555,8 +557,8 @@ function Kpi({ label, value, sub, icon, tone }: {
     <Card>
       <CardContent className="pt-5">
         <p className="text-xs text-muted-foreground uppercase tracking-wide flex items-center gap-1.5">{icon}{label}</p>
-        <p className={`text-xl sm:text-2xl font-bold mt-1 tabular-nums whitespace-nowrap ${tone === "bad" ? "text-destructive" : ""}`}>{statValue(value)}</p>
-        {sub && <p className="text-xs text-muted-foreground mt-0.5">{sub}</p>}
+        <p className={`text-xl sm:text-2xl font-bold mt-1 tabular-nums [overflow-wrap:anywhere] ${tone === "bad" ? "text-destructive" : ""}`}>{statValue(value)}</p>
+        {sub && <p className="text-xs text-muted-foreground mt-0.5 [overflow-wrap:anywhere]">{sub}</p>}
       </CardContent>
     </Card>
   );

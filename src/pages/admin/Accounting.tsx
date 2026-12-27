@@ -616,7 +616,7 @@ export default function Accounting() {
                   <CardTitle className="text-base">Trial Balance</CardTitle>
                   <CardDescription>Account balances as of the selected date</CardDescription>
                 </div>
-                <div className="flex items-end gap-2">
+                <div className="flex flex-wrap items-end gap-2">
                   <div className="space-y-1">
                     <Label className="text-xs">As of</Label>
                     <Input type="date" className="h-9 w-40" value={asOf} onChange={(e) => setAsOf(e.target.value)} />
@@ -695,7 +695,7 @@ export default function Accounting() {
                   <CardTitle className="text-base">Income Statement</CardTitle>
                   <CardDescription>Revenue and expenses over the selected period</CardDescription>
                 </div>
-                <div className="flex items-end gap-2">
+                <div className="flex flex-wrap items-end gap-2">
                   <div className="space-y-1"><Label className="text-xs">From</Label><Input type="date" className="h-9 w-36" value={isFrom} onChange={(e) => setIsFrom(e.target.value)} /></div>
                   <div className="space-y-1"><Label className="text-xs">To</Label><Input type="date" className="h-9 w-36" value={isTo} onChange={(e) => setIsTo(e.target.value)} /></div>
                   <ExportMenu size="sm" className="h-9" disabled={tbLoading} table={() => ({
@@ -777,7 +777,7 @@ export default function Accounting() {
                   <CardTitle className="text-base">Balance Sheet</CardTitle>
                   <CardDescription>Financial position as of the selected date</CardDescription>
                 </div>
-                <div className="flex items-end gap-2">
+                <div className="flex flex-wrap items-end gap-2">
                   <div className="space-y-1"><Label className="text-xs">As of</Label><Input type="date" className="h-9 w-40" value={bsAsOf} onChange={(e) => setBsAsOf(e.target.value)} /></div>
                   <ExportMenu size="sm" className="h-9" disabled={tbLoading} table={() => ({
                     title: "Balance Sheet",
@@ -963,7 +963,7 @@ export default function Accounting() {
                     Differences beyond the known timing items below indicate drift worth investigating.
                   </CardDescription>
                 </div>
-                <div className="flex items-end gap-2">
+                <div className="flex flex-wrap items-end gap-2">
                   <div className="space-y-1"><Label className="text-xs">From</Label><Input type="date" className="h-9 w-36" value={bcFrom} onChange={(e) => setBcFrom(e.target.value)} /></div>
                   <div className="space-y-1"><Label className="text-xs">To</Label><Input type="date" className="h-9 w-36" value={bcTo} onChange={(e) => setBcTo(e.target.value)} /></div>
                 </div>

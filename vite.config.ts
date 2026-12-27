@@ -1,6 +1,8 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react-swc";
 import path from "path";
+// Made-up data for testing screens; dev server only. See dev/worst-case/README.md.
+import { worstCaseData } from "./dev/worst-case/plugin.mjs";
 /** "…/node_modules/@radix-ui/react-dialog/dist/index.mjs" -> "@radix-ui/react-dialog". */
 function packageOf(id: string): string | null {
   const at = id.lastIndexOf("node_modules/");
@@ -62,7 +64,7 @@ export default defineConfig(({ mode }) => ({
     host: "::",
     port: 8080,
   },
-  plugins: [react()],
+  plugins: [react(), worstCaseData()],
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),

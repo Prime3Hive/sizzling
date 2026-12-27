@@ -1,3 +1,4 @@
+import { Paged } from '@/components/ui/paged';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
@@ -145,8 +146,8 @@ export default function StaffMyDocuments() {
         {documents.length} document{documents.length !== 1 ? 's' : ''} assigned to you
       </p>
 
-      <div className="space-y-2">
-        {documents.map(doc => (
+      <Paged items={documents}>{(rows) => <div className="space-y-2">
+        {rows.map(doc => (
           <Card key={doc.id} className="hover:shadow-sm transition-shadow">
             <CardContent className="flex items-center gap-4 p-4">
               <div className="shrink-0">
@@ -157,7 +158,7 @@ export default function StaffMyDocuments() {
                 <p className="font-medium text-sm truncate">{doc.file_name}</p>
                 <div className="flex items-center flex-wrap gap-x-3 gap-y-1 mt-1">
                   {doc.description && (
-                    <Badge variant="secondary" className="text-xs font-normal">
+                    <Badge variant="secondary" className="max-w-full rounded-md text-xs font-normal [overflow-wrap:anywhere]">
                       {doc.description}
                     </Badge>
                   )}
@@ -193,7 +194,7 @@ export default function StaffMyDocuments() {
             </CardContent>
           </Card>
         ))}
-      </div>
+      </div>}</Paged>
     </div>
   );
 }

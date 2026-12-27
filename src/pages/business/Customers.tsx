@@ -1,3 +1,4 @@
+import { plural } from "@/lib/utils";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -181,7 +182,7 @@ export default function Customers() {
                       <td className="px-3 py-2"><Badge variant="outline">{TYPE_LABEL[c.customer_type] ?? c.customer_type}</Badge></td>
                       <td className="px-3 py-2 whitespace-nowrap">{c.phone ?? "—"}</td>
                       <td className="px-3 py-2 whitespace-nowrap">{c.tin ?? "—"}</td>
-                      <td className="px-3 py-2 text-right whitespace-nowrap">{c.payment_terms_days > 0 ? `${c.payment_terms_days} days` : "On receipt"}</td>
+                      <td className="px-3 py-2 text-right whitespace-nowrap">{c.payment_terms_days > 0 ? plural(c.payment_terms_days, "day") : "On receipt"}</td>
                       <td className="px-3 py-2 text-right whitespace-nowrap">
                         {canReadFinance && <Button size="sm" variant="ghost" onClick={() => setStatementFor(c)}>Statement</Button>}
                         {isFinance && <Button size="sm" variant="ghost" onClick={() => openForm(c)}>Edit</Button>}

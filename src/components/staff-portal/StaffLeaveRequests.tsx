@@ -1,3 +1,4 @@
+import { Paged } from '@/components/ui/paged';
 import { useNewParam } from '@/hooks/useNewParam';
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -238,7 +239,7 @@ export default function StaffLeaveRequests() {
           <div className="px-4 py-3 border-b bg-muted/30">
             <p className="text-sm font-medium text-muted-foreground">My Requests</p>
           </div>
-          <Table>
+          <Paged items={myRequests} inset>{(rows) => <Table>
             <TableHeader>
               <TableRow>
                 <TableHead>Type</TableHead>
@@ -252,7 +253,7 @@ export default function StaffLeaveRequests() {
             <TableBody>
               {myRequests.length === 0 ? (
                 <TableRow><TableCell colSpan={6} className="text-center py-6 text-muted-foreground">No requests yet</TableCell></TableRow>
-              ) : myRequests.map(r => (
+              ) : rows.map(r => (
                 <TableRow key={r.id}>
                   <TableCell className="font-medium capitalize">{(r.leave_type as string).replace(/_/g, ' ')}</TableCell>
                   <TableCell>{format(new Date(r.start_date), 'dd MMM yyyy')}</TableCell>
@@ -263,7 +264,7 @@ export default function StaffLeaveRequests() {
                 </TableRow>
               ))}
             </TableBody>
-          </Table>
+          </Table>}</Paged>
         </CardContent>
       </Card>
 
@@ -275,7 +276,7 @@ export default function StaffLeaveRequests() {
               <p className="text-sm font-medium text-muted-foreground">Staff Requests</p>
               <p className="text-xs text-muted-foreground">Click a row to view details</p>
             </div>
-            <Table>
+            <Paged items={otherRequests} inset>{(rows) => <Table>
               <TableHeader>
                 <TableRow>
                   <TableHead>Staff</TableHead>
@@ -287,7 +288,7 @@ export default function StaffLeaveRequests() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {otherRequests.map(r => {
+                {rows.map(r => {
                   const days = differenceInCalendarDays(parseISO(r.end_date), parseISO(r.start_date)) + 1;
                   return (
                     <TableRow
@@ -313,7 +314,7 @@ export default function StaffLeaveRequests() {
                   );
                 })}
               </TableBody>
-            </Table>
+            </Table>}</Paged>
           </CardContent>
         </Card>
       )}

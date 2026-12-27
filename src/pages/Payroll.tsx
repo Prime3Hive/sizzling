@@ -673,7 +673,7 @@ const Payroll = () => {
           <h1 className="text-2xl sm:text-3xl font-bold text-foreground">Payroll Management</h1>
           <p className="text-muted-foreground mt-1">Generate and manage staff payroll</p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
           <Button variant="outline" onClick={exportToExcel} disabled={filteredRecords.length === 0}>
             <FileSpreadsheet className="h-4 w-4 mr-2" />Export Excel
           </Button>

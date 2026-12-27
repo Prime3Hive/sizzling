@@ -1,3 +1,4 @@
+import { plural } from "@/lib/utils";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -814,7 +815,7 @@ export default function InvoiceFormDialog({ open, onOpenChange, editingInvoice, 
                     <SelectItem value="custom">
                       {PAYMENT_TERMS.some((t) => String(t.days) === form.payment_terms_days)
                         ? "Other: set the due date"
-                        : `${form.payment_terms_days} days`}
+                        : plural(Number(form.payment_terms_days), "day")}
                     </SelectItem>
                   </SelectContent>
                 </Select>

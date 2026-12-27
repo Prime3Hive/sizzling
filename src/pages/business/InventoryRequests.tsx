@@ -1017,7 +1017,7 @@ function RequestsTable({
     ...(showRequester ? [{
       key: "requester", header: "Requester",
       cell: (row: InventoryRequest) => (
-        <span className="text-sm text-muted-foreground whitespace-nowrap">{nameOf(row.user_id)}</span>
+        <span className="text-sm text-muted-foreground md:whitespace-nowrap">{nameOf(row.user_id)}</span>
       ),
     } as ResponsiveColumn<InventoryRequest>] : []),
     {

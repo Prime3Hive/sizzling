@@ -18,6 +18,8 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { FilterChips, StatTile, StatusPill } from '@/components/shell/ui';
 import { formatNairaCompact, formatNairaShort } from '@/lib/currency';
 import { cn } from '@/lib/utils';
+import { useChartMotion } from '@/hooks/useChartMotion';
+import { ChartInView } from '@/components/charts/ChartMotion';
 import {
   commissionWeeks, computePeriod, growth, monthsEndingAt, weekResult, type CommissionSettings,
 } from '@/lib/commission';
@@ -62,6 +64,7 @@ function useCountedSales(from: string, to: string) {
 }
 
 export default function CommissionGrowth({ month, settings }: { month: string; settings: CommissionSettings }) {
+  const motion = useChartMotion();
   const [view, setView] = useState<'months' | 'weeks'>('months');
   const today = format(new Date(), 'yyyy-MM-dd');
 
@@ -145,7 +148,7 @@ export default function CommissionGrowth({ month, settings }: { month: string; s
               <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-brand" />Sales</span>
               <span className="inline-flex items-center gap-1.5"><span className="w-4 border-t-2 border-dashed border-foreground/60" />Target</span>
             </div>
-            <div className="h-64" role="img"
+            <ChartInView className="h-64" role="img"
               aria-label={`${view === 'months' ? 'Monthly' : 'Weekly'} sales against target; figures are in the table below.`}>
               <ResponsiveContainer width="100%" height="100%">
                 <ComposedChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} barCategoryGap="28%">
@@ -155,12 +158,12 @@ export default function CommissionGrowth({ month, settings }: { month: string; s
                   <YAxis tickFormatter={formatNairaShort} tickLine={false} axisLine={false} fontSize={12} width={56}
                     tick={{ fill: 'hsl(var(--muted-foreground))' }} />
                   <Tooltip cursor={{ fill: 'hsl(var(--muted))', opacity: 0.6 }} content={<GrowthTooltip />} />
-                  <Bar dataKey="sales" name="Sales" fill="hsl(var(--brand))" radius={[4, 4, 0, 0]} maxBarSize={44} />
+                  <Bar dataKey="sales" name="Sales" fill="hsl(var(--brand))" radius={[4, 4, 0, 0]} maxBarSize={44} {...motion()} />
                   <Line dataKey="target" name="Target" type="stepAfter" stroke="hsl(var(--foreground))" strokeOpacity={0.6}
                     strokeWidth={2} strokeDasharray="5 4" dot={false} activeDot={false} isAnimationActive={false} />
                 </ComposedChart>
               </ResponsiveContainer>
-            </div>
+            </ChartInView>
 
             <div className="overflow-x-auto">
               <table className="w-full min-w-[520px] text-sm">

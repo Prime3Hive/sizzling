@@ -1,3 +1,4 @@
+import { Paged } from "@/components/ui/paged";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -15,6 +16,7 @@ import KPIScoreEntry from "@/components/kpi/KPIScoreEntry";
 import KPIStaffScores from "@/components/kpi/KPIStaffScores";
 import KPIMyScore from "@/components/kpi/KPIMyScore";
 import { todayLagos } from "@/lib/dates";
+import { Grow } from "@/components/charts/ChartMotion";
 
 const leaveTypeLabels: Record<string, string> = {
   casual: "Casual",
@@ -325,15 +327,16 @@ const KPIDashboard = () => {
                 {deptBreakdown.length === 0 && (
                   <p className="text-sm text-muted-foreground">No department data available.</p>
                 )}
-                {deptBreakdown.map(([dept, count]) => (
+                {deptBreakdown.map(([dept, count], i) => (
                   <div key={dept}>
                     <div className="flex justify-between text-sm mb-1">
                       <span className="font-medium">{dept}</span>
                       <span className="text-muted-foreground">{count} staff</span>
                     </div>
                     <div className="h-2 bg-muted rounded-full overflow-hidden">
-                      <div
-                        className="h-full bg-primary rounded-full transition-all"
+                      <Grow
+                        order={i}
+                        className="h-full bg-primary rounded-full"
                         style={{ width: `${(count / maxDept) * 100}%` }}
                       />
                     </div>
@@ -424,7 +427,7 @@ const KPIDashboard = () => {
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="overflow-auto">
+              <Paged items={staffProfiles}>{(rows) => <div className="overflow-auto">
                 <table ref={staffTableRef} className="table-stack w-full text-sm">
                   <thead>
                     <tr className="border-b text-muted-foreground text-left">
@@ -439,7 +442,7 @@ const KPIDashboard = () => {
                     </tr>
                   </thead>
                   <tbody className="divide-y">
-                    {staffProfiles.map((p: any) => {
+                    {rows.map((p: any) => {
                       const yrs = calcTenureYears(p);
                       const leave = leaveByProfile[p.id] || { approved: 0, pending: 0, rejected: 0, daysApproved: 0 };
                       const msgs = p.linked_user_id ? (messagesByUser[p.linked_user_id] || { sent: 0, received: 0 }) : { sent: 0, received: 0 };
@@ -489,7 +492,7 @@ const KPIDashboard = () => {
                     )}
                   </tbody>
                 </table>
-              </div>
+              </div>}</Paged>
             </CardContent>
           </Card>
 

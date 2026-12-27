@@ -295,6 +295,7 @@ const Expenses = () => {
         expenses={filteredExpenses}
         totalCount={expenses.length}
         hasActiveFilters={hasActiveFilters}
+        resetKey={[filterStartDate?.getTime(), filterEndDate?.getTime(), filterCategory, filterBudget, status, receipts].join('|')}
         onClearFilters={clearFilters}
         onAddExpense={() => {}}
         onEdit={(e) => { setEditingExpense(e as EditingExpense); setIsEditOpen(true); }}

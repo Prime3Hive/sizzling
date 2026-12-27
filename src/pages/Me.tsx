@@ -1,3 +1,4 @@
+import { plural } from '@/lib/utils';
 import { Link, useNavigate } from 'react-router-dom';
 import { useTheme } from 'next-themes';
 import { useQuery } from '@tanstack/react-query';
@@ -88,7 +89,7 @@ export default function Me() {
               <Button asChild variant="outline" size="sm" className="mt-1 self-start"><Link to="/my-payslip">View & download</Link></Button>
             </StatTile>
             <StatTile label="Casual leave left" loading={s.loading}
-              value={`${Math.max(0, s.leave.casualDaysRemaining)} days`}
+              value={plural(Math.max(0, s.leave.casualDaysRemaining), 'day')}
               sub={`${s.leave.casualDaysUsed} of ${CASUAL_LIMIT} used · ${s.leave.sickRemaining} sick leave left`}>
               <Meter value={(s.leave.casualDaysUsed / CASUAL_LIMIT) * 100} className="mt-1" />
             </StatTile>
@@ -101,7 +102,7 @@ export default function Me() {
             </div>
           </div>
 
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             <section className="rounded-2xl border bg-card p-5 sm:p-6">
               <div className="mb-2 flex items-center justify-between">
                 <h2 className="text-base font-bold">My requests</h2>
@@ -135,11 +136,11 @@ export default function Me() {
                   {docs.map((d: any) => (
                     <li key={d.id}>
                       <Link to="/staff-portal?tab=documents" className="flex h-14 items-center gap-3 border-t first:border-t-0">
-                        <span className="inline-flex h-9 w-9 items-center justify-center rounded-[10px] bg-brand-soft text-primary">
+                        <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-brand-soft text-primary">
                           <FileText className="h-[17px] w-[17px]" aria-hidden />
                         </span>
                         <span className="min-w-0 flex-1 truncate font-semibold">{d.file_name}</span>
-                        <span className="text-[12.5px] text-muted-foreground">{format(parseISO(d.created_at), 'dd MMM yyyy')}</span>
+                        <span className="shrink-0 text-[12.5px] text-muted-foreground">{format(parseISO(d.created_at), 'dd MMM yyyy')}</span>
                       </Link>
                     </li>
                   ))}

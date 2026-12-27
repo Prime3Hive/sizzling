@@ -1,3 +1,4 @@
+import { Paged } from '@/components/ui/paged';
 import { useState, useRef, useCallback } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
@@ -295,11 +296,11 @@ export default function CompanyFiles() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex items-center gap-4">
-        <Button variant="ghost" size="icon" onClick={() => navigate(-1)}>
+      <div className="flex items-center gap-2 sm:gap-4">
+        <Button variant="ghost" size="icon" className="shrink-0" onClick={() => navigate(-1)}>
           <ArrowLeft className="h-5 w-5" />
         </Button>
-        <div className="flex-1">
+        <div className="min-w-0 flex-1">
           <h1 className="text-2xl sm:text-3xl font-bold text-foreground">Company Files</h1>
           <p className="text-muted-foreground mt-1 hidden sm:block">
             Organise and store company documents in folders
@@ -331,7 +332,7 @@ export default function CompanyFiles() {
             </Card>
           )}
 
-          {folders.map(folder => {
+          <Paged items={folders}>{(rows) => <div className="space-y-3">{rows.map(folder => {
             const count = fileCounts[folder.id] || 0;
             const isSelected = selectedFolder?.id === folder.id;
             return (
@@ -388,7 +389,7 @@ export default function CompanyFiles() {
                 </div>
               </button>
             );
-          })}
+          })}</div>}</Paged>
         </div>
 
         {/* ── File Panel ── */}
@@ -472,8 +473,8 @@ export default function CompanyFiles() {
               ) : (
                 <Card>
                   <CardContent className="p-0">
-                    <div className="divide-y">
-                      {files.map(file => {
+                    <Paged items={files} resetKey={selectedFolder.id} inset>{(rows) => <div className="divide-y">
+                      {rows.map(file => {
                         const FileIcon = getFileIcon(file.file_type);
                         const iconColor = getFileColor(file.file_type);
                         return (
@@ -514,7 +515,7 @@ export default function CompanyFiles() {
                           </div>
                         );
                       })}
-                    </div>
+                    </div>}</Paged>
                   </CardContent>
                 </Card>
               )}

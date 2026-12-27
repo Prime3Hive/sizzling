@@ -1,3 +1,4 @@
+import { plural } from "@/lib/utils";
 import { formatNairaCompact } from "@/lib/currency";
 import { type Invoice } from "@/types/invoices";
 import { formatDate } from "@/lib/dates";
@@ -13,7 +14,7 @@ interface Props {
 
 const termsLabel = (days: number | null | undefined) => {
   const d = Math.max(0, Math.round(Number(days) || 0));
-  return d === 0 ? "Due on receipt" : `${d} days`;
+  return d === 0 ? "Due on receipt" : plural(d, "day");
 };
 
 export default function InvoicePrintView({ invoice, seller }: Props) {

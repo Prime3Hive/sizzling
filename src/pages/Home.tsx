@@ -8,7 +8,7 @@ import {
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { useRoles } from '@/hooks/useRoles';
-import { useInbox } from '@/hooks/useInbox';
+import { useInbox, type InboxKind } from '@/hooks/useInbox';
 import { useMySummary } from '@/hooks/useMySummary';
 import { useProfitAndLoss, useCashCollected, totalCost, monthChange } from '@/hooks/useProfitAndLoss';
 import { needsReorder } from '@/lib/stockStatus';
@@ -24,6 +24,7 @@ import { openCommandPalette } from '@/components/shell/CommandPalette';
 import { useMe } from '@/components/shell/useNavAccess';
 import { InitialsAvatar, Meter, StatTile, StatusPill } from '@/components/shell/ui';
 import { WeekDots } from '@/components/shell/WeekDots';
+import { Grow } from '@/components/charts/ChartMotion';
 
 const db = supabase as any;
 
@@ -47,6 +48,10 @@ function Greeting({ name, actions }: { name: string; actions?: React.ReactNode }
   );
 }
 
+const APPROVAL_NOUN: Record<InboxKind, string> = {
+  expense: 'expenses', leave: 'leave', attendance: 'attendance', inventory: 'stock', production: 'production', signup: 'sign-ups',
+};
+
 function AttentionCard({ to, icon: Icon, title, sub, hot, tone }: {
   to: string; icon: React.ElementType; title: string; sub: string; hot?: boolean;
   tone: 'brand' | 'green' | 'red' | 'blue';
@@ -69,8 +74,8 @@ function AttentionCard({ to, icon: Icon, title, sub, hot, tone }: {
         <Icon className="h-5 w-5" aria-hidden />
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="text-[17px] font-bold">{title}</span>
-        <span className="text-[13px] text-muted-foreground">{sub}</span>
+        <span className="text-[17px] font-bold [overflow-wrap:anywhere]">{title}</span>
+        <span className="text-[13px] text-muted-foreground [overflow-wrap:anywhere]">{sub}</span>
       </span>
       <ChevronRight className="h-[18px] w-[18px] shrink-0 text-muted-foreground" aria-hidden />
     </Link>
@@ -118,8 +123,10 @@ function RevenueChart({ data }: { data: { label: string; value: number }[] }) {
                   {d.label} · {formatNairaCompact(d.value)}
                 </span>
               )}
-              <div
-                className={cn('w-full max-w-[52px] rounded-t transition-colors', on ? 'bg-primary' : 'bg-orange-500')}
+              <Grow
+                from="bottom"
+                order={i}
+                className={cn('w-full max-w-[52px] rounded-t', on ? 'bg-primary' : 'bg-orange-500')}
                 style={{ height: h }}
               />
             </div>
@@ -170,8 +177,8 @@ function RecentActivity() {
             <li key={n.id} className="flex gap-3 border-t py-2.5 first:border-t-0">
               <InitialsAvatar name={n.title} size={32} square />
               <span className="flex min-w-0 flex-col gap-0.5">
-                <span className="text-[13.5px] font-semibold leading-snug">{n.title}</span>
-                <span className="line-clamp-2 text-[12.5px] text-muted-foreground">{n.message}</span>
+                <span className="text-[13.5px] font-semibold leading-snug [overflow-wrap:anywhere]">{n.title}</span>
+                <span className="line-clamp-2 text-[12.5px] text-muted-foreground [overflow-wrap:anywhere]">{n.message}</span>
                 <span className="text-xs text-muted-foreground">
                   {formatDistanceToNow(parseISO(n.created_at), { addSuffix: true })}
                 </span>
@@ -323,7 +330,7 @@ function LeadHome() {
     cards.push(
       <AttentionCard key="inbox" to="/inbox" icon={InboxIcon} tone="brand" hot={n > 0}
         title={n === 0 ? 'No approvals waiting' : `${n} approval${n === 1 ? '' : 's'} waiting`}
-        sub={n === 0 ? 'You’re all caught up' : kinds.map((k) => ({ expense: 'expenses', leave: 'leave', attendance: 'attendance', inventory: 'stock', signup: 'sign-ups' }[k])).join(', ')} />,
+        sub={n === 0 ? 'You’re all caught up' : kinds.map((k) => APPROVAL_NOUN[k]).join(', ')} />,
     );
   } else {
     cards.push(
@@ -400,7 +407,7 @@ function LeadHome() {
         </>}
       />
 
-      <section aria-label="Needs your attention" className="grid gap-3 sm:gap-4 md:grid-cols-2 xl:grid-cols-3">
+      <section aria-label="Needs your attention" className="grid grid-cols-1 gap-3 sm:gap-4 md:grid-cols-2 xl:grid-cols-3">
         {cards}
       </section>
 
@@ -431,7 +438,7 @@ function LeadHome() {
         </section>
       )}
 
-      <div className={cn('grid gap-4', financials && 'xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]')}>
+      <div className={cn('grid grid-cols-1 gap-4', financials && 'xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]')}>
         {financials && (
           <section className="rounded-2xl border bg-card p-5 sm:p-6">
             <div className="flex items-start justify-between gap-3">
@@ -493,7 +500,7 @@ function StaffHome() {
         </div>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
         <section className="rounded-2xl border bg-card p-5 sm:p-6">
           <h2 className="mb-2 text-base font-bold">Your to-dos</h2>
           <ul>

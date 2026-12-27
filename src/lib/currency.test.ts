@@ -1,5 +1,28 @@
 import { describe, expect, it } from 'vitest';
-import { formatNairaCard, formatNairaCompact, parseNairaFigure } from './currency';
+import { formatNairaCard, formatNairaCompact, formatNairaShort, parseNairaFigure } from './currency';
+
+describe('formatNairaShort', () => {
+  it('shortens thousands, millions and billions', () => {
+    expect(formatNairaShort(850)).toBe('₦850');
+    expect(formatNairaShort(42_000)).toBe('₦42k');
+    expect(formatNairaShort(1_250_000)).toBe('₦1.3m');
+    expect(formatNairaShort(88_250_000)).toBe('₦88m');
+    expect(formatNairaShort(4_159_000_000)).toBe('₦4.2bn');
+    expect(formatNairaShort(173_276_000_000)).toBe('₦173bn');
+  });
+
+  it('moves up a unit instead of showing 1000 of the one below', () => {
+    expect(formatNairaShort(999.7)).toBe('₦1k');
+    expect(formatNairaShort(999_999.995)).toBe('₦1.0m');
+    expect(formatNairaShort(999_999_999)).toBe('₦1.0bn');
+    expect(formatNairaShort(9_960_000)).toBe('₦10m');
+  });
+
+  it('keeps the minus sign in front, and never shows minus zero', () => {
+    expect(formatNairaShort(-250_000_000)).toBe('-₦250m');
+    expect(formatNairaShort(-0.3)).toBe('₦0');
+  });
+});
 
 describe('formatNairaCard', () => {
   it('shows the full figure under a million', () => {
