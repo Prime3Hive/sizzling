@@ -24,7 +24,7 @@ import {
 import { formatNairaCompact } from "@/lib/currency";
 import { stockStatus } from "@/lib/stockStatus";
 import { getCategoryColor, getCategoryLabel, MOVEMENT_META, movementMeta } from "@/lib/inventoryConstants";
-import { beforeUnitChange, buildItemUnits, movementQuantity, withPurchaseEquivalent } from "@/lib/units";
+import { buildItemUnits, movementQuantity, withPurchaseEquivalent } from "@/lib/units";
 import { statValue } from "@/components/shell/ui";
 import { useChartMotion } from "@/hooks/useChartMotion";
 

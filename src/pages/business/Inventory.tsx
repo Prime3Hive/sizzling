@@ -109,8 +109,6 @@ const EMPTY_TRANSACTIONS: Transaction[] = [];
 const EMPTY_STOCK_TAKES: StockTake[] = [];
 const EMPTY_MOVEMENTS: Movement[] = [];
 
-const todayISO = () => todayLagos();
-
 type StockStatus = "all" | "low" | "out" | "archived";
 
 /** Quantities are stored to 4 places; show them without trailing zeros. */

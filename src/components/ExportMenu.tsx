@@ -71,5 +71,3 @@ export function ExportMenu<T>({
     </DropdownMenu>
   );
 }
-
-export default ExportMenu;

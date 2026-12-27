@@ -46,36 +46,3 @@ export function useCommissionSettings(enabled = true) {
     enabled,
   });
 }
-
-/**
- * Commission recognised as a cost between two dates — approved months whose
- * accrual date (the period's last Sunday) falls in range. This is the same
- * figure the ledger books to 5120, so every P&L view adds it to staff cost.
- * Payroll's own cost (basic + allowances + employer pension) never includes
- * commission, so nothing is counted twice when the commission is paid.
- */
-export function useCommissionCost(from: string, to: string, enabled = true) {
-  const q = useQuery({
-    queryKey: ['commission-cost', from, to],
-    queryFn: async () => {
-      const { data, error } = await db
-        .from('commission_periods')
-        .select('period_month, period_end, total_allocated')
-        .eq('status', 'approved')
-        .gte('period_end', from)
-        .lte('period_end', to);
-      // Before the migration is applied the table does not exist: treat as none.
-      if (error) return [] as { period_month: string; period_end: string; total_allocated: number }[];
-      return (data ?? []) as { period_month: string; period_end: string; total_allocated: number }[];
-    },
-    enabled: enabled && !!from && !!to,
-  });
-  const rows = q.data ?? [];
-  const total = rows.reduce((t, r) => t + Number(r.total_allocated || 0), 0);
-  /** Cost for one calendar month (0-based index), by accrual date. */
-  const forMonth = (monthIndex: number) =>
-    rows
-      .filter((r) => new Date(`${r.period_end}T00:00:00`).getMonth() === monthIndex)
-      .reduce((t, r) => t + Number(r.total_allocated || 0), 0);
-  return { rows, total, forMonth, isLoading: q.isLoading };
-}

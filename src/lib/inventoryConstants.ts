@@ -14,9 +14,6 @@ export const INVENTORY_CATEGORIES = [
 // The fixed unit list. Pack sizes for an item are set up as pack units.
 export const UNITS_OF_MEASURE = ['kg', 'litre', 'piece', 'pack', 'bag', 'carton'] as const;
 
-export type InventoryCategory = typeof INVENTORY_CATEGORIES[number]['value'];
-export type UnitOfMeasure = typeof UNITS_OF_MEASURE[number];
-
 // Category colors for visual distinction
 export const CATEGORY_COLORS: Record<string, { bg: string; text: string; border: string }> = {
   'Proteins': { bg: 'bg-red-100', text: 'text-red-700', border: 'border-red-300' },

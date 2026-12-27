@@ -39,15 +39,6 @@ interface StockTake {
   created_at: string;
 }
 
-interface StockTakeItem {
-  sku_id: string;
-  system_quantity: number;
-  counted_quantity: number;
-  variance: number;
-  variance_value: number;
-  notes: string;
-}
-
 interface StockReconciliationProps {
   skus: SKU[];
   stockTakes: StockTake[];

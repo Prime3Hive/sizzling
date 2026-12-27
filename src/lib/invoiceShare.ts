@@ -126,12 +126,6 @@ export async function createShareLink(invoiceId: string, days = 30): Promise<Sha
   return { token: row.token, linkId: row.link_id, expiresAt: row.expires_at };
 }
 
-/** Withdraw one link. */
-export async function revokeShareLink(linkId: string): Promise<void> {
-  const { error } = await (await db()).rpc('revoke_invoice_share_link', { p_link_id: linkId });
-  if (error) throw error;
-}
-
 /** Withdraw every live customer link of an invoice. Returns how many there were. */
 export async function revokeInvoiceLinks(invoiceId: string): Promise<number> {
   const { data, error } = await (await db()).rpc('revoke_invoice_share_link', { p_invoice_id: invoiceId });

@@ -15,7 +15,7 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
 } from "@/components/ui/dialog";
 import {
-  Plus, Star, BarChart2, Loader2, Library, PlayCircle, ChevronDown,
+  Plus, Star, BarChart2, Loader2, Library, PlayCircle,
   ChevronUp, Save, ClipboardList,
 } from "lucide-react";
 

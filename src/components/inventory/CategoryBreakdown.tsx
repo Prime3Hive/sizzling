@@ -1,7 +1,7 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
-import { getCategoryColor, getCategoryLabel, INVENTORY_CATEGORIES } from "@/lib/inventoryConstants";
+import { getCategoryColor, INVENTORY_CATEGORIES } from "@/lib/inventoryConstants";
 import { formatNairaCompact } from "@/lib/currency";
 import { needsReorder } from "@/lib/stockStatus";
 

@@ -263,9 +263,6 @@ export default function KPITaskLibrary() {
 
   // ── Derived values ────────────────────────────────────────────────────────────
 
-  const deptName = (id: string | null) =>
-    departments.find(d => d.id === id)?.name ?? "Unassigned";
-
   // Group categories by department. Build ordered groups: departments in name order,
   // then an "Unassigned" group for categories without a department.
   const groups: { key: string; deptId: string | null; name: string; cats: Category[] }[] = [];

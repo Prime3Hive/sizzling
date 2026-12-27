@@ -3,8 +3,7 @@ import { supabase } from '@/integrations/supabase/client';
 
 import { sumPL, toPLRow, type PLRow } from '@/lib/profitAndLoss';
 
-export { sumPL, toPLRow, ytdRange, EMPTY_PL, totalCost, monthChange } from '@/lib/profitAndLoss';
-export type { PLRow, PLTotals } from '@/lib/profitAndLoss';
+export { totalCost, monthChange } from '@/lib/profitAndLoss';
 
 /** One row of money received: a sale payment, an invoice payment, or takings. */
 export interface MoneyReceived {
