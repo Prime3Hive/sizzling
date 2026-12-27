@@ -1,7 +1,6 @@
 import { needsReorder, stockStatus, stockValue } from '@/lib/stockStatus';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Package, AlertTriangle, TrendingUp, TrendingDown, DollarSign, BarChart3 } from "lucide-react";
-import { formatNairaCompact } from "@/lib/currency";
+import { Package, AlertTriangle, TrendingUp, TrendingDown, DollarSign } from "lucide-react";
 import { Money } from "@/components/shell/ui";
 
 interface SKU {

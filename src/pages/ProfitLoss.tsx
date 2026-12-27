@@ -23,7 +23,6 @@ import {
 } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
-import { useAuth } from '@/hooks/useAuth';
 import { useProfitAndLoss } from '@/hooks/useProfitAndLoss';
 import { fetchAll } from '@/lib/fetchAll';
 import { formatNairaCompact } from '@/lib/currency';
@@ -125,7 +124,6 @@ const ValueCell = ({ value }: { value: number }) => (
 
 // ─── Main Component ──────────────────────────────────────────────────────────
 const ProfitLoss = () => {
-  const { user } = useAuth();
   const currentYear = new Date().getFullYear();
   const [selectedYear, setSelectedYear] = useState(currentYear.toString());
   const [plFilter, setPlFilter] = useState<'all' | 'daily' | 'event'>('all');

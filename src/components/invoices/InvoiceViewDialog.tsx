@@ -307,7 +307,6 @@ export default function InvoiceViewDialog({ invoice, open, onOpenChange, onEdit 
   };
 
   const displayNumber = invoice.invoice_number ?? invoice.quotation_number;
-  const docType = invoice.status === "quotation" ? "QUOTATION" : "INVOICE";
 
   return (
     <>

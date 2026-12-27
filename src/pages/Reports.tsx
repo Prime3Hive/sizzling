@@ -17,7 +17,6 @@ import { StatValue } from "@/components/shell/ui";
 import type { ExportTableSpec } from "@/lib/exportTable";
 import { useProfitAndLoss } from "@/hooks/useProfitAndLoss";
 import { formatNairaCompact, formatNairaShort } from "@/lib/currency";
-import { format } from "date-fns";
 import { periodRange, ymd, formatDate, formatRange, type PeriodKey } from "@/lib/dates";
 
 const RANGE_LABELS: Record<string, string> = {
@@ -72,15 +71,6 @@ const Reports = () => {
         .select("amount, category, account_type, date")
         .eq("status", "approved")
         .gte("date", start).lte("date", end);
-      if (error) throw error; return data || [];
-    },
-  });
-  const { data: payroll = [], isLoading: payrollLoading } = useQuery({
-    queryKey: ["rep-payroll", start, end],
-    queryFn: async () => {
-      const { data, error } = await supabase.from("payroll_records")
-        .select("net_pay, basic_salary, allowances, pension_employer, status, period_start").eq("status", "paid")
-        .gte("period_start", start).lte("period_start", end);
       if (error) throw error; return data || [];
     },
   });
@@ -158,7 +148,7 @@ const Reports = () => {
 
   // Figures are placeholders until every source has answered, so a card never
   // shows ₦0.00 and then changes.
-  const loading = invoicesLoading || salesLoading || expensesLoading || payrollLoading
+  const loading = invoicesLoading || salesLoading || expensesLoading
     || salePaymentsLoading || invoiceReceiptsLoading || outstandingLoading || gl.isLoading;
 
   // One table for PDF, Excel and CSV, for the period on screen.

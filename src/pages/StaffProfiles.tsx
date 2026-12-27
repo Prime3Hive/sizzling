@@ -27,8 +27,8 @@ import {
   Plus, Pencil, Trash2, Download, Printer, Search, X,
   LayoutGrid, AlignJustify, Users, Building2, Link2,
   Mail, Phone, Calendar, MapPin, GraduationCap, Briefcase,
-  CreditCard, MoreHorizontal, FileText, CheckCircle2,
-  Banknote, User, AlertCircle, Clock, Shield, BookOpen,
+  CreditCard, MoreHorizontal, CheckCircle2,
+  Banknote, User, AlertCircle, Clock, Shield,
   Heart, Home, IdCard, UserMinus, UserCheck, Archive, Cake,
 } from "lucide-react";
 import StaffDocuments from "@/components/staff/StaffDocuments";

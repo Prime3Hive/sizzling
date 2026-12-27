@@ -48,8 +48,6 @@ export default function StaffMessages() {
 
   const isBroadcast = form.recipient_id === '__all__';
 
-  const canManage = isAdmin;
-
   const { data: messages = [] } = useQuery({
     queryKey: ['staff-messages', user?.id, isAdmin],
     queryFn: async () => {

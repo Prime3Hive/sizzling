@@ -14,7 +14,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { useToast } from '@/hooks/use-toast';
 import { formatNairaCompact } from '@/lib/currency';
-import { format, startOfWeek, endOfWeek, eachWeekOfInterval, startOfMonth, endOfMonth } from 'date-fns';
+import { format, endOfWeek, eachWeekOfInterval, startOfMonth, endOfMonth } from 'date-fns';
 import { MONTHS } from '@/lib/expenseConstants';
 
 interface Sale {

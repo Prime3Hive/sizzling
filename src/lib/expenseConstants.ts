@@ -30,7 +30,3 @@ export const SALARY_PERIODS = [
   { value: 'bi-weekly', label: 'Bi-Weekly' },
   { value: 'weekly', label: 'Weekly' },
 ] as const;
-
-export type AccountType = typeof ACCOUNT_TYPES[number];
-export type CostCenter = typeof COST_CENTERS[number];
-export type PaymentMethod = typeof PAYMENT_METHODS[number];

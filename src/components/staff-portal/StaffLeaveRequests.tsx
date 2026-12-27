@@ -14,7 +14,7 @@ import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Plus, Send, Eye, CalendarDays, User, Clock, CheckCircle2, XCircle } from 'lucide-react';
+import { Plus, Send, Eye, CalendarDays, User, CheckCircle2, XCircle } from 'lucide-react';
 import { format, differenceInCalendarDays, parseISO } from 'date-fns';
 import { SICK_LIMIT, CASUAL_LIMIT } from '@/lib/leave';
 

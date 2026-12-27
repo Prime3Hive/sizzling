@@ -8,7 +8,6 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -33,7 +32,6 @@ interface Account {
 }
 interface JournalLine { id: string; entry_id: string; account_id: string; debit: number; credit: number; description: string | null; reconciled_at?: string | null; }
 interface LineWithMeta extends JournalLine { entry_date: string; memo?: string | null; chart_of_accounts: { code: string; name: string; type: string; normal_balance: string } | null; }
-interface JournalEntry { id: string; entry_no: number; entry_date: string; memo: string | null; source_type: string; }
 
 const typeLabels: Record<string, string> = {
   asset: "Assets", liability: "Liabilities", equity: "Equity", income: "Income", expense: "Expenses",

@@ -11,7 +11,6 @@ import SplitLinesDialog, { type DraftLine } from '@/components/expenses/SplitLin
 import PayeeField, { ONE_OFF } from '@/components/expenses/PayeeField';
 import { BULK_PREFILL_EVENT, type BulkPrefill } from '@/components/expenses/BulkExpenseDialog';
 import { budgetAlert, budgetForDate } from '@/lib/bulkExpense';
-import { RECEIPT_THRESHOLD_MINOR } from '@/lib/expenseConfig';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { useRoles } from '@/hooks/useRoles';

@@ -19,7 +19,6 @@ import {
   Cake,
   ClipboardList,
   PackageX,
-  Building2,
   Landmark,
   UserCog,
   ShieldCheck,
@@ -36,7 +35,7 @@ import { fetchAll } from '@/lib/fetchAll';
 import { countStock } from '@/lib/stockStatus';
 import { formatNairaCompact, formatNairaShort } from '@/lib/currency';
 import { nextBirthday, countdownLabel, formatBirthdayShort } from '@/lib/birthday';
-import { Banknote, FileText, CreditCard, Briefcase, Activity, PiggyBank } from 'lucide-react';
+import { Banknote, FileText, CreditCard, Activity, PiggyBank } from 'lucide-react';
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RTooltip,
   Legend, ResponsiveContainer,
@@ -387,9 +386,6 @@ const Dashboard = () => {
   // Headcount + departments
   const totalStaff = headcount.length;
   const deptCount = new Set(headcount.map((h: any) => h.departments?.name).filter(Boolean)).size;
-
-  const displayName = user?.user_metadata?.full_name as string | undefined;
-  const firstName = displayName?.split(' ')[0] || 'there';
 
   if (isLoading) {
     return (

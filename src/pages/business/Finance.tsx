@@ -46,17 +46,6 @@ interface SaleRow {
   sale_type: string | null;
 }
 
-interface PaymentRow {
-  id: string;
-  sale_id: string;
-  amount: number;
-  payment_method: string;
-  payment_date: string | null;
-  status: string;
-  bank_reference: string | null;
-  sales: { customer_name: string | null; sale_number: string; sale_type: string | null } | null;
-}
-
 interface ExpenseRow {
   id: string;
   date: string;
@@ -90,11 +79,6 @@ interface InvoiceRow {
   issue_date: string;
   valid_until?: string | null;
 }
-
-// Revenue is recognised NET of VAT — the tax portion is a liability owed to
-// FIRS, not income (audit fix A2). Receivables/collections stay VAT-inclusive.
-const netOfVat = (r: { total_amount: number; tax_amount?: number }) =>
-  Number(r.total_amount) - Number(r.tax_amount ?? 0);
 
 interface UnpaidSaleRow {
   id: string;

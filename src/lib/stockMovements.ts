@@ -56,13 +56,6 @@ export async function recordStockMovements(opts: {
   return data as number;
 }
 
-/** Merge repeated items so "2 + 3 of the same thing" is checked as 5. */
-export function mergeLines<T extends { sku_id: string; quantity: number }>(lines: T[]): Map<string, number> {
-  const out = new Map<string, number>();
-  for (const l of lines) out.set(l.sku_id, (out.get(l.sku_id) ?? 0) + l.quantity);
-  return out;
-}
-
 /**
  * Change an item's cost deliberately. Stock already on hand is revalued in the
  * ledger (Dr/Cr 1200 against 5900) so the books and the Inventory page agree.

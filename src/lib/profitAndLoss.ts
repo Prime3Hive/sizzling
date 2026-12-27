@@ -93,10 +93,3 @@ export function monthChange(now: number, before: number): { text: string; up: bo
   return { text: `${up ? '+' : ''}${pct.toFixed(1)}% vs last month`, up };
 }
 
-/** Year-to-date range: 1 Jan to today. */
-export function ytdRange(now = new Date()) {
-  const y = now.getFullYear();
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return { from: `${y}-01-01`, to: `${y}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}` };
-}
-

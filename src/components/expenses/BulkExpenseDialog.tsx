@@ -20,7 +20,6 @@ import {
   type ValidatedExpenseLine,
 } from '@/lib/expenseValidation';
 import { PAYMENT_METHODS } from '@/lib/expenseConstants';
-import { RECEIPT_THRESHOLD_MINOR } from '@/lib/expenseConfig';
 import { splitNarrative } from '@/lib/expenseSplitter';
 import {
   autoReference, batchCode, budgetAlert, budgetForDate, duplicatesWithin,

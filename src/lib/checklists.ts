@@ -42,12 +42,6 @@ export function completionScore(results: ChecklistResult[] = []): number {
   return Math.round((done / results.length) * 100);
 }
 
-/** True when every item flagged `required` on the template was completed. */
-export function requiredItemsDone(items: ChecklistItem[] = [], results: ChecklistResult[] = []): boolean {
-  const doneIds = new Set(results.filter(r => r.done).map(r => r.id));
-  return items.filter(i => i.required).every(i => doneIds.has(i.id));
-}
-
 /**
  * A submission's self-graded score before admin review: the average of how much
  * was completed and how on-time it was. Admin quality later folds in.

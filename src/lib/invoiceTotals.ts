@@ -22,7 +22,6 @@
 // add up to the total.
 
 export type LineType = 'item' | 'delivery' | 'packaging';
-export type DiscountType = 'percent' | 'amount';
 
 export const LINE_TYPE_LABELS: Record<LineType, string> = {
   item: 'Item',
