@@ -33,7 +33,7 @@ import { useRoles } from '@/hooks/useRoles';
 import { useProfitAndLoss, useCashCollected, totalCost } from '@/hooks/useProfitAndLoss';
 import { fetchAll } from '@/lib/fetchAll';
 import { countStock } from '@/lib/stockStatus';
-import { formatNairaCompact, formatNairaShort } from '@/lib/currency';
+import { formatNairaCard, formatNairaCompact, formatNairaShort } from '@/lib/currency';
 import { nextBirthday, countdownLabel, formatBirthdayShort } from '@/lib/birthday';
 import { Banknote, FileText, CreditCard, Activity, PiggyBank } from 'lucide-react';
 import {
@@ -42,9 +42,11 @@ import {
 } from 'recharts';
 import { formatDate } from "@/lib/dates";
 import { Money } from "@/components/shell/ui";
+import { useChartMotion } from '@/hooks/useChartMotion';
+import { ChartInView, Grow } from '@/components/charts/ChartMotion';
 
 function ExecKpi({ to, label, value, sub, icon: Icon, accent, valueClass }: {
-  to: string; label: string; value: string; sub?: string;
+  to: string; label: string; value: number; sub?: string;
   icon: React.ElementType; accent: string; valueClass?: string;
 }) {
   return (
@@ -57,7 +59,7 @@ function ExecKpi({ to, label, value, sub, icon: Icon, accent, valueClass }: {
               <Icon className="h-3.5 w-3.5" />
             </div>
           </div>
-          <div className={`text-lg font-bold tracking-tight ${valueClass ?? ''}`}>{value}</div>
+          <div className={`text-lg font-bold tracking-tight whitespace-nowrap ${valueClass ?? ''}`} title={formatNairaCompact(value)}>{formatNairaCard(value)}</div>
           {sub && <p className="text-[11px] text-muted-foreground mt-0.5 truncate">{sub}</p>}
         </CardContent>
       </Card>
@@ -66,6 +68,7 @@ function ExecKpi({ to, label, value, sub, icon: Icon, accent, valueClass }: {
 }
 
 const Dashboard = () => {
+  const motion = useChartMotion();
   const { user } = useAuth();
   const { isAdmin, isHR, isManager, isEmployee, isPending, userRole } = useRoles();
   const isStaff = !isAdmin && !isHR && !isManager && !isEmployee;
@@ -580,7 +583,7 @@ const Dashboard = () => {
           <h1 className="font-display text-2xl sm:text-[2rem] font-bold">Finance overview</h1>
           <p className="text-muted-foreground mt-1">Profit, cash, receivables and spend, year to date.</p>
         </div>
-        <div className="flex gap-2 shrink-0">
+        <div className="flex flex-wrap gap-2">
           <Link to="/business/invoices">
             <Button variant="outline" className="transition-all duration-300">
               <FileText className="h-4 w-4 mr-2" />New Invoice
@@ -674,30 +677,30 @@ const Dashboard = () => {
         <p className="text-xs font-semibold text-muted-foreground uppercase tracking-widest mb-3">Financial Pulse — {now.getFullYear()}</p>
         <div className="grid gap-3 grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
           <ExecKpi
-            to="/business/finance" label="Revenue (YTD)" value={formatNairaCompact(ytdRevenue)}
+            to="/business/finance" label="Revenue (YTD)" value={ytdRevenue}
             sub={`This month ${formatNairaShort(monthlySales)}`}
             icon={DollarSign} accent="bg-green-100 text-green-700"
           />
           <ExecKpi
             to="/profit-loss" label="Net Profit (YTD)"
-            value={`${ytdNetProfit < 0 ? '−' : ''}${formatNairaCompact(Math.abs(ytdNetProfit))}`}
+            value={ytdNetProfit}
             sub={`${profitMargin.toFixed(1)}% margin`}
             icon={ytdNetProfit >= 0 ? TrendingUp : TrendingDown}
             accent={ytdNetProfit >= 0 ? 'bg-primary/10 text-primary' : 'bg-destructive/10 text-destructive'}
             valueClass={ytdNetProfit >= 0 ? 'text-success' : 'text-destructive'}
           />
           <ExecKpi
-            to="/business/finance" label="Cash In (MTD)" value={formatNairaCompact(mtdCash)}
+            to="/business/finance" label="Cash In (MTD)" value={mtdCash}
             sub="Collected this month"
             icon={Banknote} accent="bg-blue-100 text-blue-700"
           />
           <ExecKpi
-            to="/business/finance" label="Receivables" value={formatNairaCompact(receivablesTotal)}
+            to="/business/finance" label="Receivables" value={receivablesTotal}
             sub={`${dashOutstanding.length} open · ${overdueReceivables} overdue`}
             icon={CreditCard} accent={overdueReceivables > 0 ? 'bg-amber-100 text-amber-700' : 'bg-muted text-muted-foreground'}
           />
           <ExecKpi
-            to="/expenses" label="Expenses (MTD)" value={formatNairaCompact(monthlySpent)}
+            to="/expenses" label="Expenses (MTD)" value={monthlySpent}
             sub={
               budgetUsedPct === null
                 ? 'No budget set for this month'
@@ -710,7 +713,7 @@ const Dashboard = () => {
             icon={Receipt} accent="bg-red-100 text-red-700"
           />
           <ExecKpi
-            to="/payroll" label="Payroll Due" value={formatNairaCompact(totalPendingPay)}
+            to="/payroll" label="Payroll Due" value={totalPendingPay}
             sub={`${pendingPayroll.length} pending · ${paidPayroll.length} paid`}
             icon={Wallet} accent="bg-orange-100 text-orange-700"
             valueClass={totalPendingPay > 0 ? 'text-warning' : ''}
@@ -719,24 +722,24 @@ const Dashboard = () => {
       </div>
 
       {/* Trend chart + Top expenses */}
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2 shadow-elegant border-border/50">
           <CardHeader className="pb-2">
             <CardTitle className="flex items-center gap-2 text-base"><BarChart3 className="h-4 w-4 text-primary" />Revenue vs Expenses</CardTitle>
             <CardDescription>Last 6 months — revenue (invoices + sales) against total expenses</CardDescription>
           </CardHeader>
           <CardContent>
-            <ResponsiveContainer width="100%" height={260}>
+            <ChartInView height={260}><ResponsiveContainer width="100%" height="100%">
               <BarChart data={trendData} barGap={4}>
                 <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" opacity={0.5} />
                 <XAxis dataKey="name" fontSize={12} tickLine={false} axisLine={false} />
                 <YAxis tickFormatter={v => formatNairaShort(v)} fontSize={11} tickLine={false} axisLine={false} width={48} />
                 <RTooltip formatter={(v: number) => formatNairaCompact(v)} contentStyle={{ borderRadius: '0.75rem', border: '1px solid hsl(var(--border))' }} />
                 <Legend />
-                <Bar dataKey="Revenue"  fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="Expenses" fill="hsl(0, 72%, 55%)"    radius={[4, 4, 0, 0]} />
+                <Bar dataKey="Revenue"  fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} {...motion()} />
+                <Bar dataKey="Expenses" fill="hsl(0, 72%, 55%)"    radius={[4, 4, 0, 0]} {...motion(1)} />
               </BarChart>
-            </ResponsiveContainer>
+            </ResponsiveContainer></ChartInView>
           </CardContent>
         </Card>
 
@@ -750,7 +753,7 @@ const Dashboard = () => {
               <p className="text-sm text-muted-foreground text-center py-8">No expenses this month.</p>
             ) : (
               <div className="space-y-3">
-                {topExpenseCats.map(([cat, amt]) => {
+                {topExpenseCats.map(([cat, amt], i) => {
                   const pct = monthlySpent > 0 ? (amt / monthlySpent) * 100 : 0;
                   return (
                     <div key={cat} className="space-y-1">
@@ -759,7 +762,7 @@ const Dashboard = () => {
                         <span className="font-medium shrink-0 ml-2">{formatNairaShort(amt)}</span>
                       </div>
                       <div className="h-1.5 rounded-full bg-muted overflow-hidden">
-                        <div className="h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
+                        <Grow order={i} className="h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
                       </div>
                     </div>
                   );
@@ -793,10 +796,10 @@ const Dashboard = () => {
             <Card className="group h-full hover:shadow-secondary transition-all duration-300 border-border/50 hover:border-secondary/30 cursor-pointer hover:scale-[1.02]">
               <CardContent className="pt-5 pb-4">
                 <div className="flex items-start justify-between mb-3">
-                  <div className="p-2.5 rounded-xl bg-secondary/10 text-secondary">
+                  <div className="p-2.5 rounded-xl bg-secondary text-secondary-foreground">
                     <Landmark className="h-5 w-5" />
                   </div>
-                  <ArrowRight className="h-4 w-4 text-muted-foreground/40 group-hover:text-secondary transition-colors mt-1" />
+                  <ArrowRight className="h-4 w-4 text-muted-foreground/40 group-hover:text-secondary-foreground transition-colors mt-1" />
                 </div>
                 <p className="font-semibold text-sm">Finance</p>
                 <p className="text-xs text-muted-foreground mt-0.5">Expenses · Budgets · P&L · Reports</p>
@@ -837,7 +840,7 @@ const Dashboard = () => {
       </div>
 
       {/* Detail row 1: P&L Summary · Receivables · Recent Activity */}
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <Card className="shadow-elegant border-border/50 bg-gradient-card">
           <CardHeader className="pb-3">
             <CardTitle className="flex items-center gap-2 text-base"><LineChart className="h-4 w-4 text-primary" />P&L Summary — {now.getFullYear()}</CardTitle>
@@ -914,7 +917,7 @@ const Dashboard = () => {
       </div>
 
       {/* Detail row 2: Recent Expenses · People */}
-      <div className="grid gap-6 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
         <Card className="shadow-elegant border-border/50 bg-gradient-card">
           <CardHeader className="pb-3">
             <CardTitle className="flex items-center gap-2 text-base"><Receipt className="h-4 w-4 text-primary" />Recent Expenses</CardTitle>

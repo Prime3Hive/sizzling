@@ -3,6 +3,7 @@
 
 import type { jsPDF } from 'jspdf';
 import { formatDate, formatDateTime } from '@/lib/dates';
+import { logExport } from '@/lib/exportLog';
 
 export interface BankRecExportItem {
   date: string;
@@ -78,6 +79,7 @@ function fit(doc: jsPDF, text: string, width: number): string {
 const plain = (s: string) => s.replace(/₦/g, 'NGN ').replace(/[^\x20-\x7E\xA0-\xFF]/g, ' ').replace(/\s+/g, ' ').trim();
 
 export async function exportBankRecPdf(d: BankRecExportData): Promise<void> {
+  await logExport(`Bank reconciliation: ${d.bankName} ${d.accountNumber}, ${monthTitle(d.monthStart)}`, 'pdf');
   const { jsPDF } = await import('jspdf');
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   const pageW = doc.internal.pageSize.getWidth();
@@ -230,6 +232,7 @@ export async function exportBankRecPdf(d: BankRecExportData): Promise<void> {
 }
 
 export async function exportBankRecExcel(d: BankRecExportData): Promise<void> {
+  await logExport(`Bank reconciliation: ${d.bankName} ${d.accountNumber}, ${monthTitle(d.monthStart)}`, 'xlsx');
   const [XLSX, { saveAs }] = await Promise.all([import('xlsx'), import('file-saver')]);
   const naira = (minor: number) => minor / 100;
 

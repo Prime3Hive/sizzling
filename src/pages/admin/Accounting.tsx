@@ -55,7 +55,10 @@ const REMITTANCE_ACCOUNTS: { code: string; agency: string; deadline: string }[] 
 
 export default function Accounting() {
   const { user } = useAuth();
-  const { isAdmin } = useRoles();
+  const { isAdmin, access } = useRoles();
+  // With the new roles deciding, a journal is prepared here and posted when
+  // someone else approves it (Inbox). Until then it posts at once, as before.
+  const journalsNeedApproval = access.mode === 'roles';
   const { toast } = useToast();
   const qc = useQueryClient();
 
@@ -295,6 +298,21 @@ export default function Accounting() {
       if (validLines.length < 2) throw new Error("Add at least two lines");
       if (!lineTotals.balanced) throw new Error("Entry must balance (debits = credits)");
 
+      if (journalsNeedApproval) {
+        const { error } = await (supabase as any).rpc("submit_journal", {
+          p_date: entryDate,
+          p_memo: entryMemo.trim(),
+          p_lines: validLines.map((l) => ({
+            code: accounts.find((a) => a.id === l.account_id)?.code,
+            debit: parseFloat(l.debit) || 0,
+            credit: parseFloat(l.credit) || 0,
+            desc: l.description.trim() || null,
+          })),
+        });
+        if (error) throw error;
+        return;
+      }
+
       const { data: entry, error: eErr } = await (supabase as any)
         .from("journal_entries")
         .insert({ entry_date: entryDate, memo: entryMemo.trim() || null, source_type: "manual", created_by: user?.id })
@@ -314,7 +332,9 @@ export default function Accounting() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["journal-entries"] });
       qc.invalidateQueries({ queryKey: ["tb-lines"] });
-      toast({ title: "Journal entry posted" });
+      toast(journalsNeedApproval
+        ? { title: "Journal sent for approval", description: "It is posted to the ledger when the Finance Manager approves it." }
+        : { title: "Journal entry posted" });
       setEntryOpen(false);
       resetEntry();
     },
@@ -594,7 +614,7 @@ export default function Accounting() {
                   <CardTitle className="text-base">Trial Balance</CardTitle>
                   <CardDescription>Account balances as of the selected date</CardDescription>
                 </div>
-                <div className="flex items-end gap-2">
+                <div className="flex flex-wrap items-end gap-2">
                   <div className="space-y-1">
                     <Label className="text-xs">As of</Label>
                     <Input type="date" className="h-9 w-40" value={asOf} onChange={(e) => setAsOf(e.target.value)} />
@@ -673,7 +693,7 @@ export default function Accounting() {
                   <CardTitle className="text-base">Income Statement</CardTitle>
                   <CardDescription>Revenue and expenses over the selected period</CardDescription>
                 </div>
-                <div className="flex items-end gap-2">
+                <div className="flex flex-wrap items-end gap-2">
                   <div className="space-y-1"><Label className="text-xs">From</Label><Input type="date" className="h-9 w-36" value={isFrom} onChange={(e) => setIsFrom(e.target.value)} /></div>
                   <div className="space-y-1"><Label className="text-xs">To</Label><Input type="date" className="h-9 w-36" value={isTo} onChange={(e) => setIsTo(e.target.value)} /></div>
                   <ExportMenu size="sm" className="h-9" disabled={tbLoading} table={() => ({
@@ -755,7 +775,7 @@ export default function Accounting() {
                   <CardTitle className="text-base">Balance Sheet</CardTitle>
                   <CardDescription>Financial position as of the selected date</CardDescription>
                 </div>
-                <div className="flex items-end gap-2">
+                <div className="flex flex-wrap items-end gap-2">
                   <div className="space-y-1"><Label className="text-xs">As of</Label><Input type="date" className="h-9 w-40" value={bsAsOf} onChange={(e) => setBsAsOf(e.target.value)} /></div>
                   <ExportMenu size="sm" className="h-9" disabled={tbLoading} table={() => ({
                     title: "Balance Sheet",
@@ -941,7 +961,7 @@ export default function Accounting() {
                     Differences beyond the known timing items below indicate drift worth investigating.
                   </CardDescription>
                 </div>
-                <div className="flex items-end gap-2">
+                <div className="flex flex-wrap items-end gap-2">
                   <div className="space-y-1"><Label className="text-xs">From</Label><Input type="date" className="h-9 w-36" value={bcFrom} onChange={(e) => setBcFrom(e.target.value)} /></div>
                   <div className="space-y-1"><Label className="text-xs">To</Label><Input type="date" className="h-9 w-36" value={bcTo} onChange={(e) => setBcTo(e.target.value)} /></div>
                 </div>

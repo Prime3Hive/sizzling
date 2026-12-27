@@ -108,6 +108,50 @@ Supabase Auth limits these itself; there is no code for it in this repo. Supabas
 
 If only staff should ever register, also consider turning "Allow new users to sign up" OFF (Authentication > Sign In / Providers) and inviting people from Authentication > Users instead.
 
+### Disabled logins, passwords and the second sign-in step
+
+Migration `20261226600000_access_controls.sql` (fix document v2: G1, G3, G4). Apply it, then run the Verify queries at the bottom of the file. Until it is applied, Disable login, Reject, the Audit log page and the admin second-step switch show an error; everything else works as before.
+
+1. **Check the disable helper can reach Supabase Auth.** The first Verify query calls `fn_set_auth_block` on a test login and must return `{"sessions_ended": true, "sign_in_updated": true}`. If either is false, a disabled person is still refused all data and their open session closes within a minute, but the sign-in itself is not blocked: ban them by hand in Authentication > Users.
+2. **Password length.** Authentication > Sign In / Providers > Email: set "Minimum password length" to 12 and, if the plan offers it, switch on "Prevent use of leaked passwords". The forms in this repo already ask for 12 characters, but only this setting makes Supabase refuse a shorter one sent straight to the API. People who already have a shorter password keep it until they change it in Me > Sign-in security.
+3. **Password reset links** come back to `/auth`. Authentication > URL Configuration > Redirect URLs must include `https://<production domain>/auth`.
+4. **Second step for admins.** Authentication > Multi-Factor: "TOTP (App Authenticator)" must be enabled (it is by default). Then each admin sets up an authenticator app in Me > Sign-in security, and one of them switches on "Admins must use the second step". From then on the database treats an admin who signed in with a password only as a non-admin.
+5. **An admin loses their phone.** Authentication > Users > the user > remove the factor under MFA; they set up a new one at the next sign-in. If no admin can get in at all, run in the SQL editor: `UPDATE public.security_settings SET require_admin_mfa = false WHERE id = 1;`
+6. **Staff who left before this migration** keep an open login until someone disables it. The last Verify query lists them.
+
+### The twelve roles and the approval rules (fix document v2, G5 to G14)
+
+Two migrations, applied in this order after `20261226600000_access_controls.sql`:
+
+1. `20261227100000_role_model.sql`: the role tables, the one permission check, conflicts, invitations, the access review.
+2. `20261227200000_approval_engine.sql`: who may approve what, limits, stand-ins, and the new approval steps.
+
+Applying them changes almost nothing for the people using the portal. The exceptions, which take effect at once because they close holes that are open today:
+
+- An expense saved as "approved" by someone who may not approve is saved as pending.
+- A stock request can no longer be approved by its own requester, and leave cannot be created already approved.
+- Purchase orders and goods received notes can be written only by an admin, a manager, or someone with Inventory: Record. Before, any active login could.
+
+Everything else waits for the switch in **Admin > Roles > Switch-over**, which has three positions:
+
+| Position | Who decides access | Approval rules |
+|---|---|---|
+| Old model (default) | Role, department and personal settings, as today | Not applied |
+| Side-by-side run | Still the old settings | Not applied; every case the new rules would refuse is listed on the Switch-over tab |
+| New roles | The roles in Admin > Roles | Applied: a refused approval shows the reason |
+
+Order of work:
+
+1. Admin > Roles > People: give each person their roles. Record any conflict the Owner accepts, with a reason and an end date.
+2. Limits & stand-ins: confirm the three limits and name each department's head.
+3. Switch-over: mark the shared company login, then start the side-by-side run. Leave it for one pay cycle and read the list.
+4. Switch to the new roles. The button stays disabled until an Owner, a System Administrator and a Finance Manager exist and no conflict is unresolved. The person switching must hold System Administrator.
+5. Invitations: switch off "Anyone can create an account" when ready. Keep "Allow new users to sign up" ON in Supabase: the database itself refuses an address that was not invited.
+
+**If the new roles shut people out**, run in the SQL editor: `SELECT public.set_access_mode('legacy');` Everyone gets their old role back.
+
+What the new roles do not yet do is listed at the top of `20261227100000_role_model.sql` under "Known limits".
+
 ### Content-Security-Policy
 
 `vercel.json` sends a Content-Security-Policy header. It names the Supabase project host (`kqnqzyklwfrhtywimsjm.supabase.co`). If `VITE_SUPABASE_URL` ever points at a different project or a custom domain, change the host in `connect-src` and `img-src` in `vercel.json` to match, or every data request will be blocked. The same applies to any new outside service (analytics, maps, a font host): it must be added to the policy.

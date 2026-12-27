@@ -6,9 +6,11 @@ import {
   UserRound, WifiOff,
 } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
+import { useRoles } from '@/hooks/useRoles';
 import { useBirthdayNotifications } from '@/hooks/useBirthdayNotifications';
 import { useInbox } from '@/hooks/useInbox';
 import NotificationBell from '@/components/NotificationBell';
+import { RouteErrorBoundary } from '@/components/RouteErrorBoundary';
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
   DropdownMenuSeparator, DropdownMenuTrigger,
@@ -558,10 +560,24 @@ function useTrackRecent(access: NavAccess) {
   }, [pathname, search, access]);
 }
 
+/** The old company-wide login: remind whoever is using it to sign in as themselves. */
+function SharedLoginBanner() {
+  const { access } = useRoles();
+  if (!access.is_shared_account && !access.is_emergency_account) return null;
+  return (
+    <div role="status" className="bg-amber-100 px-4 py-2 text-center text-sm font-medium text-amber-900 dark:bg-amber-500/15 dark:text-amber-200">
+      {access.is_emergency_account
+        ? 'This is the emergency account. Its use has been logged and the Owner has been told.'
+        : 'This is the shared company login. Sign in with your own account so your work carries your name; this login will be switched off.'}
+    </div>
+  );
+}
+
 // ── The shell ────────────────────────────────────────────────────────────────
 
 export default function AppShell() {
   const { user } = useAuth();
+  const location = useLocation();
   const access = useNavAccess();
   const me = useMe();
   useBirthdayNotifications();
@@ -580,9 +596,12 @@ export default function AppShell() {
         <DesktopTopBar access={access} />
         <MobileTopBar access={access} />
         <OfflineBanner />
+        <SharedLoginBanner />
         <main className="mx-auto w-full min-w-0 max-w-[1560px] flex-1 px-4 py-5 pb-[calc(96px+env(safe-area-inset-bottom))] sm:px-6 lg:px-8 lg:py-8 lg:pb-10">
           <WorkspaceTabs access={access} />
-          <Outlet />
+          <RouteErrorBoundary resetKey={location.pathname}>
+            <Outlet />
+          </RouteErrorBoundary>
         </main>
       </div>
       <MobileTabBar access={access} badge={badge} onCreate={() => setCreating(true)} />

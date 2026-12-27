@@ -7,7 +7,7 @@ import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  Building2, Check, Loader2, Plus, Search, ShieldCheck, UserRound, Users,
+  Ban, Building2, Check, Loader2, Plus, RotateCcw, Search, ShieldCheck, UserRound, Users,
 } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
@@ -29,8 +29,9 @@ import { hasFeature } from '@/config/capabilities';
 import type { AppRole, Module } from '@/config/modules';
 import {
   FEATURE_LABEL, MODULE_ACCESS, NO_FLAGS, ROLE_EXTRAS, ROLE_INFO, ROLE_ORDER,
-  accessSummary, levelOf, type Flags,
+  accessSummary, levelOf, type AccessLevel, type Flags, type ModuleAccess,
 } from '@/config/accessLevels';
+import { ExportMenu } from '@/components/ExportMenu';
 
 const db = supabase as any;
 const INHERIT = '__inherit';
@@ -43,14 +44,21 @@ interface Person {
   user_id: string;
   name: string;
   role: AppRole;
-  status: 'approved' | 'pending';
+  status: 'approved' | 'pending' | 'disabled' | 'rejected';
   hasRoleRecord: boolean;
   departmentId: string | null;
+  /** Name on the linked staff record, which is also the name shown. */
   staffProfile: string | null;
+  /** Department on the linked staff record; undefined when no record is linked. */
+  staffDepartmentId?: string | null;
+  disabledReason: string | null;
   overrides: Perms;
 }
+
+const isOff = (p: Person) => p.status === 'disabled' || p.status === 'rejected';
+const STATUS_ORDER: Record<Person['status'], number> = { pending: 0, approved: 1, disabled: 2, rejected: 2 };
 interface Department { id: string; name: string; description: string | null }
-interface StaffProfile { id: string; full_name: string; linked_user_id: string | null; position: string | null }
+interface StaffProfile { id: string; full_name: string; linked_user_id: string | null; position: string | null; department_id: string | null }
 
 const toPerms = (rows: PermRow[]): Perms =>
   Object.fromEntries(rows.map((r) => [r.module_name, {
@@ -76,9 +84,10 @@ export default function UserManagement() {
     queryFn: async () => {
       const [profiles, roles, depts, staff, deptPerms, userPerms] = await Promise.all([
         supabase.from('profiles').select('user_id, full_name'),
-        supabase.from('user_roles').select('user_id, role, role_status, department_id'),
+        // All columns: disabled_reason exists only after migration 20261226600000.
+        supabase.from('user_roles').select('*'),
         supabase.from('departments').select('id, name, description').order('name'),
-        supabase.from('staff_profiles').select('id, full_name, linked_user_id, position'),
+        supabase.from('staff_profiles').select('id, full_name, linked_user_id, position, department_id'),
         supabase.from('department_permissions').select('department_id, module_name, can_view, can_create, can_update, can_delete'),
         db.from('user_permissions').select('user_id, module_name, can_view, can_create, can_update, can_delete'),
       ]);
@@ -93,7 +102,7 @@ export default function UserManagement() {
       const unverified = new Set<string>(held.error ? [] : ((held.data ?? []) as string[]));
 
       const roleBy = new Map((roles.data ?? []).map((r: any) => [r.user_id, r]));
-      const staffBy = new Map((staff.data ?? []).filter((s: any) => s.linked_user_id).map((s: any) => [s.linked_user_id, s.full_name]));
+      const staffBy = new Map((staff.data ?? []).filter((s: any) => s.linked_user_id).map((s: any) => [s.linked_user_id, s as StaffProfile]));
       const group = <T extends { module_name: string }>(rows: T[], key: (r: T) => string) => {
         const out: Record<string, T[]> = {};
         for (const r of rows) (out[key(r)] ??= []).push(r);
@@ -104,18 +113,23 @@ export default function UserManagement() {
 
       const people: Person[] = (profiles.data ?? []).filter((p: any) => !unverified.has(p.user_id)).map((p: any) => {
         const r: any = roleBy.get(p.user_id);
+        const sp = staffBy.get(p.user_id);
+        const status = r?.role_status as string | undefined;
         return {
           user_id: p.user_id,
-          name: p.full_name || 'No name',
+          // One name per person: the staff record's, once a record is linked.
+          name: sp?.full_name || p.full_name || 'No name',
           role: (r?.role ?? 'employee') as AppRole,
-          status: (r?.role_status === 'pending' ? 'pending' : 'approved') as Person['status'],
+          status: (status === 'pending' || status === 'disabled' || status === 'rejected' ? status : 'approved') as Person['status'],
           hasRoleRecord: !!r,
           departmentId: r?.department_id ?? null,
-          staffProfile: staffBy.get(p.user_id) ?? null,
+          staffProfile: sp?.full_name ?? null,
+          staffDepartmentId: sp ? sp.department_id ?? null : undefined,
+          disabledReason: r?.disabled_reason ?? null,
           overrides: toPerms(userPermsBy[p.user_id] ?? []),
         };
       }).sort((a: Person, b: Person) =>
-        (a.status === 'pending' ? 0 : 1) - (b.status === 'pending' ? 0 : 1) || a.name.localeCompare(b.name));
+        STATUS_ORDER[a.status] - STATUS_ORDER[b.status] || a.name.localeCompare(b.name));
 
       return {
         people,
@@ -168,7 +182,7 @@ export default function UserManagement() {
 
         <TabsContent value="people">
           {isPending ? <Skeleton className="h-72 w-full" /> : (
-            <PeopleTab people={people} deptName={deptName} deptPerms={deptPerms} onOpen={setPersonId} />
+            <PeopleTab people={people} departments={departments} deptName={deptName} deptPerms={deptPerms} onOpen={setPersonId} />
           )}
         </TabsContent>
 
@@ -205,7 +219,7 @@ function HowItWorks() {
   return (
     <ol className="my-4 grid gap-2 text-sm sm:grid-cols-3">
       {[
-        ['Role', 'Staff, HR, Manager or Admin. Sets the people-side things they get, like leave approval or payroll. Admins can do everything.'],
+        ['Role', 'Staff, HR, Manager or Admin. Sets the people-side things they get, like staff records or KPI targets. Admins can do everything.'],
         ['Department', 'Sets what everyone in it can reach in Inventory, Production, Sales, Invoices, Expenses, Finance and Reports.'],
         ['Personal access', 'Only when one person needs more or less than their department. Most people won’t need any.'],
       ].map(([t, b], i) => (
@@ -220,18 +234,82 @@ function HowItWorks() {
 
 // ── People ───────────────────────────────────────────────────────────────────
 
-function PeopleTab({ people, deptName, deptPerms, onOpen }: {
+/**
+ * Every access setting as it is stored: one row per person and area, with the
+ * four switches. This is the list to go through with the Owner when mapping
+ * each person, and each "Custom" combination, to a role.
+ */
+function accessExport(people: Person[], departments: Department[], deptPerms: Record<string, Perms>) {
+  const dept = (id: string | null) => departments.find((d) => d.id === id)?.name ?? '';
+  const yn = (b: boolean) => (b ? 'Yes' : 'No');
+  type Row = { who: string; kind: string; role: string; dept: string; status: string; area: string; source: string; level: string; f: Flags };
+  const rows: Row[] = [];
+  for (const d of departments) {
+    for (const m of MODULE_ACCESS) {
+      const f = deptPerms[d.id]?.[m.key];
+      if (!f?.can_view && !f?.can_create && !f?.can_update && !f?.can_delete) continue;
+      rows.push({ who: d.name, kind: 'Department', role: '', dept: d.name, status: '', area: m.label, source: 'Department setting', level: levelOf(m, f).label, f });
+    }
+  }
+  for (const p of people) {
+    const base = { who: p.name, kind: 'Person', role: ROLE_INFO[p.role].label, dept: dept(p.departmentId), status: STATUS_LABEL[p.status] };
+    if (p.role === 'admin') {
+      rows.push({ ...base, area: 'Everything', source: 'Admin role', level: 'Full control', f: { can_view: true, can_create: true, can_update: true, can_delete: true } });
+      continue;
+    }
+    let any = false;
+    for (const m of MODULE_ACCESS) {
+      const own = p.overrides[m.key];
+      const f = own ?? (p.departmentId ? deptPerms[p.departmentId]?.[m.key] : undefined);
+      // A personal "no access" is a setting too: it overrides the department.
+      if (!own && !f?.can_view) continue;
+      any = true;
+      rows.push({ ...base, area: m.label, source: own ? 'Personal setting' : 'From department', level: levelOf(m, f).label, f: f ?? NO_FLAGS });
+    }
+    if (!any) rows.push({ ...base, area: 'None', source: '', level: 'Own pay, leave and requests only', f: NO_FLAGS });
+  }
+  return {
+    title: 'Access settings',
+    subtitle: 'Every department and person, with the stored see / add / edit / delete switches',
+    columns: [
+      { header: 'Name', value: (r: Row) => r.who },
+      { header: 'Type', value: (r: Row) => r.kind },
+      { header: 'Role', value: (r: Row) => r.role },
+      { header: 'Department', value: (r: Row) => r.dept },
+      { header: 'Login', value: (r: Row) => r.status },
+      { header: 'Area', value: (r: Row) => r.area },
+      { header: 'Set by', value: (r: Row) => r.source },
+      { header: 'Level', value: (r: Row) => r.level },
+      { header: 'See', value: (r: Row) => yn(r.f.can_view) },
+      { header: 'Add', value: (r: Row) => yn(r.f.can_create) },
+      { header: 'Edit', value: (r: Row) => yn(r.f.can_update) },
+      { header: 'Delete', value: (r: Row) => yn(r.f.can_delete) },
+    ],
+    rows,
+  };
+}
+
+const STATUS_LABEL: Record<Person['status'], string> = {
+  approved: 'Active', pending: 'Waiting for approval', disabled: 'Disabled', rejected: 'Sign-up rejected',
+};
+
+function PeopleTab({ people, departments, deptName, deptPerms, onOpen }: {
   people: Person[];
+  departments: Department[];
   deptName: (id: string | null) => string | null;
   deptPerms: Record<string, Perms>;
   onOpen: (id: string) => void;
 }) {
-  const [filter, setFilter] = useState<'all' | 'pending' | AppRole>('all');
+  const [filter, setFilter] = useState<'all' | 'pending' | 'off' | AppRole>('all');
   const [q, setQ] = useState('');
   const search = useDeferredValue(q.trim().toLowerCase());
 
   const shown = useMemo(() => people.filter((p) =>
-    (filter === 'all' || (filter === 'pending' ? p.status === 'pending' : p.role === filter))
+    (filter === 'all' ? true
+      : filter === 'pending' ? p.status === 'pending'
+      : filter === 'off' ? isOff(p)
+      // The role filters count people who can sign in.
+      : p.role === filter && !isOff(p))
     && (!search || p.name.toLowerCase().includes(search) || (deptName(p.departmentId) ?? '').toLowerCase().includes(search))),
   // eslint-disable-next-line react-hooks/exhaustive-deps
   [people, filter, search]);
@@ -254,6 +332,7 @@ function PeopleTab({ people, deptName, deptPerms, onOpen }: {
     {
       key: 'access', header: 'Can reach',
       cell: (p) => {
+        if (isOff(p)) return <span className="text-sm text-muted-foreground">Nothing: cannot sign in</span>;
         if (p.role === 'admin') return <span className="text-sm">Everything</span>;
         const s = accessSummary((m) => effective(p, deptPerms, m));
         return (
@@ -266,9 +345,15 @@ function PeopleTab({ people, deptName, deptPerms, onOpen }: {
     },
     {
       key: 'status', header: 'Status', mobileFooter: true,
-      cell: (p) => p.status === 'pending'
-        ? <StatusPill tone="pending" label="Waiting for approval" className="normal-case" />
-        : null,
+      cell: (p) => (
+        <span className="flex flex-wrap gap-1.5">
+          {p.status === 'pending' && <StatusPill tone="pending" label="Waiting for approval" className="normal-case" />}
+          {isOff(p) && <StatusPill tone="bad" label={STATUS_LABEL[p.status]} className="normal-case" />}
+          {!isOff(p) && p.staffDepartmentId !== undefined && p.staffDepartmentId !== p.departmentId && (
+            <StatusPill tone="neutral" label="Department differs from staff record" className="normal-case" />
+          )}
+        </span>
+      ),
     },
   ];
 
@@ -278,11 +363,15 @@ function PeopleTab({ people, deptName, deptPerms, onOpen }: {
         <FilterChips<typeof filter> label="Filter people" value={filter} onChange={setFilter} options={[
           { value: 'all', label: 'Everyone', count: people.length },
           { value: 'pending', label: 'Waiting', count: people.filter((p) => p.status === 'pending').length },
-          ...ROLE_ORDER.map((r) => ({ value: r, label: ROLE_INFO[r].label, count: people.filter((p) => p.role === r).length })),
+          ...ROLE_ORDER.map((r) => ({ value: r, label: ROLE_INFO[r].label, count: people.filter((p) => p.role === r && !isOff(p)).length })),
+          { value: 'off', label: 'Disabled', count: people.filter(isOff).length },
         ]} />
-        <div className="relative sm:w-64">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-          <Input aria-label="Search people" placeholder="Search name or department" className="pl-9" value={q} onChange={(e) => setQ(e.target.value)} />
+        <div className="flex gap-2">
+          <div className="relative min-w-0 flex-1 sm:w-64 sm:flex-none">
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+            <Input aria-label="Search people" placeholder="Search name or department" className="pl-9" value={q} onChange={(e) => setQ(e.target.value)} />
+          </div>
+          <ExportMenu label="Access list" table={() => accessExport(people, departments, deptPerms)} />
         </div>
       </div>
       <ResponsiveTable
@@ -292,6 +381,18 @@ function PeopleTab({ people, deptName, deptPerms, onOpen }: {
     </div>
   );
 }
+
+/** The saved level when it is one the screen no longer offers, else null. */
+function customLevel(p: Person, m: ModuleAccess): AccessLevel | null {
+  const own = p.overrides[m.key];
+  if (!own) return null;
+  const level = levelOf(m, own);
+  return level.key === 'custom' ? level : null;
+}
+
+/** The choice that stands for what is saved: the department's, or a personal level. */
+const savedChoice = (p: Person, m: ModuleAccess): string =>
+  p.overrides[m.key] ? levelOf(m, p.overrides[m.key]).key : INHERIT;
 
 function PersonPanel({ person, self, departments, deptPerms, staffProfiles, onClose, onSaved }: {
   person: Person | null;
@@ -308,15 +409,17 @@ function PersonPanel({ person, self, departments, deptPerms, staffProfiles, onCl
   const [profileId, setProfileId] = useState('');
   const [choices, setChoices] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>(null);
+  const [disabling, setDisabling] = useState(false);
+  const [reason, setReason] = useState('');
 
   useEffect(() => {
     if (!person) return;
     setRole(person.role);
     setDeptId(person.departmentId ?? NO_DEPT);
     setProfileId('');
-    setChoices(Object.fromEntries(MODULE_ACCESS.map((m) => [
-      m.key, person.overrides[m.key] ? levelOf(m, person.overrides[m.key]).key : INHERIT,
-    ])));
+    setDisabling(false);
+    setReason('');
+    setChoices(Object.fromEntries(MODULE_ACCESS.map((m) => [m.key, savedChoice(person, m)])));
   }, [person]);
 
   if (!person) return <SidePanel open={false} onOpenChange={onClose} title="" children={null} />;
@@ -325,8 +428,26 @@ function PersonPanel({ person, self, departments, deptPerms, staffProfiles, onCl
   const deptName = departments.find((d) => d.id === dept)?.name;
   const unlinked = staffProfiles.filter((s) => !s.linked_user_id);
 
+  const off = isOff(person);
+  const firstName = person.name.split(' ')[0];
+
+  // What is chosen for an area. The form's state is filled by an effect, so
+  // for one render after switching person it still holds the previous
+  // person's choices. A choice this person cannot have ("Custom" with nothing
+  // custom saved, or a level the area does not offer) is read as their saved
+  // one, never trusted: trusting it was the "reading 'hint'" crash.
+  const choiceFor = (m: ModuleAccess): string => {
+    const c = choices[m.key];
+    if (c === INHERIT) return INHERIT;
+    if (c === 'custom') return customLevel(person, m) ? 'custom' : savedChoice(person, m);
+    return c && m.levels.some((l) => l.key === c) ? c : savedChoice(person, m);
+  };
+
   const dirty = role !== person.role || dept !== person.departmentId
-    || MODULE_ACCESS.some((m) => choices[m.key] !== (person.overrides[m.key] ? levelOf(m, person.overrides[m.key]).key : INHERIT));
+    || MODULE_ACCESS.some((m) => choiceFor(m) !== savedChoice(person, m));
+  const personalAreas = MODULE_ACCESS.filter((m) => choiceFor(m) !== INHERIT);
+  const staffDeptDiffers = person.staffDepartmentId !== undefined && person.staffDepartmentId !== dept;
+  const staffDeptName = departments.find((d) => d.id === person.staffDepartmentId)?.name;
 
   const run = async (key: string, fn: () => Promise<void>, msg: string, close = true) => {
     setBusy(key);
@@ -350,7 +471,7 @@ function PersonPanel({ person, self, departments, deptPerms, staffProfiles, onCl
     const upserts: any[] = [];
     const clear: string[] = [];
     for (const m of MODULE_ACCESS) {
-      const c = choices[m.key];
+      const c = choiceFor(m);
       if (c === INHERIT) { clear.push(m.key); continue; }
       if (c === 'custom') continue;   // left as it was
       const level = m.levels.find((l) => l.key === c);
@@ -371,6 +492,28 @@ function PersonPanel({ person, self, departments, deptPerms, staffProfiles, onCl
     if (error) throw error;
   }, `${person.name} can now sign in`, false);
 
+  // Disable a login, or reject a sign-up that is still waiting. The database
+  // decides which, ends their sessions and blocks new sign-ins.
+  const disable = async () => {
+    setBusy('disable');
+    const { data, error } = await db.rpc('disable_user', { p_user: person.user_id, p_reason: reason.trim() || null });
+    setBusy(null);
+    if (error) { toast({ title: 'Could not do that', description: error.message, variant: 'destructive' }); return; }
+    const rejected = data?.status === 'rejected';
+    toast({
+      title: rejected ? `Sign-up from ${person.name} rejected` : `${person.name} can no longer sign in`,
+      description: data?.sessions_ended && data?.sign_in_updated
+        ? (rejected ? undefined : 'Any open session has been ended.')
+        : 'They are shut out of all data now. An open session closes within a minute.',
+    });
+    onSaved(); onClose();
+  };
+
+  const enable = () => run('enable', async () => {
+    const { error } = await db.rpc('enable_user', { p_user: person.user_id });
+    if (error) throw error;
+  }, `${person.name} can sign in again`, false);
+
   const link = () => run('link', async () => {
     const { error } = await supabase.from('staff_profiles').update({ linked_user_id: person.user_id }).eq('id', profileId);
     if (error) throw error;
@@ -382,7 +525,7 @@ function PersonPanel({ person, self, departments, deptPerms, staffProfiles, onCl
       title={person.name} description="Role, department and access"
       footer={<>
         <Button variant="outline" className="flex-1 sm:flex-none" onClick={onClose}>Close</Button>
-        <Button className="flex-[2] sm:flex-none" disabled={!dirty || !!busy} onClick={save}>
+        <Button className="flex-[2] sm:flex-none" disabled={!dirty || !!busy || off} onClick={save}>
           {busy === 'save' && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Save changes
         </Button>
       </>}
@@ -390,10 +533,53 @@ function PersonPanel({ person, self, departments, deptPerms, staffProfiles, onCl
       <div className="space-y-7">
         {person.status === 'pending' && (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-amber-50 p-4 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">
-            <span>Waiting for approval. They can’t use the app until approved.</span>
-            <Button size="sm" disabled={!!busy} onClick={approve}>
-              {busy === 'approve' ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Check className="mr-1.5 h-4 w-4" />}Approve
-            </Button>
+            <span className="min-w-0 flex-1">Waiting for approval. They can’t use the app until approved.</span>
+            <span className="flex gap-2">
+              <Button size="sm" variant="outline" disabled={!!busy} onClick={() => setDisabling(true)}>Reject</Button>
+              <Button size="sm" disabled={!!busy} onClick={approve}>
+                {busy === 'approve' ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Check className="mr-1.5 h-4 w-4" />}Approve
+              </Button>
+            </span>
+          </div>
+        )}
+
+        {off && (
+          <div className="space-y-3 rounded-xl bg-red-50 p-4 text-sm text-red-900 dark:bg-red-500/10 dark:text-red-200">
+            <p>
+              <b>{person.status === 'rejected' ? 'Sign-up rejected.' : 'Login disabled.'}</b>{' '}
+              {firstName} cannot sign in or reach any data. Their records and history are kept.
+              {person.disabledReason && <span className="mt-1 block">Reason: {person.disabledReason}</span>}
+            </p>
+            {!self && (
+              <Button size="sm" variant="outline" disabled={!!busy} onClick={enable}>
+                {busy === 'enable' ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RotateCcw className="mr-1.5 h-4 w-4" />}
+                {person.status === 'rejected' ? 'Approve after all' : 'Enable login'}
+              </Button>
+            )}
+          </div>
+        )}
+
+        {disabling && !off && (
+          <div className="space-y-3 rounded-xl border border-destructive/40 p-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="disable-reason" className="text-sm font-semibold">
+                {person.status === 'pending' ? `Reject the sign-up from ${person.name}?` : `Disable the login for ${person.name}?`}
+              </Label>
+              <p className="text-xs text-muted-foreground">
+                {person.status === 'pending'
+                  ? 'They will not be able to use the portal. You can approve them later if this was a mistake.'
+                  : 'They are signed out and cannot sign in again until an admin enables the login. Nothing they recorded is removed.'}
+              </p>
+              <Textarea id="disable-reason" rows={2} value={reason} onChange={(e) => setReason(e.target.value)}
+                placeholder="Reason, for the audit log (optional)" />
+            </div>
+            <div className="flex gap-2">
+              <Button size="sm" variant="destructive" disabled={!!busy} onClick={disable}>
+                {busy === 'disable' && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                {person.status === 'pending' ? 'Reject sign-up' : 'Disable login'}
+              </Button>
+              <Button size="sm" variant="ghost" disabled={!!busy} onClick={() => setDisabling(false)}>Cancel</Button>
+            </div>
           </div>
         )}
 
@@ -418,15 +604,41 @@ function PersonPanel({ person, self, departments, deptPerms, staffProfiles, onCl
           </div>
         </section>
 
+        {role !== person.role && personalAreas.length > 0 && (
+          <div className="space-y-2 rounded-xl bg-amber-50 p-4 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">
+            <p>
+              Changing the role does not change {firstName}’s personal access. They keep:{' '}
+              <b>{personalAreas.map((m) => m.label).join(', ')}</b>.
+            </p>
+            <Button size="sm" variant="outline"
+              onClick={() => setChoices(Object.fromEntries(MODULE_ACCESS.map((m) => [m.key, INHERIT])))}>
+              Clear personal access
+            </Button>
+          </div>
+        )}
+
         <section className="space-y-2">
           <Label htmlFor="person-dept" className="text-sm font-semibold">Department</Label>
-          <Select value={deptId} onValueChange={setDeptId}>
+          {self && <p className="text-xs text-muted-foreground">You can’t change your own department.</p>}
+          <Select value={deptId} onValueChange={setDeptId} disabled={self}>
             <SelectTrigger id="person-dept"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value={NO_DEPT}>No department</SelectItem>
               {departments.map((d) => <SelectItem key={d.id} value={d.id}>{d.name}</SelectItem>)}
             </SelectContent>
           </Select>
+          {staffDeptDiffers && (
+            <p className="text-xs text-muted-foreground">
+              Their staff record says <b className="text-foreground">{staffDeptName ?? 'no department'}</b>.{' '}
+              {!self && (
+                <button type="button" className="font-semibold text-primary hover:underline"
+                  onClick={() => setDeptId(person.staffDepartmentId ?? NO_DEPT)}>
+                  Use {staffDeptName ?? 'no department'}
+                </button>
+              )}
+              {role !== 'admin' && ' The department also decides what they can reach, so check the access below before saving.'}
+            </p>
+          )}
         </section>
 
         <section className="space-y-2.5">
@@ -442,10 +654,10 @@ function PersonPanel({ person, self, departments, deptPerms, staffProfiles, onCl
             <div className="divide-y rounded-xl border">
               {MODULE_ACCESS.map((m) => {
                 const fromDept = levelOf(m, dept ? deptPerms[dept]?.[m.key] : null);
-                const choice = choices[m.key] ?? INHERIT;
-                const current = person.overrides[m.key] ? levelOf(m, person.overrides[m.key]) : null;
+                const choice = choiceFor(m);
+                const current = customLevel(person, m);
                 const result = choice === INHERIT ? fromDept
-                  : choice === 'custom' ? current! : m.levels.find((l) => l.key === choice)!;
+                  : (choice === 'custom' ? current : m.levels.find((l) => l.key === choice)) ?? fromDept;
                 return (
                   <div key={m.key} className="grid gap-2 p-3 sm:grid-cols-[minmax(0,1fr)_12rem] sm:items-center">
                     <div className="min-w-0">
@@ -458,7 +670,7 @@ function PersonPanel({ person, self, departments, deptPerms, staffProfiles, onCl
                       <SelectContent>
                         <SelectItem value={INHERIT}>Department: {fromDept.label}</SelectItem>
                         {m.levels.map((l) => <SelectItem key={l.key} value={l.key}>{l.label}</SelectItem>)}
-                        {current?.key === 'custom' && <SelectItem value="custom">Custom (keep)</SelectItem>}
+                        {current && <SelectItem value="custom">Keep: {current.label}</SelectItem>}
                       </SelectContent>
                     </Select>
                   </div>
@@ -466,7 +678,7 @@ function PersonPanel({ person, self, departments, deptPerms, staffProfiles, onCl
               })}
             </div>
           )}
-          <p className="text-xs text-muted-foreground">They’ll see changes the next time they open the app.</p>
+          <p className="text-xs text-muted-foreground">Changes reach them within a minute, without signing in again.</p>
         </section>
 
         <section className="space-y-2">
@@ -492,6 +704,18 @@ function PersonPanel({ person, self, departments, deptPerms, staffProfiles, onCl
             </>
           )}
         </section>
+
+        {person.status === 'approved' && !self && !disabling && (
+          <section className="space-y-2 border-t pt-5">
+            <h3 className="text-sm font-semibold">Login</h3>
+            <p className="text-xs text-muted-foreground">
+              When someone leaves, or a login may be in the wrong hands, disable it. Marking their staff record as left does this for you.
+            </p>
+            <Button variant="outline" className="text-destructive hover:text-destructive" disabled={!!busy} onClick={() => setDisabling(true)}>
+              <Ban className="mr-2 h-4 w-4" aria-hidden />Disable login
+            </Button>
+          </section>
+        )}
       </div>
     </SidePanel>
   );
@@ -637,7 +861,7 @@ function DepartmentPanel({ dept, perms, members, onClose, onSaved, onOpenPerson 
                     <SelectTrigger aria-label={`${m.label} access for ${dept.name}`}><SelectValue /></SelectTrigger>
                     <SelectContent>
                       {m.levels.map((l) => <SelectItem key={l.key} value={l.key}>{l.label}</SelectItem>)}
-                      {level.key === 'custom' && <SelectItem value="custom" disabled>Custom (set earlier)</SelectItem>}
+                      {level.key === 'custom' && <SelectItem value="custom" disabled>{level.label}</SelectItem>}
                     </SelectContent>
                   </Select>
                 </div>

@@ -15,7 +15,7 @@
 //   inventory   admin / manager  InventoryRequests.tsx
 //   production  production·update Production.tsx      (runs in "submitted"; the
 //                                 database refuses self-approval by non-admins)
-//   signup      approve_roles    UserManagement.tsx    (approve only; no reject there)
+//   signup      approve_roles    UserManagement.tsx    (reject = disable_user(), which marks it rejected)
 
 import { useMemo } from 'react';
 import { needsReceiptReason, NO_RECEIPT_REASON_MIN_LENGTH } from '@/lib/expenseApproval';
@@ -80,17 +80,18 @@ const expenseAmount = (e: { amount_minor?: number | null; amount: number }) =>
 
 export function useInbox() {
   const { user } = useAuth();
-  const { isAdmin, isManager, canFeature, hasPermission, userRole } = useRoles();
+  const { isAdmin, isManager, canFeature, hasPermission, userRole, can: allowed, access } = useRoles();
   const qc = useQueryClient();
   const approved = userRole?.role_status === 'approved';
 
   const can = {
-    expense: isAdmin,
-    leave: isAdmin,
+    // A department head decides their own team's claims, leave and attendance.
+    expense: allowed('expense', 'approve', isAdmin) || (access.mode === 'roles' && access.head_of.length > 0),
+    leave: allowed('leave', 'approve', isAdmin) || (access.mode === 'roles' && access.head_of.length > 0),
     attendance: canFeature('approve_attendance'),
-    inventory: isAdmin || isManager,
-    production: hasPermission('production', 'update'),
-    signup: canFeature('approve_roles'),
+    inventory: allowed('stock_request', 'approve', isAdmin || isManager),
+    production: allowed('production', 'approve', hasPermission('production', 'update')),
+    signup: allowed('user', 'approve', canFeature('approve_roles')) || allowed('user', 'configure', canFeature('approve_roles')),
   };
   const canApproveAnything = Object.values(can).some(Boolean);
 
@@ -337,14 +338,14 @@ export function useInbox() {
         title: `${nameOf(r.user_id)} · ${role} access`,
         who: nameOf(r.user_id), whoUserId: r.user_id, dept: r.departments?.name ?? null,
         at: r.assigned_at, amount: role,
-        detail: `Approving gives ${role} access${r.departments?.name ? ` in ${r.departments.name}` : ''}. You can change the role later in Users.`,
+        detail: `Approving gives ${role} access${r.departments?.name ? ` in ${r.departments.name}` : ''}. You can change the role later in People & access. Reject a request from someone who should not have an account.`,
         fields: [
           { label: 'Role on approval', value: role },
           { label: 'Department', value: r.departments?.name ?? 'None yet' },
         ],
         href: '/users',
         // User management has no reject; a wrong role is corrected there.
-        canReject: false, approveLabel: 'Approve access',
+        canReject: true, approveLabel: 'Approve access',
       });
     }
 
@@ -537,9 +538,10 @@ export function useInbox() {
           break;
         }
         case 'signup': {
-          if (!approve) throw new Error('Sign-ups are corrected in Users, not rejected here.');
-          const { error } = await supabase.from('user_roles')
-            .update({ role_status: 'approved' }).eq('user_id', item.rowId);
+          // Rejecting keeps the account, shut, so the decision is on record.
+          const { error } = approve
+            ? await supabase.from('user_roles').update({ role_status: 'approved' }).eq('user_id', item.rowId)
+            : await (supabase as any).rpc('disable_user', { p_user: item.rowId, p_reason: trimmed ?? null });
           if (error) throw error;
           break;
         }

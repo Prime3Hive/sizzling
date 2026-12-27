@@ -6,6 +6,7 @@ import { formatNairaCompact } from "@/lib/currency";
 import { todayLagos } from "@/lib/dates";
 import { summariseUsage, type UsageMovement } from "@/lib/stockUsage";
 import { Money } from "@/components/shell/ui";
+import { useChartMotion } from "@/hooks/useChartMotion";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const WINDOW_DAYS = 30;
@@ -16,6 +17,7 @@ interface UsageAnalyticsProps {
 }
 
 export function UsageAnalytics({ movements }: UsageAnalyticsProps) {
+  const motion = useChartMotion();
   // Usage comes from the stock movement record: kitchen usage, materials used
   // in production and goods sold, net of reversals. See src/lib/stockUsage.ts.
   const usage = summariseUsage(movements, todayLagos(), WINDOW_DAYS);
@@ -115,7 +117,7 @@ export function UsageAnalytics({ movements }: UsageAnalyticsProps) {
             <CardTitle className="text-lg">Daily Usage Trend</CardTitle>
           </CardHeader>
           <CardContent>
-            <ChartContainer config={chartConfig} className="h-[300px]">
+            <ChartContainer config={chartConfig} className="aspect-auto h-[300px] w-full">
               <LineChart data={dailyUsage}>
                 <XAxis 
                   dataKey="date" 
@@ -132,6 +134,7 @@ export function UsageAnalytics({ movements }: UsageAnalyticsProps) {
                   stroke="hsl(var(--primary))"
                   strokeWidth={2}
                   dot={false}
+                  {...motion()}
                 />
               </LineChart>
             </ChartContainer>
@@ -144,7 +147,7 @@ export function UsageAnalytics({ movements }: UsageAnalyticsProps) {
             <CardTitle className="text-lg">Cost by Category</CardTitle>
           </CardHeader>
           <CardContent>
-            <ChartContainer config={chartConfig} className="h-[300px]">
+            <ChartContainer config={chartConfig} className="aspect-auto h-[300px] w-full">
               <PieChart>
                 <Pie
                   data={categoryData}
@@ -157,6 +160,7 @@ export function UsageAnalytics({ movements }: UsageAnalyticsProps) {
                     `${category} (${(percent * 100).toFixed(0)}%)`
                   }
                   labelLine={false}
+                  {...motion()}
                 >
                   {categoryData.map((entry, index) => (
                     <Cell key={entry.category} fill={pieColors[index % pieColors.length]} />
@@ -193,7 +197,7 @@ export function UsageAnalytics({ movements }: UsageAnalyticsProps) {
           <CardTitle className="text-lg">Top Consumed Items (Last 30 Days)</CardTitle>
         </CardHeader>
         <CardContent>
-          <ChartContainer config={chartConfig} className="h-[300px]">
+          <ChartContainer config={chartConfig} className="aspect-auto h-[300px] w-full">
             <BarChart data={topItems} layout="vertical">
               <XAxis type="number" tick={{ fontSize: 12 }} tickLine={false} axisLine={false} />
               <YAxis 
@@ -223,7 +227,7 @@ export function UsageAnalytics({ movements }: UsageAnalyticsProps) {
                   return null;
                 }}
               />
-              <Bar dataKey="quantity" fill="hsl(var(--primary))" radius={[0, 4, 4, 0]} />
+              <Bar dataKey="quantity" fill="hsl(var(--primary))" radius={[0, 4, 4, 0]} {...motion()} />
             </BarChart>
           </ChartContainer>
         </CardContent>

@@ -6,13 +6,14 @@ import { useRoles } from '@/hooks/useRoles';
 import type { NavAccess } from './navigation';
 
 export function useNavAccess(): NavAccess & { loading: boolean } {
-  const { isAdmin, isManager, isHR, isEmployee, isPending, hasPermission, canFeature, loading } = useRoles();
+  const { isAdmin, isManager, isHR, isEmployee, isPending, hasPermission, canFeature, can, loading, accessKey } = useRoles();
   return useMemo(
-    () => ({ isAdmin, isManager, isHR, isEmployee, isPending, hasPermission, canFeature, loading }),
+    () => ({ isAdmin, isManager, isHR, isEmployee, isPending, hasPermission, canFeature, can, loading }),
     // hasPermission/canFeature are rebuilt each render but only change with the
-    // role data, which the flags already track.
+    // role data. accessKey tracks all of it, so a change of access made while
+    // the person is signed in redraws the menu.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [isAdmin, isManager, isHR, isEmployee, isPending, loading],
+    [isAdmin, isManager, isHR, isEmployee, isPending, loading, accessKey],
   );
 }
 

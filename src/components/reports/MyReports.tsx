@@ -1,3 +1,4 @@
+import { Paged } from '@/components/ui/paged';
 import { useNewParam } from '@/hooks/useNewParam';
 import { useMemo, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -315,8 +316,8 @@ export default function MyReports() {
 
       {/* Assigned reports */}
       {assignments.length > 0 && (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {assignments.map(a => (
+        <Paged items={assignments}>{(rows) => <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {rows.map(a => (
             <Card key={a.id}>
               <CardHeader className="pb-2">
                 <CardTitle className="text-sm flex items-center gap-2">
@@ -332,7 +333,7 @@ export default function MyReports() {
               </CardContent>
             </Card>
           ))}
-        </div>
+        </div>}</Paged>
       )}
 
       {/* History */}
@@ -344,7 +345,7 @@ export default function MyReports() {
               <p className="text-sm">You have not submitted any reports yet.</p>
             </div>
           ) : (
-            <Table>
+            <Paged items={reports} inset>{(rows) => <Table>
               <TableHeader>
                 <TableRow>
                   <TableHead>Type</TableHead>
@@ -357,7 +358,7 @@ export default function MyReports() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {reports.map(r => (
+                {rows.map(r => (
                   <TableRow key={r.id} className="cursor-pointer" onClick={() => setViewing(r)}>
                     <TableCell className="font-medium">{REPORT_TYPES[r.report_type]?.label ?? r.report_type}</TableCell>
                     <TableCell className="text-sm">{format(parseISO(r.report_date), 'dd MMM yyyy')}</TableCell>
@@ -377,7 +378,7 @@ export default function MyReports() {
                   </TableRow>
                 ))}
               </TableBody>
-            </Table>
+            </Table>}</Paged>
           )}
         </CardContent>
       </Card>

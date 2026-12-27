@@ -140,11 +140,11 @@ export function ResponsiveTable<T>({
                 <div className="min-w-0 flex-1">
                   <div className="text-[15px] font-semibold leading-snug">{primary.cell(row)}</div>
                   {mobileSubtitle && (
-                    <div className="mt-0.5 text-[12.5px] text-muted-foreground">{mobileSubtitle(row)}</div>
+                    <div className="mt-0.5 text-[12.5px] text-muted-foreground [overflow-wrap:anywhere]">{mobileSubtitle(row)}</div>
                   )}
                 </div>
                 {trailing && (
-                  <div className="shrink-0 text-right text-[15px] font-bold tabular-nums">{trailing.cell(row)}</div>
+                  <div className="max-w-[60%] shrink-0 text-right text-[15px] font-bold tabular-nums">{trailing.cell(row)}</div>
                 )}
               </div>
 

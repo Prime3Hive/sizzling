@@ -12,6 +12,7 @@ import { format } from "date-fns";
 import { formatNairaCompact } from "@/lib/currency";
 import PayslipTemplate from "@/components/PayslipTemplate";
 import { Money } from "@/components/shell/ui";
+import { Grow } from "@/components/charts/ChartMotion";
 
 interface PayrollRecord {
   id: string;
@@ -156,7 +157,7 @@ const MyPayslip = () => {
           {keptPct !== null && (
             <>
               <div className="mt-5 h-2.5 overflow-hidden rounded-full bg-white/15 dark:bg-muted" role="presentation">
-                <div className="h-full rounded-full bg-orange-500" style={{ width: `${Math.min(100, keptPct)}%` }} />
+                <Grow className="h-full rounded-full bg-orange-500" style={{ width: `${Math.min(100, keptPct)}%` }} />
               </div>
               <p className="mt-2 flex justify-between text-[12.5px] tabular-nums text-stone-300 dark:text-muted-foreground">
                 <span><b className="text-orange-300">{keptPct}%</b> kept of {formatNairaCompact(latestGross)}</span>

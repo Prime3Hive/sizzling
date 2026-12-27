@@ -101,8 +101,13 @@ export function levelOf(mod: ModuleAccess, flags: Flags | null | undefined): Acc
   if (!fl.can_view) return none;   // nothing works without View
   const hit = mod.levels.find((l) => same(l.flags, fl));
   if (hit) return hit;
-  const parts = [fl.can_view && 'see', fl.can_create && 'add', fl.can_update && 'edit', fl.can_delete && 'delete'].filter(Boolean);
-  return { key: 'custom', label: 'Custom', hint: `Set earlier: ${parts.join(', ')}`, flags: fl };
+  return { key: 'custom', label: `Custom (${flagWords(fl)})`, hint: `Set earlier: ${flagWords(fl)}`, flags: fl };
+}
+
+/** The four switches in words: "see, add, edit". */
+export function flagWords(fl: Flags): string {
+  return [fl.can_view && 'see', fl.can_create && 'add', fl.can_update && 'edit', fl.can_delete && 'delete']
+    .filter(Boolean).join(', ') || 'no access';
 }
 
 /** Short summary of what someone can do, e.g. "Inventory: Record · Production: Approve". */
@@ -123,11 +128,11 @@ export const ROLE_INFO: Record<AppRole, { label: string; summary: string }> = {
   },
   hr: {
     label: 'HR',
-    summary: 'Everything Staff has, plus staff records, leave, complaints, payroll and marking attendance.',
+    summary: 'Everything Staff has, plus staff records, complaints and marking attendance. Payroll and leave approval stay with Admin.',
   },
   manager: {
     label: 'Manager',
-    summary: 'Everything Staff has, plus KPI targets, stock request approval, procurement and item costs.',
+    summary: 'Everything Staff has, plus KPI targets, stock request approval, procurement, suppliers and item costs.',
   },
   admin: {
     label: 'Admin',
@@ -161,5 +166,5 @@ export const ROLE_EXTRAS: Record<AppRole, string[]> = {
   employee: [],
   hr: [],
   manager: ['Approve stock requests', 'Procurement and purchase orders', 'Change item costs'],
-  admin: ['Approve expenses', 'Bank accounts', 'Accounting and the books'],
+  admin: ['Approve expenses', 'Bank accounts', 'Accounting and the books', 'Commission and staff reports', 'Disable logins and read the audit log'],
 };

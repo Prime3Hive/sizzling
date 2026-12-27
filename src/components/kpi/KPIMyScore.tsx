@@ -12,6 +12,8 @@ import {
 } from "lucide-react";
 import { safeFormat } from "@/lib/safeDate";
 import { useRoles } from "@/hooks/useRoles";
+import { useSeen } from "@/hooks/useChartMotion";
+import { Grow } from "@/components/charts/ChartMotion";
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -98,8 +100,9 @@ function ScoreRing({ pct }: { pct: number | null }) {
   const safePct = Math.max(0, Math.min(100, pct ?? 0));
   const dash = (safePct / 100) * circ;
   const band = getBand(pct);
+  const [ref, seen] = useSeen<HTMLDivElement>();
   return (
-    <div className="relative w-[140px] h-[140px] shrink-0">
+    <div ref={ref} className="relative w-[140px] h-[140px] shrink-0">
       <svg width="140" height="140" style={{ transform: "rotate(-90deg)" }}>
         <circle cx="70" cy="70" r={r} fill="none" stroke="#e5e7eb" strokeWidth="10" />
         <circle
@@ -107,8 +110,10 @@ function ScoreRing({ pct }: { pct: number | null }) {
           stroke={band.color}
           strokeWidth="10"
           strokeLinecap="round"
-          strokeDasharray={`${dash} ${circ}`}
-          style={{ transition: "stroke-dasharray 0.6s ease" }}
+          strokeDasharray={circ}
+          strokeDashoffset={seen ? circ - dash : circ}
+          strokeOpacity={safePct > 0 ? 1 : 0}
+          className="chart-ring"
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center gap-0.5">
@@ -160,13 +165,15 @@ function BandScale({ pct }: { pct: number | null }) {
 function SparkBar({ history }: { history: HistoryScore[] }) {
   return (
     <div className="flex items-end gap-1 h-12">
-      {history.map(h => {
+      {history.map((h, i) => {
         const pct = h.percentage ?? 0;
         const band = getBand(pct);
         const height = Math.max(4, (pct / 100) * 48);
         return (
-          <div
+          <Grow
             key={h.id}
+            from="bottom"
+            order={i}
             className="flex-1 min-w-[6px] rounded-sm"
             style={{ height: `${height}px`, backgroundColor: band.color }}
             title={`${h.kpi_periods?.name || "—"}: ${Math.round(pct)}%`}
@@ -682,8 +689,8 @@ export default function KPIMyScore() {
                       {/* percentile bar */}
                       <div className="w-full space-y-1">
                         <div className="h-2 rounded-full bg-muted overflow-hidden">
-                          <div
-                            className="h-full rounded-full transition-all"
+                          <Grow
+                            className="h-full rounded-full"
                             style={{
                               width: `${Math.round(((periodSummary.total_staff - periodSummary.my_rank + 1) / periodSummary.total_staff) * 100)}%`,
                               backgroundColor: band.color,
@@ -712,7 +719,7 @@ export default function KPIMyScore() {
                         { label: "Satisfactory",       min: 60, count: periodSummary.cnt_satisfactory,      tw: BANDS[2].tw, color: BANDS[2].color },
                         { label: "Needs Improvement",  min: 40, count: periodSummary.cnt_needs_improvement, tw: BANDS[3].tw, color: BANDS[3].color },
                         { label: "Poor",               min: 0,  count: periodSummary.cnt_poor,              tw: BANDS[4].tw, color: BANDS[4].color },
-                      ].map(row => {
+                      ].map((row, i) => {
                         const isMyBand = band.label === row.label;
                         const barWidth = periodSummary.total_staff > 0
                           ? Math.max(4, (row.count / periodSummary.total_staff) * 100)
@@ -730,8 +737,9 @@ export default function KPIMyScore() {
                               </span>
                             </div>
                             <div className="h-1.5 rounded-full bg-muted overflow-hidden">
-                              <div
-                                className="h-full rounded-full transition-all"
+                              <Grow
+                                order={i}
+                                className="h-full rounded-full"
                                 style={{ width: `${barWidth}%`, backgroundColor: row.color }}
                               />
                             </div>

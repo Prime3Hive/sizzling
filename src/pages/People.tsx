@@ -1,3 +1,4 @@
+import { plural } from '@/lib/utils';
 import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -124,7 +125,7 @@ export default function People() {
     <div className="flex flex-col gap-5">
       <PageHeader
         title="Staff directory"
-        description={isLoading ? 'Loading…' : `${people.length} people · ${departments.length} departments${onLeave ? ` · ${onLeave} on leave today` : ''}`}
+        description={isLoading ? 'Loading…' : `${plural(people.length, 'person', 'people')} · ${plural(departments.length, 'department')}${onLeave ? ` · ${onLeave} on leave today` : ''}`}
         actions={(isAdmin || isHR) && (
           <Button asChild className="h-10"><Link to="/staff-profiles?new=1"><Plus className="mr-2 h-4 w-4" aria-hidden />Add staff</Link></Button>
         )}

@@ -1,3 +1,4 @@
+import { Paged } from '@/components/ui/paged';
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
@@ -142,7 +143,7 @@ export default function StaffComplaints() {
   const otherComplaints = canManage ? complaints.filter(c => c.user_id !== user?.id) : [];
 
   const renderComplaintTable = (items: typeof complaints, showActions: boolean) => (
-    <Table>
+    <Paged items={items} inset>{(rows) => <Table>
       <TableHeader>
         <TableRow>
           <TableHead>Subject</TableHead>
@@ -156,7 +157,7 @@ export default function StaffComplaints() {
       <TableBody>
         {items.length === 0 ? (
           <TableRow><TableCell colSpan={showActions ? 6 : 5} className="text-center py-6 text-muted-foreground">No complaints</TableCell></TableRow>
-        ) : items.map(c => (
+        ) : rows.map(c => (
           <TableRow key={c.id}>
             <TableCell className="font-medium">{c.subject}</TableCell>
             <TableCell><Badge variant="outline" className={priorityColors[c.priority] || ''}>{c.priority}</Badge></TableCell>
@@ -204,7 +205,7 @@ export default function StaffComplaints() {
           </TableRow>
         ))}
       </TableBody>
-    </Table>
+    </Table>}</Paged>
   );
 
   return (

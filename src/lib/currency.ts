@@ -15,14 +15,17 @@ export const formatNairaCompact = (amount: number): string => {
 
 /**
  * Abbreviated Naira for dense dashboards / chart axes / KPI sub-labels.
- * e.g. 1_250_000 → "₦1.3m", 42_000 → "₦42k", 850 → "₦850", -5000 → "-₦5k".
+ * e.g. 2_400_000_000 → "₦2.4bn", 1_250_000 → "₦1.3m", 42_000 → "₦42k", 850 → "₦850", -5000 → "-₦5k".
  */
 export const formatNairaShort = (amount: number): string => {
   const n = Number(amount) || 0;
-  const sign = n < 0 ? '-' : '';
   const abs = Math.abs(n);
-  if (abs >= 1_000_000) return `${sign}₦${(abs / 1_000_000).toFixed(abs >= 10_000_000 ? 0 : 1)}m`;
-  if (abs >= 1_000)     return `${sign}₦${(abs / 1_000).toFixed(0)}k`;
+  const sign = n < 0 && abs >= 0.5 ? '-' : '';
+  // Each step starts where the one below would round up to 1000, so there is
+  // never a "₦1000k" or "₦1000m".
+  if (abs >= 999_500_000) return `${sign}₦${(abs / 1_000_000_000).toFixed(abs >= 9_950_000_000 ? 0 : 1)}bn`;
+  if (abs >= 999_500)     return `${sign}₦${(abs / 1_000_000).toFixed(abs >= 9_950_000 ? 0 : 1)}m`;
+  if (abs >= 999.5)       return `${sign}₦${(abs / 1_000).toFixed(0)}k`;
   return `${sign}₦${abs.toFixed(0)}`;
 };
 

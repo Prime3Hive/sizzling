@@ -3,6 +3,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Badge } from '@/components/ui/badge';
 import { formatMinor, sumMinor } from '@/lib/money';
 import { Money } from "@/components/shell/ui";
+import { Grow } from '@/components/charts/ChartMotion';
 
 interface Expense {
   id: string;
@@ -70,22 +71,22 @@ const ExpenseSummary = ({ expenses }: { expenses: Expense[] }) => {
         </CardHeader>
         <CardContent>
           <div className="space-y-4">
-            {sorted.map(([category, data]) => {
+            {sorted.map(([category, data], i) => {
               const percentage = totalMinor > 0n ? (Number(data.minor) / Number(totalMinor)) * 100 : 0;
               return (
                 <div key={category} className="space-y-2">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                    <div className="flex min-w-0 items-center gap-2">
                       <Badge variant="outline" className={getCategoryColor(category)}>{category}</Badge>
                       <span className="text-sm text-muted-foreground">({data.count} expense{data.count !== 1 ? 's' : ''})</span>
                     </div>
-                    <div className="text-right">
+                    <div className="ml-auto text-right">
                       <span className="font-semibold tabular-nums">{formatMinor(data.minor)}</span>
                       <span className="text-sm text-muted-foreground ml-2">({percentage.toFixed(1)}%)</span>
                     </div>
                   </div>
                   <div className="w-full bg-muted rounded-full h-2">
-                    <div className="bg-primary h-2 rounded-full transition-all duration-300" style={{ width: `${percentage}%` }} />
+                    <Grow order={i} className="bg-primary h-2 rounded-full" style={{ width: `${percentage}%` }} />
                   </div>
                 </div>
               );

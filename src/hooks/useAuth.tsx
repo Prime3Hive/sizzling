@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useState, ReactNode } from 'react';
 import { User, Session } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
 
@@ -34,6 +34,11 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
     // Set up auth state listener
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       (event, session) => {
+        // Opened from a "reset password" email: the person is signed in but has
+        // not chosen a new password yet. Auth.tsx sends them to do that.
+        if (event === 'PASSWORD_RECOVERY') {
+          try { sessionStorage.setItem('password-recovery', '1'); } catch { /* private mode */ }
+        }
         setSession(session);
         setUser(session?.user ?? null);
         setLoading(false);
@@ -80,9 +85,9 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
     return { error };
   };
 
-  const signOut = async () => {
+  const signOut = useCallback(async () => {
     await supabase.auth.signOut();
-  };
+  }, []);
 
   const value = {
     user,

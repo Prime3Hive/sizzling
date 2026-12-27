@@ -1,7 +1,9 @@
 /**
  * Unified permission gate — use instead of AdminRoute / AdminOrHRRoute / PermissionRoute.
  *
- * As a route guard (with redirect):
+ * As a route guard (with redirect). Someone signed in but not allowed sees a
+ * "no access" page in place; `redirect` is only where an unapproved login is
+ * sent:
  *   <Can roles={['admin']} redirect="/dashboard">...</Can>
  *   <Can module="inventory" redirect="/dashboard">...</Can>
  *
@@ -17,6 +19,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useRoles } from '@/hooks/useRoles';
 import type { Module, Action, AppRole } from '@/config/modules';
 import type { Feature } from '@/config/capabilities';
+import NoAccess from '@/components/NoAccess';
 
 const PageLoader = () => (
   <div className="min-h-screen flex items-center justify-center">
@@ -34,10 +37,21 @@ interface CanProps {
   /** Feature check against the capability matrix */
   feature?: Feature;
   /**
+   * The permission this guards, as "resource.action" (several: any one is
+   * enough). roles / module / feature above say what the old model answers;
+   * that decides until the portal is switched to the new roles.
+   */
+  permission?: string | string[];
+  /** The permission must cover all records, not only the person's own. */
+  all?: boolean;
+  /** Extra old-model rule, OR-ed with roles / module / feature. */
+  legacyAlso?: Module;
+  /**
    * When provided, acts as a route guard:
    * - Shows PageLoader while loading
    * - Redirects to /auth if unauthenticated
-   * - Redirects to this path if access denied
+   * - Sends a login that is not approved to /pending-approval
+   * - Shows the "no access" page if access is denied
    */
   redirect?: string;
 }
@@ -48,12 +62,15 @@ export function Can({
   module,
   action = 'view',
   feature,
+  permission,
+  all = false,
+  legacyAlso,
   redirect,
 }: CanProps) {
   const { user, loading: authLoading } = useAuth();
   const {
-    isAdmin, isHR, isManager, isEmployee,
-    hasPermission, canFeature,
+    isAdmin, isHR, isManager, isEmployee, isPending,
+    hasPermission, canFeature, can,
     loading: roleLoading,
   } = useRoles();
 
@@ -81,8 +98,20 @@ export function Can({
     allowed = !!user;
   }
 
+  if (legacyAlso) allowed = allowed || hasPermission(legacyAlso, 'view');
+
+  if (permission) {
+    const legacy = allowed;
+    // Every key is asked, so the side-by-side run sees each one.
+    allowed = (Array.isArray(permission) ? permission : [permission])
+      .map((p) => { const [r, a] = p.split('.'); return can(r, a, legacy, all); })
+      .some(Boolean);
+  }
+
   if (!allowed) {
-    return redirect ? <Navigate to={redirect} replace /> : null;
+    if (!redirect) return null;
+    if (isPending) return <Navigate to="/pending-approval" replace />;
+    return <NoAccess />;
   }
 
   return <>{children}</>;

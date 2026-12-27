@@ -6,6 +6,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { useToast } from '@/hooks/use-toast';
 import { exportTable, type ExportFormat, type ExportTableSpec } from '@/lib/exportTable';
+import { logExport } from '@/lib/exportLog';
 
 /**
  * The one export control: PDF, Excel and CSV of whatever table is on screen.
@@ -33,12 +34,14 @@ export function ExportMenu<T>({
     setBusy(format);
     try {
       const spec = typeof table === 'function' ? table() : table;
+      await logExport(spec.title, format, spec.rows.length);
       await exportTable(format, spec);
       const name = format === 'pdf' ? 'PDF' : format === 'xlsx' ? 'Excel' : 'CSV';
       toast({ title: `${spec.title} exported`, description: `Downloaded as ${name}.` });
     } catch (err) {
       console.error('Export failed', err);
-      toast({ title: 'Export failed', description: 'The file could not be made. Try again.', variant: 'destructive' });
+      const recorded = err instanceof Error && err.message.includes('audit log');
+      toast({ title: 'Export failed', description: recorded ? (err as Error).message : 'The file could not be made. Try again.', variant: 'destructive' });
     } finally {
       setBusy(null);
     }

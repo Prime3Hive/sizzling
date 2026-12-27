@@ -1,3 +1,4 @@
+import { Paged } from "@/components/ui/paged";
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -243,8 +244,8 @@ export default function Messages() {
               </CardContent>
             </Card>
           ) : (
-            <div className="space-y-2">
-              {filtered.map((m) => (
+            <Paged items={filtered} resetKey={`${statusFilter}|${search}`}>{(rows) => <div className="space-y-2">
+              {rows.map((m) => (
                 <Card
                   key={m.id}
                   className={`cursor-pointer transition-shadow hover:shadow-sm ${m.status === "new" ? "border-blue-200 bg-blue-50/40 dark:bg-blue-900/10" : ""}`}
@@ -271,7 +272,7 @@ export default function Messages() {
                   </CardContent>
                 </Card>
               ))}
-            </div>
+            </div>}</Paged>
           )}
         </TabsContent>
 

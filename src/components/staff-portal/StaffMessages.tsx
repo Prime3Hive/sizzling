@@ -1,3 +1,4 @@
+import { Paged } from '@/components/ui/paged';
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
@@ -435,14 +436,15 @@ export default function StaffMessages() {
         </Dialog>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <Card>
           <CardHeader><CardTitle className="text-sm">Inbox & Sent</CardTitle></CardHeader>
           <CardContent className="p-0">
-            <ScrollArea className="h-[400px]">
+            {/* Radix lays its content out as a table, which grows with a long subject instead of cutting it. */}
+            <ScrollArea className="h-[400px] [&>[data-radix-scroll-area-viewport]>div]:!block">
               {messages.length === 0 ? (
                 <div className="p-6 text-center text-muted-foreground">No messages</div>
-              ) : messages.map(m => {
+              ) : <Paged items={messages} inset>{(rows) => rows.map(m => {
                 const category = getCategory(m.subject);
                 return (
                   <button
@@ -458,7 +460,7 @@ export default function StaffMessages() {
                       ) : (
                         <MailOpen className="h-4 w-4 text-muted-foreground shrink-0" />
                       )}
-                      <Badge variant="outline" className={`text-[10px] px-1.5 py-0 ${categoryColors[category] || ''}`}>
+                      <Badge variant="outline" className={`shrink-0 text-[10px] px-1.5 py-0 ${categoryColors[category] || ''}`}>
                         {getCategoryIcon(category)}
                       </Badge>
                       <span className={`text-sm truncate ${!m.read && m.recipient_id === user?.id ? 'font-semibold' : ''}`}>
@@ -475,7 +477,7 @@ export default function StaffMessages() {
                     </div>
                   </button>
                 );
-              })}
+              })}</Paged>}
             </ScrollArea>
           </CardContent>
         </Card>
@@ -486,14 +488,14 @@ export default function StaffMessages() {
             {selectedMsg ? (
               <div className="space-y-3">
                 <div className="flex items-start justify-between gap-2">
-                  <div className="flex items-center gap-2 flex-wrap">
+                  <div className="flex min-w-0 items-center gap-2 flex-wrap">
                     <Badge variant="outline" className={categoryColors[getCategory(selectedMsg.subject)] || ''}>
                       {messageCategories.find(c => c.value === getCategory(selectedMsg.subject))?.label || 'General'}
                     </Badge>
                     {selectedMsg.subject.includes('[Broadcast]') && (
                       <Badge variant="secondary" className="text-[10px]">📢 Broadcast</Badge>
                     )}
-                    <h3 className="font-semibold">{cleanSubject(selectedMsg.subject)}</h3>
+                    <h3 className="min-w-0 font-semibold [overflow-wrap:anywhere]">{cleanSubject(selectedMsg.subject)}</h3>
                   </div>
                   {/* Edit / Delete — only for sender or admin */}
                   {(selectedMsg.sender_id === user?.id || isAdmin) && (
@@ -511,7 +513,7 @@ export default function StaffMessages() {
                   <span>{selectedMsg.sender_id === user?.id ? 'Sent by you' : 'Received'}</span>
                   <span>{formatDistanceToNow(new Date(selectedMsg.created_at), { addSuffix: true })}</span>
                 </div>
-                <div className="bg-muted/50 rounded-lg p-4 text-sm whitespace-pre-wrap">{selectedMsg.message}</div>
+                <div className="bg-muted/50 rounded-lg p-4 text-sm whitespace-pre-wrap [overflow-wrap:anywhere]">{selectedMsg.message}</div>
               </div>
             ) : (
               <div className="text-center text-muted-foreground py-12">Select a message to view</div>

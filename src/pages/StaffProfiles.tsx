@@ -969,7 +969,12 @@ const StaffProfiles = () => {
     }).eq("id", exitTarget.id);
     setExitSaving(false);
     if (error) { toast({ title: "Error", description: error.message, variant: "destructive" }); return; }
-    toast({ title: `${exitTarget.full_name} archived`, description: "Moved to Former staff. Their records are kept." });
+    toast({
+      title: `${exitTarget.full_name} archived`,
+      description: exitTarget.linked_user_id
+        ? "Moved to Former staff and their portal login is disabled. Their records are kept."
+        : "Moved to Former staff. Their records are kept.",
+    });
     setExitTarget(null);
     fetchStaffProfiles();
   };

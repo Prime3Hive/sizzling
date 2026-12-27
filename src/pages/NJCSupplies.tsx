@@ -1,3 +1,4 @@
+import { Money } from "@/components/shell/ui";
 import { useState, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -362,10 +363,10 @@ const NJCSupplies = () => {
           <Card>
             <CardContent className="pt-5 pb-4">
               <div className="flex items-center gap-3">
-                <div className="p-2 bg-blue-500/10 rounded-lg"><TrendingUp className="h-5 w-5 text-blue-500" /></div>
+                <div className="hidden shrink-0 rounded-lg bg-blue-500/10 p-2 sm:block"><TrendingUp className="h-5 w-5 text-blue-500" /></div>
                 <div>
                   <p className="text-xs text-muted-foreground">Total Invoiced</p>
-                  <p className="text-lg font-bold">{formatNairaCompact(supplies.reduce((s, x) => s + x.total_amount, 0))}</p>
+                  <p className="text-lg font-bold"><Money amount={supplies.reduce((s, x) => s + x.total_amount, 0)} /></p>
                 </div>
               </div>
             </CardContent>
@@ -373,10 +374,10 @@ const NJCSupplies = () => {
           <Card>
             <CardContent className="pt-5 pb-4">
               <div className="flex items-center gap-3">
-                <div className="p-2 bg-green-500/10 rounded-lg"><CheckCircle2 className="h-5 w-5 text-green-500" /></div>
+                <div className="hidden shrink-0 rounded-lg bg-green-500/10 p-2 sm:block"><CheckCircle2 className="h-5 w-5 text-green-500" /></div>
                 <div>
                   <p className="text-xs text-muted-foreground">Paid</p>
-                  <p className="text-lg font-bold">{formatNairaCompact(supplies.filter(x => x.payment_status === "paid").reduce((s, x) => s + x.total_amount, 0))}</p>
+                  <p className="text-lg font-bold"><Money amount={supplies.filter(x => x.payment_status === "paid").reduce((s, x) => s + x.total_amount, 0)} /></p>
                 </div>
               </div>
             </CardContent>
@@ -384,10 +385,10 @@ const NJCSupplies = () => {
           <Card>
             <CardContent className="pt-5 pb-4">
               <div className="flex items-center gap-3">
-                <div className="p-2 bg-yellow-500/10 rounded-lg"><Clock className="h-5 w-5 text-yellow-500" /></div>
+                <div className="hidden shrink-0 rounded-lg bg-yellow-500/10 p-2 sm:block"><Clock className="h-5 w-5 text-yellow-500" /></div>
                 <div>
                   <p className="text-xs text-muted-foreground">Pending</p>
-                  <p className="text-lg font-bold">{formatNairaCompact(supplies.filter(x => x.payment_status === "pending").reduce((s, x) => s + x.total_amount, 0))}</p>
+                  <p className="text-lg font-bold"><Money amount={supplies.filter(x => x.payment_status === "pending").reduce((s, x) => s + x.total_amount, 0)} /></p>
                 </div>
               </div>
             </CardContent>
@@ -395,10 +396,10 @@ const NJCSupplies = () => {
           <Card>
             <CardContent className="pt-5 pb-4">
               <div className="flex items-center gap-3">
-                <div className="p-2 bg-orange-500/10 rounded-lg"><AlertCircle className="h-5 w-5 text-orange-500" /></div>
+                <div className="hidden shrink-0 rounded-lg bg-orange-500/10 p-2 sm:block"><AlertCircle className="h-5 w-5 text-orange-500" /></div>
                 <div>
                   <p className="text-xs text-muted-foreground">Partial / Failed</p>
-                  <p className="text-lg font-bold">{formatNairaCompact(supplies.filter(x => ["partial","failed"].includes(x.payment_status)).reduce((s, x) => s + x.total_amount, 0))}</p>
+                  <p className="text-lg font-bold"><Money amount={supplies.filter(x => ["partial","failed"].includes(x.payment_status)).reduce((s, x) => s + x.total_amount, 0)} /></p>
                 </div>
               </div>
             </CardContent>
