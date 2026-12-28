@@ -11,9 +11,10 @@ import { formatNairaCompact } from '@/lib/currency';
 import { cn } from '@/lib/utils';
 import {
   VARIANCE_FLAG_PCT, batchCost, fmtQty, fromBase, isProduced, packCosts, round4, scaleRecipe, submitProductionRun,
-  toBase, variance,
+  toBase, updateProductionRun, variance,
+  type RunPayload,
 } from '@/lib/production';
-import type { ProdItem, Recipe } from '@/hooks/useProductionData';
+import type { ProdItem, Recipe, Run } from '@/hooks/useProductionData';
 import UnitSelect from './UnitSelect';
 import { todayLagos } from "@/lib/dates";
 
@@ -36,7 +37,7 @@ const nextKey = () => ++seq;
 const today = () => todayLagos();
 const WAREHOUSE_AUTO = '__auto';
 
-export default function RecordProductionSheet({ open, onOpenChange, items, recipes, warehouses, onSaved, initialRecipeId }: {
+export default function RecordProductionSheet({ open, onOpenChange, items, recipes, warehouses, onSaved, initialRecipeId, editRun }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   items: ProdItem[];
@@ -44,6 +45,8 @@ export default function RecordProductionSheet({ open, onOpenChange, items, recip
   warehouses: { id: string; name: string }[];
   onSaved: (runId: string) => void;
   initialRecipeId?: string | null;
+  /** A batch still waiting for approval, to correct. Leave out to record a new one. */
+  editRun?: Run | null;
 }) {
   const { toast } = useToast();
   const itemById = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
@@ -102,8 +105,37 @@ export default function RecordProductionSheet({ open, onOpenChange, items, recip
     });
   };
 
+  // A figure counts as typed over only where it differs from the recipe, so
+  // correcting the number of batches still rescales the rest.
+  const fillFrom = (run: Run) => {
+    const r = recipes.find((x) => x.id === run.recipe_id) ?? null;
+    const b = Number(run.batches) || 1;
+    setRecipeId(r?.id ?? '');
+    setOutputId(run.output_product_id);
+    setDate(run.production_date);
+    setBatches(String(b));
+    setOutUnit({ name: run.output_unit || itemById.get(run.output_product_id)?.uom || 'unit', factor: run.output_factor });
+    setOutQty(String(fromBase(run.output_qty, run.output_factor)));
+    setOutEdited(!r || round4(r.batch_yield * b) !== round4(run.output_qty));
+    setWarehouse(run.warehouse_id ?? WAREHOUSE_AUTO);
+    setRows(run.production_run_inputs.map((i) => ({
+      key: nextKey(), product_id: i.product_id,
+      unit_name: i.unit_name || itemById.get(i.product_id)?.uom || 'unit', factor: i.factor,
+      standardBase: r ? i.standard_qty : null,
+      actual: String(fromBase(i.actual_qty, i.factor)),
+      edited: i.standard_qty === null || i.standard_qty !== i.actual_qty,
+    })));
+    setCosts(run.production_run_costs.map((c) => ({
+      key: nextKey(), description: c.description, amount: String(c.amount),
+      edited: !r?.recipe_costs.some((x) => x.description === c.description && Math.round(x.amount * b * 100) === Math.round(c.amount * 100)),
+    })));
+    setNotes(run.notes ?? '');
+    setDirty(false);
+  };
+
   useEffect(() => {
     if (!open) return;
+    if (editRun) { fillFrom(editRun); return; }
     setDate(today()); setBatches('1'); setOutEdited(false); setWarehouse(WAREHOUSE_AUTO); setNotes('');
     const r = recipes.find((x) => x.id === initialRecipeId) ?? null;
     if (r) {
@@ -116,14 +148,14 @@ export default function RecordProductionSheet({ open, onOpenChange, items, recip
     }
     setDirty(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, initialRecipeId]);
+  }, [open, initialRecipeId, editRun]);
 
   const recipeOptions = useMemo<SelectOption[]>(() => recipes
-    .filter((r) => r.is_active)
+    .filter((r) => r.is_active || r.id === editRun?.recipe_id)
     .map((r) => {
       const o = itemById.get(r.output_product_id);
       return { value: r.id, label: r.name, hint: o ? `makes ${fmtQty(r.batch_yield / r.yield_factor)} ${r.yield_unit || o.uom} of ${o.name}` : undefined };
-    }), [recipes, itemById]);
+    }), [recipes, itemById, editRun]);
   const outputOptions = useMemo<SelectOption[]>(() => items
     .filter((i) => isProduced(i.item_class))
     .map((i) => ({ value: i.id, label: i.name, hint: `${fmtQty(i.stock)} ${i.uom} in stock` })), [items]);
@@ -153,7 +185,7 @@ export default function RecordProductionSheet({ open, onOpenChange, items, recip
     submitting.current = true;
     setSaving(true);
     try {
-      const id = await submitProductionRun({
+      const payload: RunPayload = {
         recipe_id: recipe?.id ?? null,
         output_product_id: output.id,
         production_date: date,
@@ -173,14 +205,15 @@ export default function RecordProductionSheet({ open, onOpenChange, items, recip
         costs: costs
           .filter((c) => Number(c.amount) > 0)
           .map((c) => ({ description: c.description.trim() || 'Production expense', amount: Number(c.amount) })),
-      });
+      };
+      const id = editRun ? await updateProductionRun(editRun.id, payload) : await submitProductionRun(payload);
       // It is saved: close first, so it cannot be sent a second time.
       setDirty(false);
       onOpenChange(false);
-      toast({ title: 'Production recorded', description: 'It has gone for approval. Stock moves once it is approved.' });
+      toast({ title: editRun ? 'Changes saved' : 'Production recorded', description: editRun ? 'It is still waiting for approval.' : 'It has gone for approval. Stock moves once it is approved.' });
       onSaved(id);
     } catch (e) {
-      toast({ title: 'Could not record production', description: (e as Error).message, variant: 'destructive' });
+      toast({ title: editRun ? 'Could not save the changes' : 'Could not record production', description: (e as Error).message, variant: 'destructive' });
     } finally {
       submitting.current = false;
       setSaving(false);
@@ -195,7 +228,7 @@ export default function RecordProductionSheet({ open, onOpenChange, items, recip
       onOpenChange={onOpenChange}
       dirty={dirty}
       size="wide"
-      title="Record production"
+      title={editRun ? `Edit ${editRun.run_number}` : 'Record production'}
       description="What was made and what went into it. It goes to an approver before stock moves."
       footer={
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -215,7 +248,7 @@ export default function RecordProductionSheet({ open, onOpenChange, items, recip
           <div className="flex w-full gap-2.5 sm:w-auto">
             <Button variant="outline" className="flex-1 sm:flex-none" onClick={() => onOpenChange(false)}>Cancel</Button>
             <Button className="flex-[2] sm:flex-none" onClick={submit} disabled={saving}>
-              {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Send for approval
+              {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}{editRun ? 'Save changes' : 'Send for approval'}
             </Button>
           </div>
         </div>

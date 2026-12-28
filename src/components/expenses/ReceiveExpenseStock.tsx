@@ -1,6 +1,8 @@
+import { useMemo } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useInventorySettings } from '@/hooks/useInventorySettings';
+import { useSaleSkus } from '@/hooks/useSaleSkus';
 import RecordStockSheet, { type StockItem } from '@/components/inventory/RecordStockSheet';
 
 // "Receive into stock" for a purchase that was entered as an expense.
@@ -33,7 +35,8 @@ export default function ReceiveExpenseStock({ expense, onClose }: {
 }) {
   const qc = useQueryClient();
   const { settings } = useInventorySettings();
-  const { data: skus = [] } = useQuery<StockItem[]>({
+  const saleSkus = useSaleSkus(!!expense);
+  const { data: allSkus } = useQuery<StockItem[]>({
     queryKey: ['skus-for-stock-in'],
     enabled: !!expense,
     queryFn: async () => {
@@ -43,6 +46,9 @@ export default function ReceiveExpenseStock({ expense, onClose }: {
       return (data ?? []) as unknown as StockItem[];
     },
   });
+
+  // An expense buys raw materials and supplies, never items on the selling list.
+  const skus = useMemo(() => (allSkus ?? []).filter((s) => !saleSkus.has(s.id)), [allSkus, saleSkus]);
 
   const paid = expense
     ? (expense.amount_minor != null ? Number(expense.amount_minor) / 100 : Number(expense.amount) || 0)

@@ -2,7 +2,7 @@
 // hasPermission callers should use Module/Action types so typos become compile errors.
 
 export const MODULES = [
-  'inventory', 'production', 'sales', 'invoices', 'finance', 'budgets', 'reports',
+  'inventory', 'production', 'yaji', 'sales', 'invoices', 'finance', 'budgets', 'reports',
 ] as const;
 
 export type Module = typeof MODULES[number];

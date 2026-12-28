@@ -12,7 +12,7 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
-  Plus, Package, Search, Edit2, Archive, ArchiveRestore, ShoppingCart, ArrowRightLeft, ClipboardCheck,
+  Plus, Package, Search, Edit2, Archive, ArchiveRestore, Factory, ShoppingCart, ArrowRightLeft, ClipboardCheck,
   History, LineChart, MoreHorizontal, ClipboardList, Settings2, AlertTriangle, CalendarDays, Download, Ruler,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -48,6 +48,7 @@ import {
 } from "@/components/inventory/ItemUnits";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { todayLagos, addDays, formatDate } from "@/lib/dates";
+import { useSaleSkus } from "@/hooks/useSaleSkus";
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 interface SKU {
@@ -218,6 +219,7 @@ export default function Inventory() {
     },
   });
 
+  const saleSkus = useSaleSkus();
   const skus = inventoryData?.skus ?? EMPTY_SKUS;
   const transactions = inventoryData?.transactions ?? EMPTY_TRANSACTIONS;
   const stockTakes = inventoryData?.stockTakes ?? EMPTY_STOCK_TAKES;
@@ -423,7 +425,8 @@ export default function Inventory() {
   };
 
   // Restock: open Record stock on "Received", prefilled to bring the item back
-  // comfortably above its reorder level.
+  // comfortably above its reorder level. A selling item opens on its waiting
+  // production batches instead.
   const handleReorder = (sku: SKU) => setRecord({
     mode: "in",
     sku_id: sku.id,
@@ -587,7 +590,9 @@ export default function Inventory() {
           <div className="flex gap-2 md:justify-end" onClick={(e) => e.stopPropagation()}>
             {needs && canRecord && (
               <Button size="sm" variant="outline" className="flex-1 md:flex-none" onClick={() => handleReorder(sku)}>
-                <ShoppingCart className="mr-1.5 h-3.5 w-3.5" />Restock
+                {saleSkus.has(sku.id)
+                  ? <><Factory className="mr-1.5 h-3.5 w-3.5" />From production</>
+                  : <><ShoppingCart className="mr-1.5 h-3.5 w-3.5" />Restock</>}
               </Button>
             )}
             <DropdownMenu>
@@ -605,7 +610,7 @@ export default function Inventory() {
                     <ArrowRightLeft className="mr-2 h-3.5 w-3.5" />Record stock
                   </DropdownMenuItem>
                 )}
-                {!sku.is_archived && canOrder && (
+                {!sku.is_archived && canOrder && !saleSkus.has(sku.id) && (
                   <DropdownMenuItem onClick={() => handleOrderViaLPO(sku)}>
                     <ClipboardList className="mr-2 h-3.5 w-3.5" />Order via LPO
                   </DropdownMenuItem>
@@ -899,7 +904,7 @@ export default function Inventory() {
 
       <RecordStockSheet
         open={!!record} onOpenChange={(o) => { if (!o) setRecord(null); }}
-        skus={skus} allowNegative={invSettings.allow_negative_stock} prefill={record} onDone={fetchData}
+        skus={skus} allowNegative={invSettings.allow_negative_stock} prefill={record} saleSkus={saleSkus} onDone={fetchData}
       />
       <InventoryDailyReport open={showDaily} onOpenChange={setShowDaily} />
 

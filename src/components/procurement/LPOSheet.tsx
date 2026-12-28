@@ -36,6 +36,8 @@ import { generateLPOPDF, getStoredCompany, saveCompanyDetails, CompanyDetails } 
 // ─── Types ────────────────────────────────────────────────────────────────────
 import { useItemUnits, type ItemUnitInfo } from '@/hooks/useItemUnits';
 import { factorOf, fmtQty, normaliseUnit } from '@/lib/units';
+import { isForSale, lineIsForSale, type ItemRef } from '@/lib/procurementItems';
+import { addLpoItems, replaceLpoItems } from '@/lib/lpoSave';
 
 const NO_UNITS = new Map<string, ItemUnitInfo>();
 
@@ -152,20 +154,26 @@ const defaultForm = () => ({
 
 // ─── Quick-create SKU dialog ──────────────────────────────────────────────────
 function QuickCreateProductDialog({
-  open, onOpenChange, onCreated,
+  open, onOpenChange, onCreated, products,
 }: {
   open: boolean;
+  /** Every item, so a selling item is not created a second time as a purchase. */
+  products: ItemRef[];
   onOpenChange: (v: boolean) => void;
   onCreated: (product: { id: string; name: string; uom: string; price: number }) => void;
 }) {
   const { user } = useAuth();
   const { toast } = useToast();
-  const [form, setForm] = useState({ name: '', uom: 'kg', price: '', item_type: 'non_sellable' });
+  const [form, setForm] = useState({ name: '', uom: 'kg', price: '' });
   const [saving, setSaving] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.name.trim()) return;
+    if (lineIsForSale({ item_name: form.name }, products)) {
+      toast({ title: `${form.name.trim()} is on the selling list`, description: 'Selling items are made here, not bought. Order the raw materials for it instead.', variant: 'destructive' });
+      return;
+    }
     setSaving(true);
     try {
       const { data, error } = await (supabase as any).from('products').insert({
@@ -175,7 +183,8 @@ function QuickCreateProductDialog({
         // Procurement items: the entered price is what we pay — it is the cost
         // used for inventory valuation and COGS.
         cost_price: form.price ? parseFloat(form.price) : 0,
-        item_type: form.item_type,
+        // Bought, so never on the selling list.
+        item_type: 'non_sellable',
         // Placed from the item's name by the database (Proteins, Fresh Produce …).
         category: 'Procurement',
         created_by: user?.id,
@@ -185,7 +194,7 @@ function QuickCreateProductDialog({
       toast({ title: 'Item created', description: `"${data.name}" added to inventory` });
       onCreated(data);
       onOpenChange(false);
-      setForm({ name: '', uom: 'kg', price: '', item_type: 'non_sellable' });
+      setForm({ name: '', uom: 'kg', price: '' });
     } catch (err: any) {
       toast({ title: 'Error', description: err.message, variant: 'destructive' });
     } finally {
@@ -217,16 +226,6 @@ function QuickCreateProductDialog({
               <Input type="number" min="0" step="0.01" value={form.price} onChange={e => setForm(f => ({ ...f, price: e.target.value }))} placeholder="0.00" />
             </div>
           </div>
-          <div className="space-y-1.5">
-            <Label>Item Type</Label>
-            <Select value={form.item_type} onValueChange={v => setForm(f => ({ ...f, item_type: v }))}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="non_sellable">Non-sellable (supply / raw material)</SelectItem>
-                <SelectItem value="sellable">Sellable (invoiceable)</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>Cancel</Button>
             <Button type="submit" disabled={saving}>{saving ? 'Creating…' : 'Create Item'}</Button>
@@ -249,10 +248,15 @@ function ProductCombobox({
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
 
-  const filtered = useMemo(() =>
-    products.filter(p => p.name.toLowerCase().includes(query.toLowerCase())).slice(0, 12),
-    [products, query],
-  );
+  // Items on the selling list are made here, never bought, so they are not offered.
+  const { filtered, hiddenSelling } = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const matches = products.filter(p => p.name.toLowerCase().includes(q));
+    return {
+      filtered: matches.filter(p => !isForSale(p.item_type)).slice(0, 12),
+      hiddenSelling: q ? matches.filter(p => isForSale(p.item_type)).length : 0,
+    };
+  }, [products, query]);
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -274,6 +278,11 @@ function ProductCombobox({
             onValueChange={setQuery}
           />
           <CommandList>
+            {hiddenSelling > 0 && (
+              <p className="px-3 pt-2 text-xs text-muted-foreground">
+                {hiddenSelling === 1 ? '1 match is' : `${hiddenSelling} matches are`} on the selling list and can't be ordered.
+              </p>
+            )}
             <CommandEmpty>
               <div className="py-2 px-3 text-sm text-muted-foreground">No items found.</div>
             </CommandEmpty>
@@ -294,7 +303,6 @@ function ProductCombobox({
                     <p className="text-xs text-muted-foreground">
                       {p.uom ?? 'unit'}
                       {p.price ? ` · ₦${Number(p.price).toLocaleString()}` : ''}
-                      {p.item_type === 'non_sellable' ? ' · non-sellable' : ''}
                     </p>
                   </div>
                 </CommandItem>
@@ -552,6 +560,10 @@ export default function LPOSheet({ mode, lpo, templateLPO, sourceRequest, open, 
     }));
   };
 
+  // Lines copied from an old order, a stock request or a reorder can still name
+  // an item on the selling list. They are pointed out, never dropped silently.
+  const sellingLines = new Set(lines.filter(l => lineIsForSale(l, products)).map(l => l._key));
+
   const totalAmount = lines.reduce((s, l) => s + l.total_price, 0);
 
   const f = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
@@ -566,6 +578,18 @@ export default function LPOSheet({ mode, lpo, templateLPO, sourceRequest, open, 
     }
     if (lines.some(l => !l.item_name.trim())) {
       toast({ title: 'All item rows must have a name', variant: 'destructive' });
+      return;
+    }
+    if (lines.length === 0) {
+      toast({ title: 'Add at least one item', variant: 'destructive' });
+      return;
+    }
+    if (sellingLines.size > 0) {
+      toast({
+        title: 'Some items are on the selling list',
+        description: `${lines.filter(l => sellingLines.has(l._key)).map(l => l.item_name).join(', ')}: remove or replace before saving.`,
+        variant: 'destructive',
+      });
       return;
     }
     setSaving(true);
@@ -613,20 +637,11 @@ export default function LPOSheet({ mode, lpo, templateLPO, sourceRequest, open, 
           unit_price: l.unit_price,
           total_price: l.total_price,
         }));
-        const { error: itemsErr } = await (supabase as any).from('lpo_items').insert(itemsPayload);
-        if (itemsErr) throw itemsErr;
+        await addLpoItems(supabase, created.id, itemsPayload);
 
         toast({ title: 'LPO created', description: `${lpoNumber} is in draft` });
       } else {
         // edit
-        const { error: updErr } = await (supabase as any)
-          .from('lpos')
-          .update(lpoPayload)
-          .eq('id', lpo!.id);
-        if (updErr) throw updErr;
-
-        // replace items
-        await (supabase as any).from('lpo_items').delete().eq('lpo_id', lpo!.id);
         const itemsPayload = lines.map(l => ({
           lpo_id: lpo!.id,
           item_name: l.item_name,
@@ -638,7 +653,8 @@ export default function LPOSheet({ mode, lpo, templateLPO, sourceRequest, open, 
           unit_price: l.unit_price,
           total_price: l.total_price,
         }));
-        await (supabase as any).from('lpo_items').insert(itemsPayload);
+        await replaceLpoItems(supabase, lpo!.id, itemsPayload, () =>
+          (supabase as any).from('lpos').update(lpoPayload).eq('id', lpo!.id));
         toast({ title: 'LPO updated' });
       }
 
@@ -890,6 +906,12 @@ export default function LPOSheet({ mode, lpo, templateLPO, sourceRequest, open, 
                           )}
                         </div>
 
+                        {isEditable && sellingLines.has(line._key) && (
+                          <p role="alert" className="ml-0 text-xs text-destructive sm:ml-7">
+                            {line.item_name} is on the selling list, so it can't be ordered. Remove it or choose a raw material.
+                          </p>
+                        )}
+
                         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 ml-0 sm:ml-7">
                           <div>
                             <Label className="text-xs">Qty</Label>
@@ -1047,6 +1069,7 @@ export default function LPOSheet({ mode, lpo, templateLPO, sourceRequest, open, 
       <QuickCreateProductDialog
         open={showCreateSKU}
         onOpenChange={setShowCreateSKU}
+        products={products}
         onCreated={() => {
           qc.invalidateQueries({ queryKey: ['products-for-lpo'] });
         }}

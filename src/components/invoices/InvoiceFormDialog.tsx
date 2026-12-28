@@ -877,8 +877,8 @@ export default function InvoiceFormDialog({ open, onOpenChange, editingInvoice, 
                       <span className="font-normal"> · VAT applies; the document discount does not</span>
                     </p>
                   )}
-                  {/* Product picker (daily_sales only) */}
-                  {!isEvent && item.line_type === "item" && products.length > 0 && (
+                  {/* Product picker. On an event invoice too: bottles sold at an event leave stock. */}
+                  {item.line_type === "item" && products.length > 0 && (
                     <div className="space-y-1">
                       <Label className="text-xs text-muted-foreground">Pick from inventory (optional)</Label>
                       <Select

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { landingOf, locate, visibleWorkspaces, WORKSPACES, type NavAccess } from './navigation';
+import { canYaji, landingOf, locate, visibleWorkspaces, WORKSPACES, type NavAccess } from './navigation';
 import { leaveUsage } from '@/lib/leave';
 
 const as = (role: 'admin' | 'manager' | 'hr' | 'employee', modules: string[] = [], features: string[] = []): NavAccess => ({
@@ -30,6 +30,22 @@ describe('navigation', () => {
     const a = as('employee', ['invoices']);
     expect(landingOf(ws('finance'), a)).toBe('/business/invoices');
     expect(landingOf(ws('finance'), as('employee'))).toBeNull();
+  });
+
+  it('shows Yaji to people with Yaji or Production access, and keeps Production from Yaji-only staff', () => {
+    const sees = (a: NavAccess, to: string) => ws('operations').tabs.some((t) => t.to === to && t.show(a));
+    expect(sees(as('employee', ['yaji']), '/business/yaji')).toBe(true);
+    expect(sees(as('employee', ['yaji']), '/business/production')).toBe(false);
+    expect(sees(as('employee', ['production']), '/business/yaji')).toBe(true);
+    expect(sees(as('employee', ['inventory']), '/business/yaji')).toBe(false);
+  });
+
+  it('asks the new roles for yaji.approve when they decide', () => {
+    const asked: string[] = [];
+    const can = (r: string, x: string) => { asked.push(`${r}.${x}`); return r === 'yaji' && x === 'approve'; };
+    expect(canYaji({ can, hasPermission: () => false }, 'update')).toBe(true);
+    expect(canYaji({ can, hasPermission: () => true }, 'create')).toBe(false);
+    expect(asked).toEqual(['yaji.approve', 'yaji.create', 'production.create']);
   });
 
   it('files the staff portal leave tab under People for admins and Me for staff', () => {

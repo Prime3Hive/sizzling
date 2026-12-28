@@ -45,6 +45,7 @@ describe('＋ New sheet', () => {
     expect(tos(createActions(as('hr', [], ['mark_attendance'])).team)).toEqual(['/attendance']);
     expect(tos(createActions(as('employee', ['invoices', 'sales'])).team))
       .toEqual(['/business/invoices?new=1', '/business/payments?new=1']);
+    expect(tos(createActions(as('employee', ['yaji'])).team)).toEqual(['/business/yaji?new=1']);
     expect(tos(createActions(as('admin')).team))
       .toEqual(['/attendance', '/business/production?new=1', '/business/invoices?new=1', '/business/payments?new=1']);
   });

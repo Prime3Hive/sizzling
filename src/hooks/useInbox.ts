@@ -27,6 +27,7 @@ import { useRoles } from '@/hooks/useRoles';
 import { formatNairaCompact } from '@/lib/currency';
 import { formatMinor } from '@/lib/money';
 import { weekDays } from '@/lib/attendance';
+import { canYaji } from '@/components/shell/navigation';
 import { approveProductionRun, describeInPacks, fmtQty, rejectProductionRun, unitsFor } from '@/lib/production';
 
 const db = supabase as any;
@@ -90,9 +91,12 @@ export function useInbox() {
     leave: allowed('leave', 'approve', isAdmin) || (access.mode === 'roles' && access.head_of.length > 0),
     attendance: canFeature('approve_attendance'),
     inventory: allowed('stock_request', 'approve', isAdmin || isManager),
-    production: allowed('production', 'approve', hasPermission('production', 'update')),
+    // Row security limits someone with Yaji access alone to Yaji batches.
+    production: canYaji({ can: allowed, hasPermission }, 'update'),
     signup: allowed('user', 'approve', canFeature('approve_roles')) || allowed('user', 'configure', canFeature('approve_roles')),
   };
+  // Someone with Yaji access alone cannot open the Production page.
+  const productionHref = allowed('production', 'view', hasPermission('production', 'view')) ? '/business/production' : '/business/yaji';
   const canApproveAnything = Object.values(can).some(Boolean);
 
   // Names: expenses, stock requests and sign-ups only carry a user id.
@@ -326,7 +330,7 @@ export function useInbox() {
           ...(expenses > 0 ? [{ label: 'Production expenses', value: formatNairaCompact(expenses) }] : []),
           { label: 'On approval', value: 'Materials leave stock, the batch enters stock, and the cost posts to the ledger' },
         ],
-        href: '/business/production',
+        href: productionHref,
         canReject: true, approveLabel: 'Approve into stock',
       });
     }
@@ -351,7 +355,7 @@ export function useInbox() {
 
     return items.sort((a, b) => (b.at ?? '').localeCompare(a.at ?? ''));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [expensesQ.data, leaveQ.data, attendanceQ.data, inventoryQ.data, productionQ.data, signupQ.data, names]);
+  }, [expensesQ.data, leaveQ.data, attendanceQ.data, inventoryQ.data, productionQ.data, signupQ.data, names, productionHref]);
 
   // ── My own requests ────────────────────────────────────────────────────────
 
@@ -441,11 +445,11 @@ export function useInbox() {
         at: r.recorded_at, amount: r.run_number,
         detail: r.decision_note ? `Note: ${r.decision_note}` : null,
         fields: [],
-        href: '/business/production', canReject: false, approveLabel: '', status,
+        href: productionHref, canReject: false, approveLabel: '', status,
       });
     }
     return items.sort((a, b) => (b.at ?? '').localeCompare(a.at ?? ''));
-  }, [mineQ.data, user?.id]);
+  }, [mineQ.data, user?.id, productionHref]);
 
   // ── Decisions ──────────────────────────────────────────────────────────────
 

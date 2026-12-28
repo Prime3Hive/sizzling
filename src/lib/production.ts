@@ -145,7 +145,7 @@ export function daysToExpiry(expiresOn: string | null | undefined, today = new D
 
 // ── Database calls ───────────────────────────────────────────────────────────
 
-const rpc = async <T>(fn: string, args: Record<string, unknown>): Promise<T> => {
+export const rpc = async <T>(fn: string, args: Record<string, unknown>): Promise<T> => {
   const { data, error } = await db.rpc(fn, args);
   if (error) throw new Error(error.message);
   return data as T;
@@ -166,6 +166,9 @@ export interface RunPayload {
 }
 
 export const submitProductionRun = (run: RunPayload) => rpc<string>('submit_production_run', { p_run: run });
+/** Correct a batch that is still waiting for approval (its recorder, or an admin). */
+export const updateProductionRun = (id: string, run: RunPayload) =>
+  rpc<string>('update_production_run', { p_run_id: id, p_run: run });
 export const approveProductionRun = (id: string, note?: string) =>
   rpc<number>('approve_production_run', { p_run_id: id, p_note: note ?? null });
 export const rejectProductionRun = (id: string, note?: string) =>

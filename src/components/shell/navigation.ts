@@ -55,6 +55,15 @@ export interface Workspace {
 export const can = (a: NavAccess, resource: string, action: string, legacy: boolean, all = false): boolean =>
   a.can ? a.can(resource, action, legacy, all) : legacy;
 
+/** Yaji access, or production access, which covers every line (as fn_yaji_can does in the database). */
+export function canYaji(a: Pick<NavAccess, 'can' | 'hasPermission'>, action: 'view' | 'create' | 'update'): boolean {
+  const key = action === 'update' ? 'approve' : action;
+  return (['yaji', 'production'] as const).some((m) => {
+    const legacy = a.hasPermission(m, action);
+    return a.can ? a.can(m, key, legacy) : legacy;
+  });
+}
+
 const approved = (a: NavAccess) => !a.isPending && (a.isAdmin || a.isManager || a.isHR || a.isEmployee);
 
 export const WORKSPACES: Workspace[] = [
@@ -127,6 +136,8 @@ export const WORKSPACES: Workspace[] = [
         show: (a) => can(a, 'item', 'view', a.hasPermission('inventory', 'view')) },
       { label: 'Production', to: '/business/production', keywords: 'produce batch recipe lot manufacture snacks sauce',
         show: (a) => can(a, 'production', 'view', a.hasPermission('production', 'view')) },
+      { label: 'Yaji', to: '/business/yaji', keywords: 'yaji beef garlic daddawa danwake spice batch bottle',
+        show: (a) => canYaji(a, 'view') },
       { label: 'Stock requests', to: '/business/inventory-requests', keywords: 'request items',
         show: (a) => approved(a) },
       { label: 'Procurement', to: '/procurement', keywords: 'purchase orders lpo suppliers',

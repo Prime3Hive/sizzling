@@ -59,6 +59,7 @@ const Inventory         = lazy(() => import("./pages/business/Inventory"));
 const InventoryRequests = lazy(() => import("./pages/business/InventoryRequests"));
 const InventoryItem     = lazy(() => import("./pages/business/InventoryItem"));
 const Production        = lazy(() => import("./pages/business/Production"));
+const Yaji              = lazy(() => import("./pages/business/Yaji"));
 const Payments          = lazy(() => import("./pages/business/Payments"));
 const BankReconciliation = lazy(() => import("./pages/business/BankReconciliation"));
 const Analytics         = lazy(() => import("./pages/business/Analytics"));
@@ -276,6 +277,11 @@ const App = () => (
                 <Route path="business/production" element={
                   <Can permission="production.view" module="production" redirect="/dashboard">
                     <Production />
+                  </Can>
+                } />
+                <Route path="business/yaji" element={
+                  <Can permission={["yaji.view", "production.view"]} module="yaji" legacyAlso="production" redirect="/dashboard">
+                    <Yaji />
                   </Can>
                 } />
                 {/* SKU Catalog consolidated into the single Inventory module */}

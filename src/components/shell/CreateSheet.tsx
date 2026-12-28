@@ -8,7 +8,7 @@ import {
 } from 'lucide-react';
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
 import { cn } from '@/lib/utils';
-import type { NavAccess } from './navigation';
+import { canYaji, type NavAccess } from './navigation';
 
 interface Action {
   to: string;
@@ -47,6 +47,9 @@ export function createActions(a: NavAccess): { mine: Action[]; team: Action[] } 
   }
   if (a.hasPermission('production', 'view') && a.hasPermission('production', 'create')) {
     team.push({ to: '/business/production?new=1', label: 'Record production', sub: '', icon: Factory, tone: '' });
+  } else if (canYaji(a, 'view') && canYaji(a, 'create')) {
+    // Production access covers Yaji, so only someone without it needs this one.
+    team.push({ to: '/business/yaji?new=1', label: 'Record a Yaji batch', sub: '', icon: Factory, tone: '' });
   }
   if (a.hasPermission('invoices', 'create')) {
     team.push({ to: '/business/invoices?new=1', label: 'Invoice a customer', sub: '', icon: ReceiptText, tone: '' });

@@ -14,6 +14,11 @@ export interface ProdItem {
   item_class: ItemClass;
   lot_code: string | null;
   shelf_life_days: number | null;
+  /** 'yaji', or null for everything else. */
+  product_line: string | null;
+  for_sale: boolean;
+  /** Selling price per stock unit. */
+  price: number;
   cost: number;
   stock: number;
   units: PackUnit[];
@@ -81,30 +86,48 @@ const num = (v: unknown) => Number(v ?? 0) || 0;
 
 export const PRODUCTION_KEYS = [['production'], ['inbox'], ['inventory-data'], ['inventory-item'], ['products-for-movement']];
 
-export function useProductionData(enabled = true) {
+const ITEM_COLUMNS = 'id, sku_id, name, uom, category, item_class, item_type, lot_code, shelf_life_days, price, cost_price';
+
+/** Every item, and whether the database can already mark a product line. */
+async function loadItems() {
+  const withLine = await db.from('products').select(`${ITEM_COLUMNS}, product_line`).order('name');
+  // 42703: the column arrives with migration 20261228200000.
+  if (withLine.error?.code === '42703') {
+    return { res: await db.from('products').select(ITEM_COLUMNS).order('name'), lineReady: false };
+  }
+  return { res: withLine, lineReady: true };
+}
+
+/** With a line, only that line's recipes, batches and lots are read. Items are always all of them. */
+export function useProductionData(line?: 'yaji') {
   const qc = useQueryClient();
 
   const q = useQuery({
-    queryKey: ['production'],
-    enabled,
+    queryKey: ['production', line ?? 'all'],
     queryFn: async () => {
-      const [prodRes, invRes, unitRes, recipeRes, runRes, lotRes, whRes, nameRes] = await Promise.all([
-        db.from('products')
-          .select('id, sku_id, name, uom, category, item_class, lot_code, shelf_life_days, cost_price')
-          .order('name'),
+      const itemsPromise = loadItems();
+      let outputs: string[] | null = null;
+      if (line) {
+        const { res, lineReady } = await itemsPromise;
+        if (res.error) throw res.error;
+        outputs = lineReady ? res.data.filter((p: any) => p.product_line === line).map((p: any) => p.id) : [];
+      }
+      const only = (query: any, column: string) => (outputs ? query.in(column, outputs) : query);
+      const [{ res: prodRes, lineReady }, invRes, unitRes, recipeRes, runRes, lotRes, whRes, nameRes] = await Promise.all([
+        itemsPromise,
         // Not embedded in the products query: `inventory` has two foreign keys
         // to `products`, so the embed is ambiguous (HTTP 300).
         db.from('inventory').select('product_id, quantity').limit(10000),
         db.from('product_units').select('product_id, unit_name, factor'),
-        db.from('recipes')
-          .select('*, recipe_lines(id, product_id, quantity, unit_name, factor, sort_order), recipe_costs(id, description, amount, sort_order)')
+        only(db.from('recipes')
+          .select('*, recipe_lines(id, product_id, quantity, unit_name, factor, sort_order), recipe_costs(id, description, amount, sort_order)'), 'output_product_id')
           .order('name'),
-        db.from('production_runs')
-          .select('*, production_run_inputs(*), production_run_costs(*)')
+        only(db.from('production_runs')
+          .select('*, production_run_inputs(*), production_run_costs(*)'), 'output_product_id')
           .order('production_date', { ascending: false })
           .order('recorded_at', { ascending: false })
           .limit(300),
-        db.from('stock_lots').select('*').neq('status', 'void')
+        only(db.from('stock_lots').select('*').neq('status', 'void'), 'product_id')
           .order('produced_on', { ascending: false }).limit(500),
         db.from('warehouses').select('id, name').order('created_at'),
         supabase.from('profiles').select('user_id, full_name'),
@@ -125,6 +148,9 @@ export function useProductionData(enabled = true) {
         id: p.id, sku_id: p.sku_id, name: p.name, uom: p.uom || 'unit', category: p.category,
         item_class: (p.item_class ?? 'raw_material') as ItemClass,
         lot_code: p.lot_code, shelf_life_days: p.shelf_life_days,
+        product_line: p.product_line ?? null,
+        for_sale: (p.item_type ?? 'sellable') === 'sellable',
+        price: num(p.price),
         cost: num(p.cost_price),
         stock: onHand.get(p.id) ?? 0,
         units: unitsFor(p.uom, packs.get(p.id) ?? []),
@@ -153,6 +179,7 @@ export function useProductionData(enabled = true) {
       }));
 
       return {
+        lineReady,
         items,
         recipes,
         runs,
@@ -171,6 +198,8 @@ export function useProductionData(enabled = true) {
 
   return {
     ...q,
+    /** False until the Yaji migration is in. */
+    lineReady: data?.lineReady ?? false,
     items: data?.items ?? [],
     recipes: data?.recipes ?? [],
     runs: data?.runs ?? [],

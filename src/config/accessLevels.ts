@@ -56,6 +56,16 @@ export const MODULE_ACCESS: ModuleAccess[] = [
     ],
   },
   {
+    key: 'yaji', label: 'Yaji', description: 'Yaji raw materials, batches and stock only. Production access already covers it',
+    levels: [
+      none,
+      see('Look at Yaji stock, batches and recipes'),
+      { key: 'record', label: 'Record', hint: 'Record and correct Yaji batches for someone to approve', flags: f(true, true) },
+      { key: 'approve', label: 'Approve', hint: 'Approve Yaji batches, manage recipes and see Yaji profit', flags: f(true, false, true) },
+      { key: 'both', label: 'Record and approve', hint: 'Both; they still can’t approve their own batches', flags: f(true, true, true) },
+    ],
+  },
+  {
     key: 'sales', label: 'Sales & payments', description: 'Sales takings and payments received',
     levels: [
       none,

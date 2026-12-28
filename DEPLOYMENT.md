@@ -152,6 +152,34 @@ Order of work:
 
 What the new roles do not yet do is listed at the top of `20261227100000_role_model.sql` under "Known limits".
 
+### Purchase orders: nothing from the selling list (28 Dec 2026)
+
+Items on the selling list can no longer be put on a purchase order. The order matters:
+
+1. Run block 1 of `sql/M-15-item-type-check.sql`. It lists items that look wrongly marked. Agree the list, then correct them with block 2.
+2. Run `supabase/migrations/20261228100000_lpo_not_for_sale.sql`.
+3. Deploy the portal.
+
+If step 1 is skipped, a raw material still marked `sellable` disappears from purchase orders. Correct its `item_type` and it comes back. Orders already on file can still be received. Undo with `supabase/rollbacks/20261228100000_lpo_not_for_sale.down.sql`.
+
+### Receiving stock: selling items come from production (28 Dec 2026)
+
+Run `supabase/migrations/20261228400000_receive_from_production.sql` after the three Yaji-day migrations below, and only once the item check above is done. The database then refuses a selling item recorded as bought. On Inventory > Record stock > Received, those items are under **From production**, where a waiting batch is received into stock. An item has to be set up as a finished good on Production > Items before a batch of it can be recorded. Goods on a purchase order already on file can still be received. Undo with `supabase/rollbacks/20261228400000_receive_from_production.down.sql`.
+
+### Yaji inventory (28 Dec 2026)
+
+Yaji has its own page, Operations > Yaji: stock, raw materials, batches, recipes and finance. It uses the production module underneath.
+
+1. Run the migrations in file-name order. If the access migrations of 26 and 27 December are going in, they come first. Then `20261228100000_lpo_not_for_sale.sql` (see above), `20261228200000_yaji_inventory.sql` and `20261228300000_no_permission_is_false.sql`.
+2. Deploy the portal.
+3. An admin opens Operations > Yaji and presses **Set up the products**. This creates Beef, Garlic, Daddawa and Danwake Yaji in 250 g bottles at ₦8,000, or takes over products that already have those names and sets their price to ₦8,000. The message says what happened to each.
+4. Give access: **Yaji · Record** to the person who runs it and **Yaji · Approve** to someone else. Nobody but an admin can approve a batch they recorded. Under the new roles, the add-on role is **Yaji keeper**, and the Operations Manager approves.
+5. Add the raw materials, bring their stock in, and write one recipe per product. Someone with Approve writes the recipes.
+
+An invoice for Yaji is refused until bottles have been produced and approved. Undo with `supabase/rollbacks/20261228200000_yaji_inventory.down.sql`.
+
+`20261228300000_no_permission_is_false.sql` is a security fix for the new roles, not only for Yaji. Without it, any signed-in staff member could read the finance reports once the portal is switched to the new roles. Run it before that switch, and again if `20261227100000_role_model.sql` is ever re-run.
+
 ### Content-Security-Policy
 
 `vercel.json` sends a Content-Security-Policy header. It names the Supabase project host (`kqnqzyklwfrhtywimsjm.supabase.co`). If `VITE_SUPABASE_URL` ever points at a different project or a custom domain, change the host in `connect-src` and `img-src` in `vercel.json` to match, or every data request will be blocked. The same applies to any new outside service (analytics, maps, a font host): it must be added to the policy.

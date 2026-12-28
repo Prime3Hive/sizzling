@@ -11,7 +11,7 @@ const RESOURCE_LABEL: Record<string, string> = {
   bank_reconciliation: 'Bank reconciliation', period: 'Period close', accounts_setup: 'Chart of accounts and tax codes',
   financial_report: 'Financial reports', item: 'Items and recipes', stock_request: 'Stock requests',
   goods_received: 'Goods received', stock_issue: 'Stock issue and usage', stock_count: 'Stock count',
-  stock_adjustment: 'Stock adjustments', production: 'Production runs', supplier: 'Suppliers',
+  stock_adjustment: 'Stock adjustments', production: 'Production runs', yaji: 'Yaji inventory', supplier: 'Suppliers',
   purchase_order: 'Purchase orders', stock_report: 'Stock reports', staff_record: 'Staff records',
   salary: 'Salary and bank details', leave: 'Leave', attendance: 'Attendance', payroll: 'Payroll',
   commission: 'Sales commission', complaint: 'Complaints', kpi: 'Performance (KPIs)', user: 'Users and roles',

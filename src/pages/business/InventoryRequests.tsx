@@ -30,6 +30,7 @@ import LPOSheet, { type SourceRequest } from "@/components/procurement/LPOSheet"
 import { formatNairaCompact } from "@/lib/currency";
 import { recordStockMovements } from "@/lib/stockMovements";
 import { todayLagos } from "@/lib/dates";
+import { useSaleSkus } from "@/hooks/useSaleSkus";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -212,6 +213,7 @@ export default function InventoryRequests() {
     staleTime: 5 * 60_000,
   });
 
+  const saleSkus = useSaleSkus();
   const skuOptions = useMemo<SelectOption[]>(
     () => skus.map(s => ({
       value: s.id,
@@ -224,7 +226,9 @@ export default function InventoryRequests() {
   // same thing twice — raise that line's quantity instead.
   const optionsForLine = (i: number) => {
     const taken = new Set(lineItems.filter((_, idx) => idx !== i).map(l => l.sku_id).filter(Boolean));
-    return skuOptions.filter(o => !taken.has(o.value));
+    // Selling items are made here, not bought. One already on an older request
+    // stays visible on its own line so the line does not look empty.
+    return skuOptions.filter(o => !taken.has(o.value) && (!saleSkus.has(o.value) || o.value === lineItems[i]?.sku_id));
   };
 
   const nameByUserId = useMemo(

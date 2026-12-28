@@ -14,6 +14,7 @@ import { recordStockMovements, type StockLine } from '@/lib/stockMovements';
 import { useItemUnits, type ItemUnitInfo } from '@/hooks/useItemUnits';
 import { costPerStockUnit, factorOf, fmtQty, normaliseUnit, toStock, unusualUsage } from '@/lib/units';
 import { todayLagos, addDays } from "@/lib/dates";
+import ReceiveFromProduction from './ReceiveFromProduction';
 
 // One place to record stock: what was used, what came in, and corrections.
 // Every mode goes through record_stock_movements, so the movement history and
@@ -52,10 +53,11 @@ interface Line { key: number; sku_id: string; quantity: string; unit: string }
 
 const MODES: { value: StockMode; label: string; hint: string; icon: React.ElementType }[] = [
   { value: 'usage', label: 'Used', hint: 'Taken out for cooking, events or sale', icon: ArrowUpFromLine },
-  { value: 'in', label: 'Received', hint: 'Bought or delivered, outside an LPO', icon: ArrowDownToLine },
+  { value: 'in', label: 'Received', hint: 'Bought outside an LPO, or made here', icon: ArrowDownToLine },
   { value: 'adjust', label: 'Correction', hint: 'Fix a count that is wrong', icon: SlidersHorizontal },
 ];
 
+const NO_SKUS = new Set<string>();
 const NO_UNITS = new Map<string, ItemUnitInfo>();
 
 let seq = 0;
@@ -65,12 +67,14 @@ const num = (s: string) => parseFloat(s) || 0;
 
 const selectCls = 'h-11 w-full min-w-0 rounded-md border border-input bg-background px-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
-export default function RecordStockSheet({ open, onOpenChange, skus, allowNegative, prefill, onDone }: {
+export default function RecordStockSheet({ open, onOpenChange, skus, allowNegative, prefill, saleSkus = NO_SKUS, onDone }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   skus: StockItem[];
   allowNegative: boolean;
   prefill?: StockPrefill | null;
+  /** Items on the selling list. They are received from production, never as bought. */
+  saleSkus?: Set<string>;
   onDone: () => void;
 }) {
   const { bySku: allUnitsBySku, ready: unitsReady, refetch: refetchUnits } = useItemUnits();
@@ -80,6 +84,9 @@ export default function RecordStockSheet({ open, onOpenChange, skus, allowNegati
 
   const [mode, setMode] = useState<StockMode>('usage');
   const { access } = useRoles();
+  // Where received stock came from: bought, or a batch made here.
+  const [source, setSource] = useState<'bought' | 'made'>('bought');
+  const [madeSku, setMadeSku] = useState('');
   const [lines, setLines] = useState<Line[]>([]);
   const [priceMode, setPriceMode] = useState<'unit' | 'total'>('unit');
   const [price, setPrice] = useState('');
@@ -111,7 +118,12 @@ export default function RecordStockSheet({ open, onOpenChange, skus, allowNegati
     wasOpen.current = true;
     const m = prefill?.mode ?? 'usage';
     setMode(m);
-    setLines([{
+    const isMade = m === 'in' && !!prefill?.sku_id && saleSkus.has(prefill.sku_id);
+    setSource(isMade ? 'made' : 'bought');
+    setMadeSku(isMade ? prefill!.sku_id! : '');
+    if (isMade) {
+      setLines([{ key: nextKey(), sku_id: '', quantity: '', unit: '' }]);
+    } else setLines([{
       key: nextKey(), sku_id: prefill?.sku_id ?? '',
       quantity: prefill?.quantity ? String(prefill.quantity) : '',
       // A prefilled quantity is in stock units (it comes from the reorder level).
@@ -138,11 +150,12 @@ export default function RecordStockSheet({ open, onOpenChange, skus, allowNegati
   // An item already on another line is left out: raise that line instead.
   const optionsFor = (i: number) => {
     const taken = new Set(lines.filter((_, j) => j !== i).map((l) => l.sku_id).filter(Boolean));
-    return options.filter((o) => !taken.has(o.value));
+    return options.filter((o) => !taken.has(o.value) && !(mode === 'in' && saleSkus.has(o.value)));
   };
 
   const touch = () => { setDirty(true); setConfirmedUnusual(false); };
   const setLine = (i: number, patch: Partial<Line>) => { setLines((p) => p.map((l, j) => (j === i ? { ...l, ...patch } : l))); touch(); };
+  const made = mode === 'in' && source === 'made';
   const multi = mode === 'usage';
   const incoming = mode === 'in' || (mode === 'adjust' && direction === 'up');
 
@@ -183,8 +196,13 @@ export default function RecordStockSheet({ open, onOpenChange, skus, allowNegati
 
   const switchMode = (m: StockMode, keepSku?: string) => {
     setMode(m);
+    const candidate = keepSku ?? lines[0]?.sku_id ?? '';
+    const fromProduction = m === 'in' && saleSkus.has(candidate);
+    setSource(fromProduction ? 'made' : 'bought');
+    setMadeSku(fromProduction ? candidate : '');
     setLines((p) => {
-      const base = keepSku ? p.filter((l) => l.sku_id === keepSku) : p;
+      const base = (keepSku ? p.filter((l) => l.sku_id === keepSku) : p)
+        .filter((l) => m !== 'in' || !saleSkus.has(l.sku_id));
       const next = m === 'usage' ? base : base.slice(0, 1);
       return (next.length ? next : [{ key: nextKey(), sku_id: '', quantity: '', unit: '' }])
         .map((l) => ({ ...l, unit: l.sku_id ? defaultUnit(l.sku_id, m) : '', quantity: keepSku ? '' : l.quantity }));
@@ -219,6 +237,7 @@ export default function RecordStockSheet({ open, onOpenChange, skus, allowNegati
   };
 
   const submit = async () => {
+    if (made) return;
     if (filled.length === 0) { toast({ title: 'Choose an item and a quantity', variant: 'destructive' }); return; }
     if (mode === 'adjust' && !note.trim()) { toast({ title: 'Say why the count is being corrected', variant: 'destructive' }); return; }
     if (short.length) {
@@ -319,10 +338,12 @@ export default function RecordStockSheet({ open, onOpenChange, skus, allowNegati
       description="Updates stock and the item’s history in one step. Every quantity is saved in the item’s stock unit."
       footer={
         <div className="flex gap-2.5 sm:justify-end">
-          <Button variant="outline" className="flex-1 sm:flex-none" onClick={() => onOpenChange(false)}>Cancel</Button>
-          <Button className="flex-[2] sm:flex-none" onClick={submit} disabled={saving || short.length > 0}>
-            {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}{cta}
-          </Button>
+          <Button variant="outline" className="flex-1 sm:flex-none" onClick={() => onOpenChange(false)}>{made ? 'Close' : 'Cancel'}</Button>
+          {!made && (
+            <Button className="flex-[2] sm:flex-none" onClick={submit} disabled={saving || short.length > 0}>
+              {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}{cta}
+            </Button>
+          )}
         </div>
       }
     >
@@ -346,6 +367,23 @@ export default function RecordStockSheet({ open, onOpenChange, skus, allowNegati
           })}
         </div>
 
+        {/* An expense pays for something bought, so it has no choice to make. */}
+        {mode === 'in' && !prefill?.reference && saleSkus.size > 0 && (
+          <div role="radiogroup" aria-label="Where it came from" className="grid grid-cols-2 gap-2">
+            {([['bought', 'Bought'], ['made', 'From production']] as const).map(([v, label]) => (
+              <button key={v} type="button" role="radio" aria-checked={source === v}
+                onClick={() => { setSource(v); setMadeSku(''); }}
+                className={cn('h-11 rounded-xl border text-sm font-semibold', source === v ? 'border-primary bg-primary/5' : 'text-muted-foreground')}>
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {made ? (
+          <ReceiveFromProduction skuId={madeSku || undefined} itemName={byId.get(madeSku)?.name}
+            onReceived={() => { refetchUnits(); onDone(); }} />
+        ) : (<>
         <section className="space-y-2">
           {multi && (
             <div className="flex items-center justify-between gap-2">
@@ -394,10 +432,12 @@ export default function RecordStockSheet({ open, onOpenChange, skus, allowNegati
                 {isShort && (
                   <div className="rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-xs">
                     <p>
-                      More than is in stock. Stock cannot go below zero, so either a delivery was not recorded or the count is wrong.
+                      More than is in stock. Stock cannot go below zero, so either {saleSkus.has(c.s!.id) ? 'a batch' : 'a delivery'} was not recorded or the count is wrong.
                     </p>
                     <div className="mt-2 flex flex-wrap gap-2">
-                      <Button type="button" size="sm" variant="outline" onClick={() => switchMode('in', c.s!.id)}>Record the missing delivery</Button>
+                      <Button type="button" size="sm" variant="outline" onClick={() => switchMode('in', c.s!.id)}>
+                        {saleSkus.has(c.s!.id) ? 'Receive it from production' : 'Record the missing delivery'}
+                      </Button>
                       <Button type="button" size="sm" variant="outline" onClick={() => switchMode('adjust', c.s!.id)}>Correct the count</Button>
                     </div>
                   </div>
@@ -501,7 +541,9 @@ export default function RecordStockSheet({ open, onOpenChange, skus, allowNegati
           </Field>
         </div>
 
-        {!unitsReady && (
+        </>)}
+
+        {!unitsReady && !made && (
           <p className="text-xs text-muted-foreground">
             Pack sizes and purchase units need the latest database update (20261123200000). Until then every quantity is in the item’s own unit.
           </p>

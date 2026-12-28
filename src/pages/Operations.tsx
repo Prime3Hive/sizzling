@@ -9,6 +9,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { EmptyState, PageHeader } from '@/components/shell/ui';
 import { cn } from '@/lib/utils';
 import { needsReorder } from '@/lib/stockStatus';
+import { useSaleSkus } from '@/hooks/useSaleSkus';
 
 const db = supabase as any;
 
@@ -35,6 +36,8 @@ export default function Operations() {
   const { isAdmin, isManager, hasPermission, canFeature } = useRoles();
   const canInventory = hasPermission('inventory', 'view');
   const canProcure = isAdmin || isManager;
+  const canProduce = hasPermission('production', 'view');
+  const saleSkus = useSaleSkus(canInventory);
   const canManageRequests = isAdmin || isManager;
 
   const { data: lowStock = [], isLoading: stockLoading } = useQuery({
@@ -132,9 +135,16 @@ export default function Operations() {
                       {Number(s.stock_quantity)} {s.unit_of_measure}<span className="font-normal text-muted-foreground md:hidden"> of {Number(s.reorder_level)}</span>
                     </span>
                     <span className="hidden tabular-nums text-muted-foreground md:block">{Number(s.reorder_level)} {s.unit_of_measure}</span>
-                    <Button asChild variant="outline" size="sm" className="ml-auto md:ml-0">
-                      <Link to={canProcure ? '/procurement' : '/business/inventory-requests'}>{canProcure ? 'Raise PO' : 'Request stock'}</Link>
-                    </Button>
+                    {/* A selling item is made, not bought. */}
+                    {!saleSkus.has(s.id) ? (
+                      <Button asChild variant="outline" size="sm" className="ml-auto md:ml-0">
+                        <Link to={canProcure ? '/procurement' : '/business/inventory-requests'}>{canProcure ? 'Raise PO' : 'Request stock'}</Link>
+                      </Button>
+                    ) : canProduce ? (
+                      <Button asChild variant="outline" size="sm" className="ml-auto md:ml-0">
+                        <Link to="/business/production">Production</Link>
+                      </Button>
+                    ) : null}
                   </li>
                 ))}
               </ul>
