@@ -22,15 +22,22 @@ export function PageHeader({
   className?: string;
 }) {
   return (
-    <div className={cn('flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between', className)}>
+    <div className={cn('flex flex-col gap-4 max-lg:gap-0 sm:flex-row sm:items-end sm:justify-between', className)}>
       <div className="min-w-0">
         {eyebrow && <div className="text-sm font-medium text-muted-foreground">{eyebrow}</div>}
         {/* On a phone the top bar already shows the page's name, so the
             heading stays for screen readers but gives its space back. */}
         <h1 className="font-display text-[1.75rem] leading-tight font-bold max-lg:sr-only sm:text-[2rem]">{title}</h1>
-        {description && <p className="mt-1.5 text-sm text-muted-foreground max-lg:mt-0">{description}</p>}
+        {/* Likewise the one-line description: the tab already says where you are. */}
+        {description && <p className="mt-1.5 text-sm text-muted-foreground max-lg:sr-only">{description}</p>}
       </div>
-      {actions && <div className="flex flex-wrap gap-2.5">{actions}</div>}
+      {/* On a phone the actions stay on one line, the main one (last in the
+          markup) first, and the rest slide sideways instead of stacking. */}
+      {actions && (
+        <div className="flex flex-wrap gap-2.5 max-sm:-mx-4 max-sm:flex-row-reverse max-sm:flex-nowrap max-sm:justify-end max-sm:overflow-x-auto max-sm:px-4 max-sm:scrollbar-none max-sm:[&>*]:shrink-0">
+          {actions}
+        </div>
+      )}
     </div>
   );
 }

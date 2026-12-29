@@ -15,12 +15,13 @@ import {
 import { ResponsiveTable, type ResponsiveColumn } from "@/components/ui/responsive-table";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
-  Plus, Search, X, FileText, ShoppingCart, CalendarDays,
+  Plus, FileText, ShoppingCart, CalendarDays,
   TrendingUp, Clock, CheckCircle2, XCircle, Archive, MoreHorizontal,
 } from "lucide-react";
 import { formatNairaCompact } from "@/lib/currency";
 import { useReceivables } from "@/hooks/useReceivables";
 import { StatValue } from "@/components/shell/ui";
+import { ListToolbar, PhoneSummary } from "@/components/shell/phone";
 import {
   type Invoice, type InvoiceType, type InvoiceStatus, type InvoiceDocumentKind,
   STATUS_LABELS, TYPE_LABELS, PAYMENT_STATUS_LABELS,
@@ -198,8 +199,6 @@ export default function Invoices() {
     setPaymentFilter("all");
   };
 
-  const hasFilters = search || dateFrom || dateTo || paymentFilter !== "all";
-
   const archivedCount = useMemo(
     () => invoices.filter((i) => i.archived).length,
     [invoices]
@@ -354,9 +353,10 @@ export default function Invoices() {
   ];
 
   return (
-    <div className="space-y-6">
-      {/* Page header */}
-      <div className="flex items-start justify-between flex-wrap gap-3">
+    <div className="space-y-6 max-md:space-y-3">
+      {/* Page header. On a phone the top bar already names the page, and New
+          sits in the search row below, so this whole block gives its space back. */}
+      <div className="flex items-start justify-between flex-wrap gap-3 max-md:hidden">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Invoices</h1>
           <p className="text-sm text-muted-foreground mt-0.5">
@@ -375,7 +375,12 @@ export default function Invoices() {
         onOpen={(id) => navigate(`/business/invoices/${id}`, { state: { fromList: true } })}
       />
 
-      {/* KPI cards */}
+      {/* The figures. One line on a phone, which opens to the cards. */}
+      <PhoneSummary figures={[
+        { label: "Owed", value: isPending ? "…" : formatNairaCompact(receivables.data?.total ?? stats.outstanding) },
+        ...(ageing.overdueCount > 0 ? [{ label: "Overdue", value: String(ageing.overdueCount), alert: true }] : []),
+        { label: "Quotations", value: isPending ? "…" : String(stats.quotations) },
+      ]}>
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <Card>
           <CardHeader className="pb-2">
@@ -469,6 +474,7 @@ export default function Invoices() {
           </div>
         </div>
       )}
+      </PhoneSummary>
 
       {/* Tabs + filters */}
       <div className="space-y-3">
@@ -483,48 +489,36 @@ export default function Invoices() {
           </TabsList>
         </Tabs>
 
-        <div className="flex flex-wrap gap-2 items-center">
-          <div className="relative flex-1 min-w-48">
-            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-            <Input
-              placeholder="Search by number, customer, event…"
-              className="pl-8"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-          </div>
-          <Input
-            type="date"
-            className="w-36"
-            value={dateFrom}
-            onChange={(e) => setDateFrom(e.target.value)}
-            placeholder="From"
-          />
-          <Input
-            type="date"
-            className="w-36"
-            value={dateTo}
-            onChange={(e) => setDateTo(e.target.value)}
-            placeholder="To"
-          />
-          <Select value={paymentFilter} onValueChange={setPaymentFilter}>
-            <SelectTrigger className="w-36">
-              <SelectValue placeholder="Payment" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All Payments</SelectItem>
-              <SelectItem value="unpaid">Unpaid</SelectItem>
-              <SelectItem value="partial">Partial</SelectItem>
-              <SelectItem value="paid">Paid</SelectItem>
-              <SelectItem value="overdue">Overdue</SelectItem>
-            </SelectContent>
-          </Select>
-          {hasFilters && (
-            <Button variant="ghost" size="sm" onClick={clearFilters}>
-              <X className="h-4 w-4 mr-1" /> Clear
-            </Button>
-          )}
-          {archivedCount > 0 && (
+        {/* Search, then the date and payment filters: in the row on a desktop,
+            behind one Filters button on a phone. */}
+        <ListToolbar
+          search={search}
+          onSearch={setSearch}
+          searchPlaceholder="Search by number, customer, event…"
+          activeCount={(dateFrom ? 1 : 0) + (dateTo ? 1 : 0) + (paymentFilter !== "all" ? 1 : 0)}
+          onClear={clearFilters}
+          filters={[
+            { label: "From", node: <Input type="date" className="w-36" aria-label="From date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} /> },
+            { label: "To", node: <Input type="date" className="w-36" aria-label="To date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} /> },
+            {
+              label: "Payment",
+              node: (
+                <Select value={paymentFilter} onValueChange={setPaymentFilter}>
+                  <SelectTrigger className="w-36" aria-label="Payment">
+                    <SelectValue placeholder="Payment" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Payments</SelectItem>
+                    <SelectItem value="unpaid">Unpaid</SelectItem>
+                    <SelectItem value="partial">Partial</SelectItem>
+                    <SelectItem value="paid">Paid</SelectItem>
+                    <SelectItem value="overdue">Overdue</SelectItem>
+                  </SelectContent>
+                </Select>
+              ),
+            },
+          ]}
+          extra={archivedCount > 0 ? (
             <Button
               variant={showArchived ? "secondary" : "ghost"}
               size="sm"
@@ -533,8 +527,13 @@ export default function Invoices() {
               <Archive className="h-4 w-4 mr-1" />
               {showArchived ? "Hide Archived" : `Show Archived (${archivedCount})`}
             </Button>
-          )}
-        </div>
+          ) : undefined}
+          action={
+            <Button size="icon" className="shrink-0" aria-label="New quotation or invoice" onClick={() => openCreate(formKind)}>
+              <Plus className="h-5 w-5" aria-hidden />
+            </Button>
+          }
+        />
       </div>
 
       {/* Table */}
@@ -547,7 +546,22 @@ export default function Invoices() {
             data={filtered}
             rowKey={(inv) => inv.id}
             onRowClick={openView}
-            mobileSubtitle={(inv) => inv.customer_name}
+            mobileSubtitle={(inv) => <>{inv.customer_name} · {formatDate(inv.issue_date)}</>}
+            mobileTitle={(inv) => <span className="font-mono text-[13.5px]">{inv.invoice_number ?? inv.quotation_number}</span>}
+            // A phone row is two lines: number and total, then customer, date
+            // and the one status that matters most. The rest is on the invoice.
+            mobileCompact={(inv) => {
+              const pill = "text-[11px]";
+              if (inv.status === "cancelled") return <Badge variant="outline" className={`${pill} ${STATUS_BADGE.cancelled}`}>{inv.archived ? "Archived" : "Cancelled"}</Badge>;
+              if (inv.status === "quotation") {
+                return isExpiredQuote(inv)
+                  ? <Badge variant="outline" className={`${pill} border-amber-300 bg-amber-50 text-amber-800 dark:bg-amber-900/20 dark:text-amber-300`}>Quotation · expired</Badge>
+                  : <Badge variant="outline" className={`${pill} ${STATUS_BADGE.quotation}`}>Quotation</Badge>;
+              }
+              const late = daysOverdue(inv, today);
+              if (late > 0) return <Badge variant="outline" className={`${pill} border-red-300 bg-red-50 text-red-700 dark:bg-red-900/20 dark:text-red-300`}>{late} day{late === 1 ? "" : "s"} overdue</Badge>;
+              return <Badge variant="outline" className={`${pill} ${PAYMENT_BADGE[inv.payment_status]}`}>{PAYMENT_STATUS_LABELS[inv.payment_status]}</Badge>;
+            }}
             emptyState={
               <div className="flex flex-col items-center gap-2 text-muted-foreground py-10">
                 <FileText className="h-8 w-8 opacity-40" />
@@ -562,7 +576,7 @@ export default function Invoices() {
       </div>
 
       <p className="text-xs text-muted-foreground text-center">
-        {filtered.length} record{filtered.length !== 1 ? "s" : ""} · Click a row to view details
+        {filtered.length} record{filtered.length !== 1 ? "s" : ""}<span className="max-md:hidden"> · Click a row to view details</span>
       </p>
 
       {/* Dialogs */}

@@ -17,6 +17,7 @@ import ExpenseSummary from '@/components/expenses/ExpenseSummary';
 import { useExpenseCategories } from '@/hooks/useExpenseReference';
 import { formatMinor, sumMinor } from '@/lib/money';
 import { FilterChips, PageHeader, StatTile } from '@/components/shell/ui';
+import { PhoneSummary } from '@/components/shell/phone';
 import ReceiveExpenseStock, { isStockCategory } from '@/components/expenses/ReceiveExpenseStock';
 import { todayLagos } from "@/lib/dates";
 import { ApproveExpenseDialog } from '@/components/expenses/ApproveExpenseDialog';
@@ -242,9 +243,13 @@ const Expenses = () => {
         </>}
       />
 
-      {/* A swipeable strip on a phone, so three totals don't push the list a
-          full screen down. */}
-      <div className="-mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 scrollbar-none sm:mx-0 sm:grid sm:grid-cols-3 sm:gap-4 sm:overflow-visible sm:px-0 [&>*]:min-w-[220px] [&>*]:snap-start sm:[&>*]:min-w-0">
+      {/* On a phone: one line with the two figures that matter, which opens to
+          the three cards. */}
+      <PhoneSummary figures={[
+        { label: 'Waiting', value: tiles.pending },
+        { label: `Approved in ${monthName}`, value: tiles.approved },
+      ]}>
+      <div className="grid gap-3 sm:grid-cols-3 sm:gap-4">
         <StatTile label="Waiting for approval" value={tiles.pending}
           sub={`${tiles.pendingN} expense${tiles.pendingN === 1 ? '' : 's'}${isAdmin && tiles.pendingN ? ' · approve below or in Inbox' : ''}`} />
         <StatTile label={`Approved in ${monthName}`} value={tiles.approved}
@@ -252,6 +257,7 @@ const Expenses = () => {
         <StatTile label={`Rejected in ${monthName}`} value={tiles.rejected}
           sub={`${tiles.rejectedN} expense${tiles.rejectedN === 1 ? '' : 's'}`} />
       </div>
+      </PhoneSummary>
 
       <FilterChips<StatusFilter>
         label="Status"

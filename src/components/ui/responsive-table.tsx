@@ -47,6 +47,16 @@ interface ResponsiveTableProps<T> {
   className?: string;
   rowClassName?: (row: T) => string | undefined;
   emptyState?: React.ReactNode;
+  /**
+   * Phone only: a two-line row in place of the card. Line one is the title and
+   * the headline figure; line two is the subtitle and whatever this returns
+   * (a status pill). The other columns are left to the record's own screen.
+   */
+  mobileCompact?: (row: T) => React.ReactNode;
+  /** Phone only, with mobileCompact: a one-line title in place of the primary column's cell. */
+  mobileTitle?: (row: T) => React.ReactNode;
+  /** Phone only: rows drawn at first, and added by "Show more". Default 20. */
+  mobilePageSize?: number;
 }
 
 const alignCls = (a?: "left" | "right" | "center") =>
@@ -61,10 +71,19 @@ export function ResponsiveTable<T>({
   className,
   rowClassName,
   emptyState,
+  mobileCompact,
+  mobileTitle,
+  mobilePageSize = 20,
 }: ResponsiveTableProps<T>) {
   // Tailwind's `md` breakpoint. Read with matchMedia, so the first paint is
   // already the right layout and nothing flips after mount.
   const wide = useMediaQuery("(min-width: 768px)");
+
+  // A phone draws a screenful or two, not the whole list: a few hundred cards
+  // is what made long lists slow to open and jerky to scroll. A different list
+  // (a filter, another tab) starts from the top again.
+  const [shown, setShown] = React.useState(mobilePageSize);
+  React.useEffect(() => { setShown(mobilePageSize); }, [data.length, mobilePageSize]);
 
   if (data.length === 0 && emptyState) {
     return <>{emptyState}</>;
@@ -116,9 +135,54 @@ export function ResponsiveTable<T>({
     (c) => c !== primary && c !== trailing && !c.mobileFooter && !c.hideOnMobile,
   );
 
+  const visible = data.length > shown ? data.slice(0, shown) : data;
+  const more = data.length - visible.length;
+  const showMore = more > 0 && (
+    <div className="py-3">
+      <button type="button" onClick={() => setShown((n) => n + mobilePageSize)}
+        className="h-11 w-full rounded-lg border bg-card text-sm font-semibold">
+        Show {Math.min(more, mobilePageSize)} more
+        <span className="font-normal text-muted-foreground"> · {more} left</span>
+      </button>
+    </div>
+  );
+
+  if (mobileCompact) {
+    return (
+      <div className={cn("divide-y divide-border", className)}>
+        {visible.map((row, i) => {
+          const open = onRowClick ? () => onRowClick(row) : undefined;
+          return (
+            <div
+              key={rowKey(row, i)}
+              className={cn("px-1 py-3", open && "cursor-pointer active:bg-muted/40", rowClassName?.(row))}
+              onClick={open}
+              role={open ? "button" : undefined}
+              tabIndex={open ? 0 : undefined}
+              onKeyDown={open ? (e) => {
+                if (e.target !== e.currentTarget) return;
+                if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); }
+              } : undefined}
+            >
+              <div className="flex items-baseline justify-between gap-3">
+                <div className="min-w-0 flex-1 truncate text-[15px] font-semibold leading-snug">{mobileTitle ? mobileTitle(row) : primary.cell(row)}</div>
+                {trailing && <div className="shrink-0 text-right text-[15px] font-bold tabular-nums">{trailing.cell(row)}</div>}
+              </div>
+              <div className="mt-1 flex items-center justify-between gap-3">
+                <div className="min-w-0 flex-1 truncate text-[13px] text-muted-foreground">{mobileSubtitle?.(row)}</div>
+                <div className="shrink-0">{mobileCompact(row)}</div>
+              </div>
+            </div>
+          );
+        })}
+        {showMore}
+      </div>
+    );
+  }
+
   return (
       <div className="divide-y divide-border">
-        {data.map((row, i) => {
+        {visible.map((row, i) => {
           const open = onRowClick ? () => onRowClick(row) : undefined;
           return (
             <div
@@ -171,6 +235,7 @@ export function ResponsiveTable<T>({
             </div>
           );
         })}
+        {showMore}
       </div>
   );
 }
