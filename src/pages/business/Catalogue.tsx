@@ -113,7 +113,7 @@ export default function Catalogue() {
   });
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 max-md:space-y-4">
       <PageHeader
         title="Sales catalogue"
         description="What is sold, at what price, in what pack, and how it is taxed. Invoices and the till read prices from here."

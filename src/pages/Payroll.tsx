@@ -10,7 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Plus, FileSpreadsheet, FileText, Search, CheckCircle, Clock, Users, DollarSign, Calendar, Pencil, Trash2 } from 'lucide-react';
+import { Plus, FileSpreadsheet, FileText, CheckCircle, Clock, Users, DollarSign, Calendar, Pencil, Trash2 } from 'lucide-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
@@ -26,6 +26,7 @@ import PayslipTemplate from '@/components/PayslipTemplate';
 import { Switch } from '@/components/ui/switch';
 import { computeStatutory, manualDeductions, type StatutoryResult } from '@/lib/payrollNigeria';
 import { Money } from "@/components/shell/ui";
+import { ListToolbar, PhoneSummary } from "@/components/shell/phone";
 
 interface StaffProfile {
   id: string;
@@ -670,13 +671,15 @@ const Payroll = () => {
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 max-md:space-y-3">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
+        {/* The phone's top bar already names the page. */}
+        <div className="max-lg:hidden">
           <h1 className="text-2xl sm:text-3xl font-bold text-foreground">Payroll Management</h1>
           <p className="text-muted-foreground mt-1">Generate and manage staff payroll</p>
         </div>
-        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+        {/* On a phone the buttons stay on one line and scroll sideways. */}
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3 max-sm:-mx-4 max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:px-4 max-sm:scrollbar-none max-sm:[&>*]:shrink-0">
           <Button variant="outline" onClick={exportToExcel} disabled={filteredRecords.length === 0}>
             <FileSpreadsheet className="h-4 w-4 mr-2" />Export Excel
           </Button>
@@ -809,7 +812,12 @@ const Payroll = () => {
         </div>
       </div>
 
-      {/* KPI Cards */}
+      {/* KPI Cards. One line on a phone, which opens to the cards. */}
+      <PhoneSummary figures={[
+        { label: 'Net pay', value: formatNairaCompact(totalNetPay) },
+        { label: 'Pending', value: String(pendingCount) },
+        { label: 'Paid', value: String(paidCount) },
+      ]}>
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-2"><CardTitle className="text-sm font-medium">Total Staff</CardTitle><Users className="h-4 w-4 text-muted-foreground" /></CardHeader>
@@ -828,22 +836,37 @@ const Payroll = () => {
           <CardContent><div className="text-2xl font-bold text-amber-600">{pendingCount}</div><p className="text-xs text-muted-foreground">Awaiting payment</p></CardContent>
         </Card>
       </div>
+      </PhoneSummary>
 
-      {/* Filters */}
-      <div className="flex items-center gap-4">
-        <div className="relative flex-1 max-w-sm">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input placeholder="Search staff name or ID..." value={searchTerm} onChange={e => setSearchTerm(e.target.value)} className="pl-10" />
-        </div>
-        <Select value={statusFilter} onValueChange={setStatusFilter}>
-          <SelectTrigger className="w-32"><SelectValue /></SelectTrigger>
-          <SelectContent><SelectItem value="all">All Status</SelectItem><SelectItem value="pending">Pending</SelectItem><SelectItem value="paid">Paid</SelectItem></SelectContent>
-        </Select>
-        <Select value={periodFilter} onValueChange={setPeriodFilter}>
-          <SelectTrigger className="w-36"><SelectValue placeholder="All Periods" /></SelectTrigger>
-          <SelectContent><SelectItem value="all">All Periods</SelectItem>{SALARY_PERIODS.map(p => <SelectItem key={p.value} value={p.value}>{p.label}</SelectItem>)}</SelectContent>
-        </Select>
-      </div>
+      {/* Filters: in the row on a desktop, behind one Filters button on a phone. */}
+      <ListToolbar
+        search={searchTerm}
+        searchClassName="max-w-sm"
+        onSearch={setSearchTerm}
+        searchPlaceholder="Search staff name or ID..."
+        activeCount={(statusFilter !== 'all' ? 1 : 0) + (periodFilter && periodFilter !== 'all' ? 1 : 0)}
+        onClear={() => { setSearchTerm(''); setStatusFilter('all'); setPeriodFilter(''); }}
+        filters={[
+          {
+            label: 'Status',
+            node: (
+              <Select value={statusFilter} onValueChange={setStatusFilter}>
+                <SelectTrigger className="w-32" aria-label="Status"><SelectValue /></SelectTrigger>
+                <SelectContent><SelectItem value="all">All Status</SelectItem><SelectItem value="pending">Pending</SelectItem><SelectItem value="paid">Paid</SelectItem></SelectContent>
+              </Select>
+            ),
+          },
+          {
+            label: 'Period',
+            node: (
+              <Select value={periodFilter} onValueChange={setPeriodFilter}>
+                <SelectTrigger className="w-36" aria-label="Period"><SelectValue placeholder="All Periods" /></SelectTrigger>
+                <SelectContent><SelectItem value="all">All Periods</SelectItem>{SALARY_PERIODS.map(p => <SelectItem key={p.value} value={p.value}>{p.label}</SelectItem>)}</SelectContent>
+              </Select>
+            ),
+          },
+        ]}
+      />
 
       {/* Payroll Table */}
       <Card>

@@ -168,11 +168,11 @@ Run `supabase/migrations/20261228400000_receive_from_production.sql` after the t
 
 ### Yaji inventory (28 Dec 2026)
 
-Yaji has its own page, Operations > Yaji: stock, raw materials, batches, recipes and finance. It uses the production module underneath.
+Yaji has its own page, Stock > Yaji: stock, raw materials, batches, recipes and finance. It uses the production module underneath.
 
 1. Run the migrations in file-name order. If the access migrations of 26 and 27 December are going in, they come first. Then `20261228100000_lpo_not_for_sale.sql` (see above), `20261228200000_yaji_inventory.sql` and `20261228300000_no_permission_is_false.sql`.
 2. Deploy the portal.
-3. An admin opens Operations > Yaji and presses **Set up the products**. This creates Beef, Garlic, Daddawa and Danwake Yaji in 250 g bottles at ₦8,000, or takes over products that already have those names and sets their price to ₦8,000. The message says what happened to each.
+3. An admin opens Stock > Yaji and presses **Set up the products**. This creates Beef, Garlic, Daddawa and Danwake Yaji in 250 g bottles at ₦8,000, or takes over products that already have those names and sets their price to ₦8,000. The message says what happened to each.
 4. Give access: **Yaji · Record** to the person who runs it and **Yaji · Approve** to someone else. Nobody but an admin can approve a batch they recorded. Under the new roles, the add-on role is **Yaji keeper**, and the Operations Manager approves.
 5. Add the raw materials, bring their stock in, and write one recipe per product. Someone with Approve writes the recipes.
 

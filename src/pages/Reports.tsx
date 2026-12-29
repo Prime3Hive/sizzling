@@ -14,6 +14,7 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { ExportMenu } from "@/components/ExportMenu";
 import { StatValue } from "@/components/shell/ui";
+import { PhoneSummary } from "@/components/shell/phone";
 import type { ExportTableSpec } from "@/lib/exportTable";
 import { useProfitAndLoss } from "@/hooks/useProfitAndLoss";
 import { formatNairaCompact, formatNairaShort } from "@/lib/currency";
@@ -200,15 +201,17 @@ const Reports = () => {
   );
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 max-md:space-y-4">
+      {/* On a phone the top bar already names the page, so the heading gives
+          its space back and the period and export stay on one line. */}
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
+        <div className="max-lg:hidden">
           <h1 className="text-2xl sm:text-3xl font-bold text-foreground flex items-center gap-2">
             <BarChart3 className="h-6 w-6 text-primary" />Finance Report
           </h1>
           <p className="text-muted-foreground">Revenue, costs, profit, cash and receivables for the selected period.</p>
         </div>
-        <div className="flex gap-2 flex-wrap">
+        <div className="flex gap-2 flex-wrap max-sm:-mx-4 max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:px-4 max-sm:scrollbar-none max-sm:[&>*]:shrink-0">
           <Select value={timeRange} onValueChange={setTimeRange}>
             <SelectTrigger className="w-44"><SelectValue /></SelectTrigger>
             <SelectContent>
@@ -247,7 +250,12 @@ const Reports = () => {
         </div>
       </div>
 
-      {/* KPI grid */}
+      {/* KPI grid. One line on a phone, which opens to the cards. */}
+      <PhoneSummary figures={[
+        { label: "Revenue", value: loading ? "…" : formatNairaShort(r.grossRevenue) },
+        { label: "Net", value: loading ? "…" : `${r.netProfit < 0 ? "−" : ""}${formatNairaShort(Math.abs(r.netProfit))}`, alert: !loading && r.netProfit < 0 },
+        { label: "Cash", value: loading ? "…" : formatNairaShort(r.cashCollected) },
+      ]}>
       <div className="grid gap-4 grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
         <Kpi label="Gross Revenue" value={formatNairaCompact(r.grossRevenue)} sub={rangeLabel} icon={DollarSign} accent="bg-green-100 text-green-700" />
         <Kpi label="Net Profit" value={`${r.netProfit < 0 ? "−" : ""}${formatNairaCompact(Math.abs(r.netProfit))}`} sub={`${r.margin.toFixed(1)}% margin`} icon={r.netProfit >= 0 ? TrendingUp : TrendingDown} accent={r.netProfit >= 0 ? "bg-primary/10 text-primary" : "bg-destructive/10 text-destructive"} valueClass={r.netProfit >= 0 ? "text-success" : "text-destructive"} />
@@ -256,6 +264,7 @@ const Reports = () => {
         <Kpi label="Total Costs" value={formatNairaCompact(r.totalCosts)} sub={`Exp ${formatNairaShort(r.expenseTotal)} · Pay ${formatNairaShort(r.payrollCost)}`} icon={Receipt} accent="bg-red-100 text-red-700" />
         <Kpi label="Payroll" value={formatNairaCompact(r.payrollCost)} sub={rangeLabel} icon={Wallet} accent="bg-orange-100 text-orange-700" />
       </div>
+      </PhoneSummary>
 
       {loading ? (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-3" aria-busy="true">

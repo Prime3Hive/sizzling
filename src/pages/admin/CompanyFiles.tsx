@@ -290,13 +290,14 @@ export default function CompanyFiles() {
   };
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex items-center gap-2 sm:gap-4">
+    <div className="space-y-6 max-md:space-y-4">
+      {/* Header. The phone's top bar already names the page, so only Back
+          and New Folder stay there. */}
+      <div className="flex items-center gap-2 sm:gap-4 max-lg:justify-between">
         <Button variant="ghost" size="icon" className="shrink-0" onClick={() => navigate(-1)}>
           <ArrowLeft className="h-5 w-5" />
         </Button>
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 max-lg:hidden">
           <h1 className="text-2xl sm:text-3xl font-bold text-foreground">Company Files</h1>
           <p className="text-muted-foreground mt-1 hidden sm:block">
             Organise and store company documents in folders

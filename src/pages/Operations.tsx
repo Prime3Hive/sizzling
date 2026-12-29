@@ -82,7 +82,7 @@ export default function Operations() {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title="Operations" description="Stock, purchasing and supply, from request to delivery." />
+      <PageHeader title="Stock" description="What we hold and what we make, with what needs attention first." />
 
       <div className="grid gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-4">
         {canInventory && (

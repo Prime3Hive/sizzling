@@ -16,6 +16,7 @@ import { Badge } from '@/components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { formatDate } from "@/lib/dates";
+import { ListToolbar } from '@/components/shell/phone';
 
 interface BudgetItem {
   id: string;
@@ -292,9 +293,11 @@ const Budgets = () => {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
+    <div className="space-y-6 max-md:space-y-3">
+      {/* Page header. On a phone the top bar already names the page, and Create
+          Budget sits in the search row below, so this block gives its space back. */}
+      <div className="flex flex-wrap items-start justify-between gap-3 max-md:hidden">
+        <div className="max-lg:hidden">
           <h1 className="text-2xl sm:text-3xl font-bold text-foreground">Budgets</h1>
           <p className="text-muted-foreground">Manage your spending limits and financial goals.</p>
         </div>
@@ -407,8 +410,44 @@ const Budgets = () => {
         </Dialog>
       </div>
 
+      {/* Filters on a phone: search, one Filters button and Create Budget.
+          The card below is the desktop's, kept as it was. */}
+      <div className="md:hidden">
+        <ListToolbar
+          search={searchQuery}
+          onSearch={setSearchQuery}
+          searchPlaceholder="Search budgets..."
+          activeCount={filterType !== 'all' ? 1 : 0}
+          onClear={clearBudgetFilters}
+          filters={[
+            {
+              label: 'Type',
+              node: (
+                <Select value={filterType} onValueChange={setFilterType}>
+                  <SelectTrigger className="w-36 h-9" aria-label="Type">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Types</SelectItem>
+                    {budgetTypes.map(t => (
+                      <SelectItem key={t} value={t}>{t.charAt(0).toUpperCase() + t.slice(1)}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              ),
+            },
+          ]}
+          action={
+            <Button size="icon" className="shrink-0" aria-label="Create budget"
+              onClick={() => { resetForm(); setEditingBudget(null); setIsDialogOpen(true); }}>
+              <Plus className="h-5 w-5" aria-hidden />
+            </Button>
+          }
+        />
+      </div>
+
       {/* Filters */}
-      <Card>
+      <Card className="max-md:hidden">
         <CardContent className="pt-6">
           <div className="flex flex-wrap items-end gap-3">
             <div className="space-y-1 flex-1 min-w-[200px] max-w-xs">

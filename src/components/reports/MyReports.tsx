@@ -30,6 +30,7 @@ import { parseMoney, isMoneyError, formatMinor } from '@/lib/money';
 import { useExpenseCategories } from '@/hooks/useExpenseReference';
 import { MoneyInput } from '@/components/ui/money-input';
 import { formatNairaCompact } from '@/lib/currency';
+import { PhoneSummary } from '@/components/shell/phone';
 import { todayLagos } from "@/lib/dates";
 
 interface Assignment { id: string; report_type: ReportType; cadence: string; due_time: string | null; active: boolean; }
@@ -269,7 +270,7 @@ export default function MyReports() {
   });
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 max-md:space-y-4">
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
           <h2 className="text-xl font-semibold">My Reports</h2>
@@ -280,6 +281,12 @@ export default function MyReports() {
 
       {/* Quick performance summary */}
       {reports.length > 0 && (
+        // One line on a phone, which opens to the cards.
+        <PhoneSummary figures={[
+          { label: 'Submitted', value: String(summary.total) },
+          { label: 'On time', value: summary.onTimeRate != null ? `${summary.onTimeRate}%` : '—' },
+          { label: 'Grade', value: summary.grade },
+        ]}>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <Card>
             <CardContent className="p-4">
@@ -312,6 +319,7 @@ export default function MyReports() {
             </CardContent>
           </Card>
         </div>
+        </PhoneSummary>
       )}
 
       {/* Assigned reports */}

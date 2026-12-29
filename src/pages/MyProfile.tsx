@@ -196,8 +196,9 @@ const MyProfile = () => {
   const positionLabel = profile.position.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
 
   return (
-    <div className="space-y-6 max-w-5xl mx-auto">
-      <div>
+    <div className="space-y-6 max-md:space-y-4 max-w-5xl mx-auto">
+      {/* The phone's top bar already names the page. */}
+      <div className="max-lg:hidden">
         <h1 className="text-2xl sm:text-3xl font-bold flex items-center gap-2">
           <User className="h-8 w-8" /> My Profile
         </h1>

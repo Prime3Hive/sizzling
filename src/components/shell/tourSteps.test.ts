@@ -28,7 +28,7 @@ describe('tourSteps', () => {
 
   it('names the workspaces a person can use', () => {
     const ws = tourSteps(as('admin'), { desktop: true }).find((s) => s.id === 'workspaces')!;
-    expect(ws.body).toContain('People, Finance, Operations and Admin');
+    expect(ws.body).toContain('People, Sales, Purchasing, Stock, Finance and Admin');
   });
 
   it('describes the inbox as approvals only for people who approve', () => {

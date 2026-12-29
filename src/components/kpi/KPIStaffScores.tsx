@@ -10,6 +10,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { useRoles } from "@/hooks/useRoles";
 import { BarChart2, RefreshCw, Lock, Loader2, Users, CheckCircle, Award } from "lucide-react";
+import { PhoneSummary } from "@/components/shell/phone";
 
 interface TaskRow {
   staff_profile_id: string;
@@ -305,7 +306,12 @@ export default function KPIStaffScores() {
         </div>
       </div>
 
-      {/* Summary cards */}
+      {/* Summary cards. One line on a phone, which opens to the cards. */}
+      <PhoneSummary figures={[
+        { label: "Staff", value: String(sortedStaffIds.length) },
+        { label: "Scored", value: String(fullyScored) },
+        { label: "Finalized", value: String(finalizedCount) },
+      ]}>
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <Card>
           <CardContent className="pt-5 pb-4 flex items-center gap-3">
@@ -341,6 +347,7 @@ export default function KPIStaffScores() {
           </CardContent>
         </Card>
       </div>
+      </PhoneSummary>
 
       {/* Leaderboard */}
       <Card>

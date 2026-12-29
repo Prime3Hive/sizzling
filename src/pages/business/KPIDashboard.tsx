@@ -17,6 +17,7 @@ import KPIStaffScores from "@/components/kpi/KPIStaffScores";
 import KPIMyScore from "@/components/kpi/KPIMyScore";
 import { todayLagos } from "@/lib/dates";
 import { Grow } from "@/components/charts/ChartMotion";
+import { PhoneSummary } from "@/components/shell/phone";
 
 const leaveTypeLabels: Record<string, string> = {
   casual: "Casual",
@@ -175,13 +176,13 @@ const KPIDashboard = () => {
   const totalMessagesSent = staffMessages.length;
 
   return (
-    <div className="space-y-6">
-      {/* Page Header */}
+    <div className="space-y-6 max-md:space-y-3">
+      {/* Page Header. Below lg the top bar already names the page. */}
       <div className="flex items-center gap-4">
         <Button variant="ghost" size="icon" onClick={() => navigate("/business")}>
           <ArrowLeft className="h-5 w-5" />
         </Button>
-        <div>
+        <div className="max-lg:hidden">
           <h1 className="text-2xl sm:text-3xl font-bold text-foreground">Staff Performance KPI</h1>
           <p className="text-muted-foreground mt-1 hidden sm:block">Monitor workforce metrics, manage KPI periods, assign tasks, and score performance</p>
         </div>
@@ -229,7 +230,12 @@ const KPIDashboard = () => {
 
         {/* ── Overview Tab ── */}
         <TabsContent value="overview" className="space-y-6">
-          {/* Top KPI Cards */}
+          {/* Top KPI Cards. On a phone both rows fold to one line, which opens to the cards. */}
+          <PhoneSummary figures={[
+            { label: "Staff", value: String(totalStaff) },
+            { label: "On leave", value: String(onLeaveToday) },
+            { label: "Complaints", value: String(openComplaints), alert: openComplaints > 0 },
+          ]}>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             <Card>
               <CardContent className="pt-5">
@@ -313,6 +319,7 @@ const KPIDashboard = () => {
               </CardContent>
             </Card>
           </div>
+          </PhoneSummary>
 
           {/* Department Breakdown + Leave Analysis */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

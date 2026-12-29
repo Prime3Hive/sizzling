@@ -147,9 +147,10 @@ export default function BankAccounts() {
   ];
 
   return (
-    <div className="space-y-6 p-1 sm:p-4 md:p-6 max-w-4xl mx-auto">
-      <div className="flex items-center justify-between flex-wrap gap-3">
-        <div>
+    <div className="space-y-6 max-md:space-y-4 p-1 sm:p-4 md:p-6 max-w-4xl mx-auto">
+      <div className="flex items-center justify-between flex-wrap gap-3 max-lg:justify-end">
+        {/* The phone's top bar already names the page. */}
+        <div className="max-lg:hidden">
           <h1 className="text-2xl font-bold">Bank Accounts</h1>
           <p className="text-sm text-muted-foreground mt-1">
             Manage company bank accounts available for selection during invoice creation.

@@ -31,10 +31,11 @@ export function PageHeader({
         {/* Likewise the one-line description: the tab already says where you are. */}
         {description && <p className="mt-1.5 text-sm text-muted-foreground max-lg:sr-only">{description}</p>}
       </div>
-      {/* On a phone the actions stay on one line, the main one (last in the
-          markup) first, and the rest slide sideways instead of stacking. */}
+      {/* On a phone the actions stay on one line, the main one (the filled
+          button, wherever it sits in the markup) first, and the rest slide
+          sideways instead of stacking. */}
       {actions && (
-        <div className="flex flex-wrap gap-2.5 max-sm:-mx-4 max-sm:flex-row-reverse max-sm:flex-nowrap max-sm:justify-end max-sm:overflow-x-auto max-sm:px-4 max-sm:scrollbar-none max-sm:[&>*]:shrink-0">
+        <div className="flex flex-wrap gap-2.5 max-sm:-mx-4 max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:[&>.bg-primary]:order-first max-sm:px-4 max-sm:scrollbar-none max-sm:[&>*]:shrink-0">
           {actions}
         </div>
       )}

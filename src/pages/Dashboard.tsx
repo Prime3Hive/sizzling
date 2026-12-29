@@ -574,16 +574,17 @@ const Dashboard = () => {
   const hasAlerts = allPendingLeave > 0 || lowStockCount > 0 || upcomingBirthdays.length > 0 || unreadMsgCount > 0 || staleDrafts > 0;
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-8 max-md:space-y-5">
 
-      {/* Header */}
+      {/* Header. On a phone the top bar already names the page, so the
+          heading gives its space back and the two shortcuts stay. */}
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
+        <div className="max-lg:hidden">
           <p className="text-xs text-muted-foreground uppercase tracking-widest font-medium mb-1">{currentDate}</p>
           <h1 className="font-display text-2xl sm:text-[2rem] font-bold">Finance overview</h1>
           <p className="text-muted-foreground mt-1">Profit, cash, receivables and spend, year to date.</p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2 max-sm:-mx-4 max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:px-4 max-sm:scrollbar-none max-sm:[&>*]:shrink-0">
           <Link to="/business/invoices">
             <Button variant="outline" className="transition-all duration-300">
               <FileText className="h-4 w-4 mr-2" />New Invoice

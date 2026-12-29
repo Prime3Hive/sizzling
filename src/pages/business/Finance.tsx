@@ -31,6 +31,7 @@ import { usePagination } from "@/hooks/usePagination";
 import { useProfitAndLoss, useMoneyReceived, totalCost } from "@/hooks/useProfitAndLoss";
 import { useReceivables } from "@/hooks/useReceivables";
 import { StatValue } from "@/components/shell/ui";
+import { PhoneSummary } from "@/components/shell/phone";
 import { useChartMotion } from "@/hooks/useChartMotion";
 import { ChartInView } from "@/components/charts/ChartMotion";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -557,7 +558,7 @@ export default function Finance() {
   // ── Render ────────────────────────────────────────────────────────────────────
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 max-md:space-y-4">
 
       {gl.error && (
         <div role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">
@@ -565,9 +566,10 @@ export default function Finance() {
         </div>
       )}
 
-      {/* Page header + period picker */}
+      {/* Page header + period picker. On a phone the top bar already names
+          the page, so only the period picker stays. */}
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
+        <div className="max-lg:hidden">
           <h1 className="text-2xl font-bold tracking-tight">Finance Overview</h1>
           <p className="text-sm text-muted-foreground mt-0.5">
             Unified view of revenue, cash, expenses, budgets and receivables
@@ -587,7 +589,12 @@ export default function Finance() {
         </div>
       </div>
 
-      {/* KPI strip */}
+      {/* KPI strip. One line on a phone, which opens to the cards. */}
+      <PhoneSummary figures={[
+        { label: "Revenue", value: loading ? "…" : formatNairaShort(kpi.totalRevenue) },
+        { label: "Cash", value: loading ? "…" : formatNairaShort(kpi.totalCash) },
+        { label: "Net", value: loading ? "…" : formatNairaShort(kpi.netProfit), alert: !loading && kpi.netProfit < 0 },
+      ]}>
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
         <KpiCard
           title="Gross Revenue"
@@ -641,6 +648,7 @@ export default function Finance() {
           trend={kpi.budgetPct > 80 ? "down" : "neutral"}
         />
       </div>
+      </PhoneSummary>
 
       {/* Tabs */}
       {/* The tabs stay mounted while a new period loads, so the open tab is kept. */}

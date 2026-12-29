@@ -108,7 +108,7 @@ export default function Suppliers() {
   const field = (k: keyof Supplier) => (e: React.ChangeEvent<HTMLInputElement>) => form && setForm({ ...form, [k]: e.target.value });
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 max-md:space-y-4">
       <PageHeader
         title="Suppliers"
         description="One record per supplier, with contacts, TIN, bank details and terms. Purchase orders and expenses pick from this list."

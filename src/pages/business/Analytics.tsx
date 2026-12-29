@@ -10,12 +10,13 @@ const Analytics = () => {
   const { data: movements = [], isLoading, error } = useUsageMovements(30);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 max-md:space-y-3">
       <div className="flex items-center gap-4">
         <Button variant="ghost" size="icon" onClick={() => navigate("/business")} aria-label="Back">
           <ArrowLeft className="h-5 w-5" />
         </Button>
-        <div>
+        {/* Below lg the top bar already names the page. */}
+        <div className="max-lg:hidden">
           <h1 className="text-2xl sm:text-3xl font-bold text-foreground">Stock usage</h1>
           <p className="text-muted-foreground mt-1">
             Stock used in the kitchen, in production and in sales over the last 30 days

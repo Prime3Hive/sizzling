@@ -42,6 +42,9 @@ import { formatDate } from "@/lib/dates";
 import { RecordHistory } from "@/components/RecordHistory";
 import { printHtml } from "@/lib/printHtml";
 import { fetchInvoiceItems } from "@/hooks/useInvoiceItems";
+import { useInventorySettings } from "@/hooks/useInventorySettings";
+import { findStockShortfall, type ShortLine } from "@/lib/stockShortfall";
+import { StockShortfallDialog } from "./StockShortfallDialog";
 import { InvoiceEditBanner, RequestEditDialog, useInvoiceEditState } from "./InvoiceEditRequests";
 
 interface Props {
@@ -80,6 +83,9 @@ export default function InvoiceViewDialog({ invoice, open, onOpenChange, onEdit,
   const [showCreditNote, setShowCreditNote] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
   const [showRequestEdit, setShowRequestEdit] = useState(false);
+  // Converting takes the items out of stock: ask first if any would go below zero.
+  const [shortfall, setShortfall] = useState<ShortLine[] | null>(null);
+  const { settings: invSettings } = useInventorySettings();
   // Quotation: always. Issued: until it is paid; after that an admin, or the
   // person whose request an admin approved. Cancelled: never.
   const editState = useInvoiceEditState(invoice);
@@ -878,13 +884,29 @@ export default function InvoiceViewDialog({ invoice, open, onOpenChange, onEdit,
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction
-              onClick={() => { setShowConvertConfirm(false); convertMutation.mutate(); }}
+              onClick={async () => {
+                setShowConvertConfirm(false);
+                try {
+                  const short = await findStockShortfall(invoice.items ?? await fetchInvoiceItems(invoice.id));
+                  if (short.length > 0) { setShortfall(short); return; }
+                } catch {
+                  // Stock could not be read. The database still applies its own rule.
+                }
+                convertMutation.mutate();
+              }}
             >
               <CheckCircle2 className="h-4 w-4 mr-1.5" /> Yes, Convert
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <StockShortfallDialog
+        short={shortfall}
+        allowed={invSettings.allow_negative_stock}
+        onCancel={() => setShortfall(null)}
+        onConfirm={() => { setShortfall(null); convertMutation.mutate(); }}
+      />
 
       {/* Cancel confirm */}
       <AlertDialog open={showCancelConfirm} onOpenChange={setShowCancelConfirm}>

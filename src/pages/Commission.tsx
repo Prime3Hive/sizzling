@@ -20,6 +20,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { ResponsiveTable, type ResponsiveColumn } from '@/components/ui/responsive-table';
 import { EmptyState, Meter, PageHeader, SidePanel, StatTile, StatusPill } from '@/components/shell/ui';
+import { PhoneSummary } from '@/components/shell/phone';
 import CommissionGrowth from '@/components/commission/CommissionGrowth';
 import { formatNairaCompact, formatNairaShort } from '@/lib/currency';
 import { cn } from '@/lib/utils';
@@ -298,6 +299,13 @@ export default function Commission() {
   const tgt = N(settings.weekly_target);
   const loading = reportsLoading || periodLoading;
 
+  // The week's one status. The table's last column, and the pill on a phone row.
+  const weekStatus = (w: WeekRow) => (
+    w.end >= todayIso() && !approved
+      ? <StatusPill tone="info" label="In progress" />
+      : w.hit ? <StatusPill tone="good" label="Target hit" /> : <StatusPill tone="pending" label="Below target" />
+  );
+
   const weekColumns: ResponsiveColumn<WeekRow>[] = [
     { key: 'week', header: 'Week', primary: true, cell: (w) => (
       <div>
@@ -327,17 +335,13 @@ export default function Commission() {
         {N(w.sales - w.expenses)}
       </span>
     ) },
-    { key: 'status', header: 'Status', mobileFooter: true, cell: (w) => (
-      w.end >= todayIso() && !approved
-        ? <StatusPill tone="info" label="In progress" />
-        : w.hit ? <StatusPill tone="good" label="Target hit" /> : <StatusPill tone="pending" label="Below target" />
-    ) },
+    { key: 'status', header: 'Status', mobileFooter: true, cell: (w) => weekStatus(w) },
   ];
 
   const potential = result.basePotential;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 max-md:space-y-4">
       <PageHeader
         eyebrow="Finance"
         title="Sales commission"
@@ -403,6 +407,12 @@ export default function Commission() {
         )}
       </div>
 
+      {/* The rules and the month's figures. One line on a phone, which opens to both. */}
+      <PhoneSummary figures={[
+        { label: 'Sales', value: formatNairaShort(result.totalSales) },
+        { label: 'Of target', value: pct(result.attainment) },
+        { label: 'Pool', value: formatNairaShort(result.totalPool) },
+      ]}>
       {/* The model */}
       <div className="grid overflow-hidden rounded-2xl border bg-card md:grid-cols-3">
         {[
@@ -432,6 +442,7 @@ export default function Commission() {
         <StatTile label="Commission pool" value={formatNairaShort(result.totalPool)} className="col-span-2 lg:col-span-1"
           sub={result.escalatorHit ? `incl. ${formatNairaShort(result.escalatorBonus)} escalator` : 'before escalator'} />
       </div>
+      </PhoneSummary>
 
       {/* Weekly breakdown */}
       <Card className="rounded-2xl">
@@ -445,7 +456,9 @@ export default function Commission() {
           {loading ? <Skeleton className="h-56" /> : (
             <>
               <ResponsiveTable columns={weekColumns} data={weekRows} rowKey={(w) => w.start} onRowClick={(w) => setOpenWeek(w)}
-                mobileSubtitle={(w) => `${format(parseISO(w.start), 'd MMM')} – ${format(parseISO(w.end), 'd MMM')}`} />
+                mobileSubtitle={(w) => `${format(parseISO(w.start), 'd MMM')} – ${format(parseISO(w.end), 'd MMM')}`}
+                // Full cards on a phone: "vs target" is shown nowhere else.
+              />
               <div className="mt-3 flex flex-wrap items-center justify-end gap-x-6 gap-y-1 border-t-2 pt-3 text-sm font-bold">
                 <span className="mr-auto">Month</span>
                 <span>Sales {N(result.totalSales)}</span>
@@ -700,7 +713,12 @@ function PayoutTable({ rows }: { rows: PayoutLine[] }) {
   ];
   return (
     <>
-      <ResponsiveTable columns={cols} data={rows} rowKey={(r) => r.id} mobileSubtitle={(r) => groupLabel(r.group)} />
+      <ResponsiveTable columns={cols} data={rows} rowKey={(r) => r.id}
+        // A phone row is two lines: name and amount, then group, department and the payroll status.
+        mobileSubtitle={(r) => `${groupLabel(r.group)}${r.department ? ` · ${r.department}` : ''}`}
+        mobileCompact={(r) => (r.payroll
+          ? <StatusPill tone={r.payroll === 'paid' ? 'good' : r.payroll === 'on payroll' ? 'info' : 'pending'} label={r.payroll} />
+          : null)} />
       <div className="mt-3 flex justify-between border-t-2 pt-3 text-sm font-bold">
         <span>{rows.length} staff</span>
         <span className="tabular-nums">{formatNairaCompact(rows.reduce((t, r) => t + r.amount, 0))}</span>

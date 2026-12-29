@@ -1,4 +1,5 @@
 import { Money } from "@/components/shell/ui";
+import { PhoneSummary } from "@/components/shell/phone";
 import { useState, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -14,7 +15,7 @@ import {
 import { ResponsiveTable, type ResponsiveColumn } from "@/components/ui/responsive-table";
 import { useToast } from "@/hooks/use-toast";
 import { Plus, Edit, Trash2, Package, FileSpreadsheet, FileText, Filter, X, Eye, TrendingUp, CheckCircle2, Clock, AlertCircle } from "lucide-react";
-import { formatNairaCompact } from "@/lib/currency";
+import { formatNairaCompact, formatNairaShort } from "@/lib/currency";
 import NJCSupplyDialog, { defaultFormData } from "@/components/njc/NJCSupplyDialog";
 import NJCViewDialog from "@/components/njc/NJCViewDialog";
 import { exportToExcel, exportToWord, type NJCSupplyWithItems, type NJCSupplyItem } from "@/lib/njcExport";
@@ -335,16 +336,17 @@ const NJCSupplies = () => {
   ];
 
   return (
-    <div className="container mx-auto p-1 sm:p-4 md:p-6 space-y-6">
-      {/* Header */}
+    <div className="container mx-auto p-1 sm:p-4 md:p-6 space-y-6 max-md:space-y-4">
+      {/* Header. On a phone the top bar already names the page, so the heading
+          gives its space back and the buttons stay on one line. */}
       <div className="flex items-center justify-between flex-wrap gap-4">
-        <div>
+        <div className="max-lg:hidden">
           <h1 className="text-2xl sm:text-3xl font-bold flex items-center gap-2">
             <Package className="h-8 w-8" /> NJC Supplies
           </h1>
           <p className="text-muted-foreground mt-1">Manage NJC supply invoices with line items</p>
         </div>
-        <div className="flex gap-2 flex-wrap">
+        <div className="flex gap-2 flex-wrap max-sm:items-center max-sm:-mx-4 max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:px-4 max-sm:scrollbar-none max-sm:[&>*]:shrink-0">
           <Button variant="outline" size="sm" disabled={filteredSupplies.length === 0} onClick={() => exportToExcel(getExportData())}>
             <FileSpreadsheet className="h-4 w-4 mr-1" /> Excel {selectedIds.size > 0 ? `(${selectedIds.size})` : ''}
           </Button>
@@ -357,8 +359,13 @@ const NJCSupplies = () => {
         </div>
       </div>
 
-      {/* Summary cards */}
+      {/* Summary cards. One line on a phone, which opens to the cards. */}
       {supplies && supplies.length > 0 && (
+        <PhoneSummary figures={[
+          { label: "Invoiced", value: formatNairaShort(supplies.reduce((s, x) => s + x.total_amount, 0)) },
+          { label: "Paid", value: formatNairaShort(supplies.filter(x => x.payment_status === "paid").reduce((s, x) => s + x.total_amount, 0)) },
+          { label: "Pending", value: formatNairaShort(supplies.filter(x => x.payment_status === "pending").reduce((s, x) => s + x.total_amount, 0)) },
+        ]}>
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           <Card>
             <CardContent className="pt-5 pb-4">
@@ -405,6 +412,7 @@ const NJCSupplies = () => {
             </CardContent>
           </Card>
         </div>
+        </PhoneSummary>
       )}
 
       {/* Filters */}

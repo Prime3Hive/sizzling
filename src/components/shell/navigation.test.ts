@@ -15,7 +15,7 @@ const as = (role: 'admin' | 'manager' | 'hr' | 'employee', modules: string[] = [
 const ws = (id: string) => WORKSPACES.find((w) => w.id === id)!;
 
 describe('navigation', () => {
-  it('gives an employee only Operations (stock requests) and Me', () => {
+  it('gives an employee only Stock (stock requests) and Me', () => {
     expect(visibleWorkspaces(as('employee')).map((w) => w.id)).toEqual(['operations', 'me']);
   });
 
@@ -26,10 +26,31 @@ describe('navigation', () => {
     expect(visibleWorkspaces(as('admin')).some((w) => w.id === 'admin')).toBe(true);
   });
 
-  it('shows Finance tabs only for the modules a user holds', () => {
+  it('shows Sales tabs only for the modules a user holds', () => {
     const a = as('employee', ['invoices']);
-    expect(landingOf(ws('finance'), a)).toBe('/business/invoices');
-    expect(landingOf(ws('finance'), as('employee'))).toBeNull();
+    expect(landingOf(ws('sales'), a)).toBe('/business/invoices');
+    expect(landingOf(ws('sales'), as('employee'))).toBeNull();
+    // Holding invoices does not open the books.
+    expect(landingOf(ws('finance'), a)).toBeNull();
+  });
+
+  it('keeps every workspace to a row of tabs a phone can show', () => {
+    for (const id of ['sales', 'buying', 'operations', 'finance']) {
+      expect(ws(id).tabs.length).toBeLessThanOrEqual(6);
+    }
+  });
+
+  it('puts each page in exactly one of the work workspaces', () => {
+    const work = WORKSPACES.filter((w) => ['sales', 'buying', 'operations', 'finance'].includes(w.id));
+    const paths = work.flatMap((w) => w.tabs.map((t) => t.to));
+    expect(new Set(paths).size).toBe(paths.length);
+    // Nothing was dropped in the regrouping.
+    for (const to of ['/business/invoices', '/business/customers', '/business/payments', '/business/catalogue', '/njc-supplies', '/commission',
+      '/procurement', '/business/suppliers', '/expenses', '/budgets', '/staff-reports',
+      '/operations', '/business/inventory', '/business/production', '/business/yaji', '/business/inventory-requests', '/business/analytics',
+      '/finance/overview', '/business/finance', '/business/bank-reconciliation', '/accounting', '/reports', '/profit-loss']) {
+      expect(paths).toContain(to);
+    }
   });
 
   it('shows Yaji to people with Yaji or Production access, and keeps Production from Yaji-only staff', () => {

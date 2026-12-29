@@ -400,8 +400,9 @@ export default function StaffReportsAdmin() {
   const outstanding = payables.filter(p => p.status === 'unpaid').reduce((s, p) => s + Number(p.amount), 0);
 
   return (
-    <div className="space-y-6">
-      <div>
+    <div className="space-y-6 max-md:space-y-4">
+      {/* On a phone the top bar already names the page. */}
+      <div className="max-lg:hidden">
         <h1 className="text-2xl sm:text-3xl font-bold">Staff Reports</h1>
         <p className="text-muted-foreground text-sm mt-1">Review and grade staff reports, assign required reports, and manage the credit (payables) register.</p>
       </div>

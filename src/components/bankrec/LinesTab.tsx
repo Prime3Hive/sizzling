@@ -114,7 +114,11 @@ export function LinesTab({ bankAccountId, from, to, counts, countsLoading, onOpe
             data={rows}
             rowKey={(l) => l.id}
             onRowClick={onOpen}
-            mobileSubtitle={(l) => formatDate(l.txn_date)}
+            mobileSubtitle={(l) => `${l.payee ? `${l.payee} · ` : ''}${formatDate(l.txn_date)}`}
+            // A phone row is two lines: narration and amount, then payee, date
+            // and status. The reference and what to do with it are on the line's panel.
+            mobileTitle={(l) => l.narration || 'No narration'}
+            mobileCompact={(l) => <StatusPill label={STATUS_PILL[l.status]?.label ?? l.status} tone={STATUS_PILL[l.status]?.tone ?? 'neutral'} />}
             emptyState={
               status === 'todo' && !search && direction === 'any' && (counts?.total ?? 0) > 0
                 ? <EmptyState icon={CheckCircle2} title="Nothing left to do" body="Every line in this month is matched, posted or ignored." />

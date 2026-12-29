@@ -24,9 +24,10 @@ import {
 import { Separator } from "@/components/ui/separator";
 import {
   Plus, Clock, CheckCircle2, XCircle, ShoppingCart,
-  Search, ClipboardList, FileText, PackageCheck, Pencil, Eye, StickyNote,
+  ClipboardList, FileText, PackageCheck, Pencil, Eye, StickyNote,
 } from "lucide-react";
 import LPOSheet, { type SourceRequest } from "@/components/procurement/LPOSheet";
+import { ListToolbar, PhoneSummary } from "@/components/shell/phone";
 import { formatNairaCompact } from "@/lib/currency";
 import { recordStockMovements } from "@/lib/stockMovements";
 import { todayLagos } from "@/lib/dates";
@@ -596,11 +597,12 @@ export default function InventoryRequests() {
   // ── Render ────────────────────────────────────────────────────────────────
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 max-md:space-y-3">
 
-      {/* Header */}
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
+      {/* Header. On a phone the top bar already names the page, and New
+          Request sits in the search row below, so this block gives its space back. */}
+      <div className="flex flex-wrap items-start justify-between gap-3 max-lg:justify-end max-md:hidden">
+        <div className="max-lg:hidden">
           <h1 className="text-2xl sm:text-3xl font-bold">Inventory Requests</h1>
           <p className="text-muted-foreground mt-1 text-sm">
             {canManage
@@ -613,7 +615,12 @@ export default function InventoryRequests() {
         </Button>
       </div>
 
-      {/* KPI cards */}
+      {/* KPI cards. One line on a phone, which opens to the cards. */}
+      <PhoneSummary figures={[
+        { label: "Pending", value: String(pending) },
+        { label: "Approved", value: String(approved) },
+        { label: "Fulfilled", value: String(fulfilled) },
+      ]}>
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         {[
           { label: "Total",     value: requests.length, color: "text-foreground" },
@@ -629,17 +636,20 @@ export default function InventoryRequests() {
           </Card>
         ))}
       </div>
+      </PhoneSummary>
 
-      {/* Search */}
-      <div className="relative max-w-sm">
-        <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
-        <Input
-          className="pl-10"
-          placeholder="Search by item name…"
-          value={search}
-          onChange={e => setSearch(e.target.value)}
-        />
-      </div>
+      {/* Search. On a phone New Request sits at the end of the row. */}
+      <ListToolbar
+        className="md:max-w-sm"
+        search={search}
+        onSearch={setSearch}
+        searchPlaceholder="Search by item name…"
+        action={
+          <Button size="icon" className="shrink-0" aria-label="New request" onClick={openNew}>
+            <Plus className="h-5 w-5" aria-hidden />
+          </Button>
+        }
+      />
 
       {/* Tabs */}
       <Tabs defaultValue={canManage ? "pending" : "mine"}>

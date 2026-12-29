@@ -8,7 +8,7 @@
 // route's guard changes, change its check here too.
 
 import {
-  Home, Inbox, Users, Wallet, Package, UserRound, ShieldCheck, LifeBuoy,
+  Home, Inbox, Users, Wallet, Package, UserRound, ShieldCheck, LifeBuoy, ReceiptText, ShoppingCart,
   type LucideIcon,
 } from 'lucide-react';
 import type { Module } from '@/config/modules';
@@ -38,7 +38,7 @@ export interface NavTab {
   show: (a: NavAccess) => boolean;
 }
 
-export type WorkspaceId = 'people' | 'finance' | 'operations' | 'me' | 'admin';
+export type WorkspaceId = 'people' | 'sales' | 'buying' | 'operations' | 'finance' | 'me' | 'admin';
 
 export interface Workspace {
   id: WorkspaceId;
@@ -89,24 +89,80 @@ export const WORKSPACES: Workspace[] = [
         show: (a) => can(a, 'kpi', 'view', a.isAdmin || a.isManager || a.isHR, true) },
     ],
   },
+  // The work is grouped by what it is for, not by department. Each of these
+  // four holds five or six pages; Finance used to hold thirteen and Operations
+  // ten, which on a phone meant a row of tabs three screens wide.
+  //
+  //   Sales        what we sell, to whom, and what they have paid
+  //   Purchasing   what we buy and spend
+  //   Stock        what we hold and what we make
+  //   Finance      the books
+  {
+    id: 'sales',
+    label: 'Sales',
+    description: 'What we sell, who we sell it to, and what they have paid',
+    icon: ReceiptText,
+    tabs: [
+      { label: 'Invoices', to: '/business/invoices', keywords: 'bill customer quotation quote',
+        show: (a) => can(a, 'invoice', 'view', a.hasPermission('invoices', 'view')) },
+      { label: 'Customers', to: '/business/customers', keywords: 'customer client statement account tin',
+        show: (a) => can(a, 'customer', 'view', a.hasPermission('invoices', 'view')) },
+      { label: 'Payments', to: '/business/payments', keywords: 'sales receipts collections money received',
+        show: (a) => can(a, 'receipt', 'view', a.hasPermission('sales', 'view')) },
+      { label: 'Price list', to: '/business/catalogue', keywords: 'catalogue menu products selling price tax vat combo bundle items for sale',
+        show: (a) => can(a, 'item', 'view', a.hasPermission('inventory', 'view')) },
+      { label: 'NJC Supplies', to: '/njc-supplies', keywords: 'njc',
+        show: (a) => can(a, 'invoice', 'view', a.canFeature('njc_supplies'), true) },
+      { label: 'Commission', to: '/commission', keywords: 'sales commission target bonus incentive',
+        show: (a) => can(a, 'commission', 'view', a.isAdmin, true) },
+    ],
+  },
+  {
+    id: 'buying',
+    label: 'Purchasing',
+    description: 'What we buy and spend: orders, suppliers, expenses and budgets',
+    icon: ShoppingCart,
+    tabs: [
+      { label: 'Purchase orders', to: '/procurement', keywords: 'procurement lpo order buy goods received suppliers',
+        show: (a) => can(a, 'purchase_order', 'view', a.isAdmin || a.isManager) },
+      { label: 'Suppliers', to: '/business/suppliers', keywords: 'supplier vendor payee bank details merge',
+        show: (a) => can(a, 'supplier', 'view', a.isAdmin || a.isManager || a.hasPermission('inventory', 'view')) },
+      { label: 'Expenses', to: '/expenses', keywords: 'spend receipts claims',
+        show: (a) => can(a, 'expense', 'view', a.hasPermission('budgets', 'view'), true) },
+      { label: 'Budgets', to: '/budgets',
+        show: (a) => can(a, 'expense', 'view', a.hasPermission('budgets', 'view'), true) },
+      { label: 'Staff claims', to: '/staff-reports', keywords: 'staff reports daily reports expense claims',
+        show: (a) => can(a, 'expense', 'approve', a.isAdmin) },
+    ],
+  },
+  {
+    id: 'operations',
+    label: 'Stock',
+    description: 'What we hold and what we make: inventory, production and requests',
+    icon: Package,
+    tabs: [
+      { label: 'Overview', to: '/operations', also: ['/business'],
+        show: (a) => approved(a) },
+      { label: 'Inventory', to: '/business/inventory', also: ['/business/sku-management'], keywords: 'stock sku products items bought raw materials',
+        show: (a) => can(a, 'item', 'view', a.hasPermission('inventory', 'view')) },
+      { label: 'Production', to: '/business/production', keywords: 'produce batch recipe lot manufacture snacks sauce items made to sell',
+        show: (a) => can(a, 'production', 'view', a.hasPermission('production', 'view')) },
+      { label: 'Yaji', to: '/business/yaji', keywords: 'yaji beef garlic daddawa danwake spice batch bottle',
+        show: (a) => canYaji(a, 'view') },
+      { label: 'Stock requests', to: '/business/inventory-requests', keywords: 'request items',
+        show: (a) => approved(a) },
+      { label: 'Analytics', to: '/business/analytics', keywords: 'stock analytics usage',
+        show: (a) => can(a, 'stock_report', 'view', a.hasPermission('inventory', 'view')) },
+    ],
+  },
   {
     id: 'finance',
     label: 'Finance',
-    description: 'Money in, money out, and what still needs sign-off',
+    description: 'The books: cash, ledger, bank, reports and profit',
     icon: Wallet,
     tabs: [
       { label: 'Overview', to: '/finance/overview', keywords: 'dashboard profit cash receivables',
         show: (a) => can(a, 'financial_report', 'view', a.isAdmin, true) },
-      { label: 'Expenses', to: '/expenses', keywords: 'spend receipts claims',
-        show: (a) => can(a, 'expense', 'view', a.hasPermission('budgets', 'view'), true) },
-      { label: 'Invoices', to: '/business/invoices', keywords: 'bill customer',
-        show: (a) => can(a, 'invoice', 'view', a.hasPermission('invoices', 'view')) },
-      { label: 'Customers', to: '/business/customers', keywords: 'customer client statement account tin',
-        show: (a) => can(a, 'customer', 'view', a.hasPermission('invoices', 'view')) },
-      { label: 'Payments', to: '/business/payments', keywords: 'sales receipts collections',
-        show: (a) => can(a, 'receipt', 'view', a.hasPermission('sales', 'view')) },
-      { label: 'Budgets', to: '/budgets',
-        show: (a) => can(a, 'expense', 'view', a.hasPermission('budgets', 'view'), true) },
       { label: 'Ledger', to: '/business/finance', keywords: 'finance ledger entries',
         show: (a) => can(a, 'journal', 'view', a.hasPermission('finance', 'view')) },
       { label: 'Bank reconciliation', to: '/business/bank-reconciliation', keywords: 'bank statement match reconcile charges', show: (a) => can(a, 'bank_reconciliation', 'view', a.hasPermission('finance', 'view')) },
@@ -116,38 +172,6 @@ export const WORKSPACES: Workspace[] = [
         show: (a) => can(a, 'financial_report', 'view', a.hasPermission('reports', 'view'), true) },
       { label: 'Profit & loss', to: '/profit-loss', keywords: 'p&l pnl income statement',
         show: (a) => can(a, 'financial_report', 'view', a.isAdmin, true) },
-      { label: 'Commission', to: '/commission', keywords: 'sales commission target bonus incentive',
-        show: (a) => can(a, 'commission', 'view', a.isAdmin, true) },
-      { label: 'Staff reports', to: '/staff-reports', keywords: 'daily reports expense claims',
-        show: (a) => can(a, 'expense', 'approve', a.isAdmin) },
-    ],
-  },
-  {
-    id: 'operations',
-    label: 'Operations',
-    description: 'Stock, purchasing and supply, from request to delivery',
-    icon: Package,
-    tabs: [
-      { label: 'Overview', to: '/operations', also: ['/business'],
-        show: (a) => approved(a) },
-      { label: 'Inventory', to: '/business/inventory', also: ['/business/sku-management'], keywords: 'stock sku products',
-        show: (a) => can(a, 'item', 'view', a.hasPermission('inventory', 'view')) },
-      { label: 'Catalogue', to: '/business/catalogue', keywords: 'menu products selling price tax vat combo bundle',
-        show: (a) => can(a, 'item', 'view', a.hasPermission('inventory', 'view')) },
-      { label: 'Production', to: '/business/production', keywords: 'produce batch recipe lot manufacture snacks sauce',
-        show: (a) => can(a, 'production', 'view', a.hasPermission('production', 'view')) },
-      { label: 'Yaji', to: '/business/yaji', keywords: 'yaji beef garlic daddawa danwake spice batch bottle',
-        show: (a) => canYaji(a, 'view') },
-      { label: 'Stock requests', to: '/business/inventory-requests', keywords: 'request items',
-        show: (a) => approved(a) },
-      { label: 'Procurement', to: '/procurement', keywords: 'purchase orders lpo suppliers',
-        show: (a) => can(a, 'purchase_order', 'view', a.isAdmin || a.isManager) },
-      { label: 'Suppliers', to: '/business/suppliers', keywords: 'supplier vendor payee bank details merge',
-        show: (a) => can(a, 'supplier', 'view', a.isAdmin || a.isManager || a.hasPermission('inventory', 'view')) },
-      { label: 'Analytics', to: '/business/analytics', keywords: 'stock analytics',
-        show: (a) => can(a, 'stock_report', 'view', a.hasPermission('inventory', 'view')) },
-      { label: 'NJC Supplies', to: '/njc-supplies', keywords: 'njc',
-        show: (a) => can(a, 'invoice', 'view', a.canFeature('njc_supplies'), true) },
     ],
   },
   {
@@ -242,8 +266,8 @@ export function tabMatches(tab: NavTab, pathname: string, search: string): boole
 /**
  * Which workspace and tab the current location belongs to, among the ones this
  * user can see. `/staff-portal?tab=leave` is People for an admin (the team's
- * leave) and Me for everyone else (their own), so order matters: People and
- * Finance are checked before Me.
+ * leave) and Me for everyone else (their own), so order matters: People is
+ * checked before Me.
  */
 export function locate(pathname: string, search: string, a: NavAccess): { workspace: Workspace; tab: NavTab } | null {
   // The staff portal opens on "leave" when no tab is given.

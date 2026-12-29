@@ -19,13 +19,14 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
-  Plus, Search, MoreHorizontal, Eye, Pencil, Send, PackageCheck,
+  Plus, MoreHorizontal, Eye, Pencil, Send, PackageCheck,
   Download, XCircle, ShoppingCart, Clock, CheckCircle2, TrendingUp,
-  X, FileText, Copy,
+  FileText, Copy,
 } from 'lucide-react';
 import LPOSheet, { type LPO, type SourceRequest } from '@/components/procurement/LPOSheet';
 import ReceiveGoodsDialog from '@/components/procurement/ReceiveGoodsDialog';
 import { lpoStats } from '@/lib/lpoStats';
+import { ListToolbar, PhoneSummary } from '@/components/shell/phone';
 import { generateLPOPDF, generateBlankLPOPDF, getStoredCompany, saveCompanyDetails, CompanyDetails } from '@/lib/lpo-pdf';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
@@ -375,19 +376,21 @@ export default function Procurement() {
   ];
 
   return (
-    <div className="flex flex-col gap-6 p-1 sm:p-4 md:p-6 max-w-7xl mx-auto">
+    <div className="flex flex-col gap-6 max-md:gap-3 p-1 sm:p-4 md:p-6 max-w-7xl mx-auto">
 
       <ApprovalsPanel kinds={['purchase_order']} title="Purchase orders waiting for approval" />
 
       {/* ── Page header ── */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
+      {/* Below lg the top bar already names the page, so the heading gives
+          its space back and the two buttons stay on one line. */}
+      <div className="flex flex-wrap items-center justify-between gap-4 max-lg:justify-end">
+        <div className="max-lg:hidden">
           <h1 className="text-2xl font-bold tracking-tight">Procurement</h1>
           <p className="text-sm text-muted-foreground mt-0.5">
             Manage Local Purchase Orders, goods receipt, and supplier expenses
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 max-sm:-mx-4 max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:px-4 max-sm:scrollbar-none max-sm:[&>*]:shrink-0">
           <Button variant="outline" onClick={() => setBlankDlgOpen(true)} className="gap-2">
             <FileText className="h-4 w-4" />
             Blank Template
@@ -400,6 +403,12 @@ export default function Procurement() {
       </div>
 
       {/* ── Stats ── */}
+      {/* One line on a phone, which opens to the cards. */}
+      <PhoneSummary figures={[
+        { label: 'LPOs', value: String(stats.total) },
+        { label: 'Pending', value: String(stats.pending) },
+        { label: 'Value', value: formatNairaCompact(stats.totalValue) },
+      ]}>
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <StatCard
           label="Total LPOs" value={stats.total}
@@ -420,6 +429,7 @@ export default function Procurement() {
           icon={CheckCircle2} color="bg-emerald-500"
         />
       </div>
+      </PhoneSummary>
 
       {/* ── Tabs ── */}
       <Tabs defaultValue="lpos">
@@ -433,36 +443,35 @@ export default function Procurement() {
             </TabsTrigger>
           </TabsList>
 
-          <div className="flex items-center gap-2 w-full sm:w-auto">
-            <div className="relative flex-1 sm:flex-none">
-              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-              <Input
-                placeholder="Search LPOs…"
-                value={search}
-                onChange={e => setSearch(e.target.value)}
-                className="pl-8 h-9 w-full sm:w-52 text-sm"
-              />
-              {search && (
-                <button
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                  onClick={() => setSearch('')}
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              )}
-            </div>
-            <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger className="h-9 w-36 sm:w-44 shrink-0">
-                <SelectValue placeholder="All statuses" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Statuses</SelectItem>
-                {Object.entries(STATUS_CFG).map(([k, v]) => (
-                  <SelectItem key={k} value={k}>{v.label}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+          {/* Search, then the status: in the row on a desktop, behind one
+              Filters button on a phone. The md: classes keep the desktop
+              search box the size it was. */}
+          <ListToolbar
+            className="w-full md:w-auto md:flex-nowrap md:[&_input]:h-9 md:[&_input]:text-sm"
+            // The box keeps the size it had on a desktop.
+            searchClassName="w-52 flex-none"
+            search={search}
+            onSearch={setSearch}
+            searchPlaceholder="Search LPOs…"
+            activeCount={statusFilter !== 'all' ? 1 : 0}
+            onClear={() => { setSearch(''); setStatusFilter('all'); }}
+            filters={[{
+              label: 'Status',
+              node: (
+                <Select value={statusFilter} onValueChange={setStatusFilter}>
+                  <SelectTrigger className="h-9 w-36 sm:w-44 shrink-0" aria-label="Status">
+                    <SelectValue placeholder="All statuses" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Statuses</SelectItem>
+                    {Object.entries(STATUS_CFG).map(([k, v]) => (
+                      <SelectItem key={k} value={k}>{v.label}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              ),
+            }]}
+          />
         </div>
 
         {/* ── LPOs table ── */}
@@ -528,7 +537,13 @@ export default function Procurement() {
                     columns={grnColumns}
                     data={grns}
                     rowKey={(g) => g.id}
-                    mobileSubtitle={(g) => g.lpos?.supplier_name ?? undefined}
+                    mobileSubtitle={(g) => <>{format(new Date(g.received_date), 'dd MMM yyyy')} · {g.lpos?.lpo_number ?? '—'}{g.lpos?.supplier_name ? ` · ${g.lpos.supplier_name}` : ''}</>}
+                    // A phone row is two lines: number and amount, then date,
+                    // LPO, supplier and whether an expense is linked. A receipt
+                    // has no actions and nothing to open, so nothing is lost.
+                    mobileCompact={(g) => g.expense_id
+                      ? <Badge variant="outline" className="text-[11px] text-emerald-700 border-emerald-200 bg-emerald-50">Expense linked</Badge>
+                      : <Badge variant="outline" className="text-[11px] text-muted-foreground">No expense</Badge>}
                   />
                 </div>
               )}

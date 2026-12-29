@@ -5,6 +5,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { PageHeader, StatTile, EmptyState } from '@/components/shell/ui';
+import { PhoneSummary } from '@/components/shell/phone';
 import { ChevronLeft, ChevronRight, Landmark, Upload } from 'lucide-react';
 import { monthStart, monthEnd, todayLagos } from '@/lib/dates';
 import { formatMinor } from '@/lib/money';
@@ -64,7 +65,7 @@ const BankReconciliation = () => {
   const figure = (v: string | undefined) => (counts.isPending || v === undefined ? <Skeleton className="h-8 w-24" /> : v);
 
   return (
-    <div className="min-w-0 space-y-6">
+    <div className="min-w-0 space-y-6 max-md:space-y-4">
       <PageHeader
         eyebrow="Finance"
         title="Bank reconciliation"
@@ -103,12 +104,18 @@ const BankReconciliation = () => {
             </div>
           </div>
 
+          {/* The month's counts. One line on a phone, which opens to the tiles. */}
+          <PhoneSummary figures={[
+            { label: 'To do', value: counts.isPending || !c ? '…' : c.unmatched.toLocaleString('en-NG') },
+            { label: 'Done', value: counts.isPending || !c ? '…' : c.done.toLocaleString('en-NG') },
+          ]}>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <StatTile label="To do" value={figure(c?.unmatched.toLocaleString('en-NG'))} sub={c ? `of ${(c.total - c.paired).toLocaleString('en-NG')} lines this month` : undefined} />
             <StatTile label="Done" value={figure(c?.done.toLocaleString('en-NG'))} sub={c ? `${c.ignored} ignored, ${c.paired} reversal lines` : undefined} />
             <StatTile label="Money in to do" value={figure(c ? formatMinor(c.unmatched_in_minor) : undefined)} className="[&>span:nth-child(2)]:text-xl sm:[&>span:nth-child(2)]:text-2xl" />
             <StatTile label="Money out to do" value={figure(c ? formatMinor(c.unmatched_out_minor) : undefined)} className="[&>span:nth-child(2)]:text-xl sm:[&>span:nth-child(2)]:text-2xl" />
           </div>
+          </PhoneSummary>
           {counts.error && <ErrorNote error={counts.error} />}
 
           {account && (

@@ -6,15 +6,15 @@ import { useToast } from "@/hooks/use-toast";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ResponsiveTable, type ResponsiveColumn } from "@/components/ui/responsive-table";
+import { ListToolbar } from "@/components/shell/phone";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import {
-  Inbox, Mail, MailOpen, Reply, Archive, Trash2, Search, Loader2, Users,
+  Inbox, Mail, MailOpen, Reply, Archive, Trash2, Loader2, Users,
   Download, Phone, CornerUpLeft, BellRing,
 } from "lucide-react";
 import { safeFormat } from "@/lib/safeDate";
@@ -183,8 +183,9 @@ export default function Messages() {
   ];
 
   return (
-    <div className="space-y-6 p-1 sm:p-4 md:p-6 max-w-5xl mx-auto">
-      <div>
+    <div className="space-y-6 max-md:space-y-3 p-1 sm:p-4 md:p-6 max-w-5xl mx-auto">
+      {/* The phone's top bar already names the page. */}
+      <div className="max-lg:hidden">
         <h1 className="text-2xl font-bold flex items-center gap-2">
           <Inbox className="h-6 w-6" /> Messages
         </h1>
@@ -209,25 +210,35 @@ export default function Messages() {
 
         {/* ── Inbox ── */}
         <TabsContent value="inbox" className="space-y-4">
-          <div className="flex gap-3 flex-wrap items-center">
-            <div className="relative flex-1 min-w-[200px]">
-              <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
-              <Input className="pl-9" placeholder="Search messages…" value={search} onChange={(e) => setSearch(e.target.value)} />
-            </div>
-            <div className="flex gap-1 flex-wrap">
-              {(["all", "new", "read", "replied", "archived"] as const).map((s) => (
-                <Button
-                  key={s}
-                  size="sm"
-                  variant={statusFilter === s ? "default" : "outline"}
-                  className="capitalize h-9"
-                  onClick={() => setStatusFilter(s)}
-                >
-                  {s}
-                </Button>
-              ))}
-            </div>
-          </div>
+          {/* Search, then the status buttons: in the row on a desktop, behind
+              one Filters button on a phone. */}
+          <ListToolbar
+            className="gap-3"
+            search={search}
+            onSearch={setSearch}
+            searchPlaceholder="Search messages…"
+            activeCount={statusFilter !== "all" ? 1 : 0}
+            filters={[
+              {
+                label: "Status",
+                node: (
+                  <div className="flex gap-1 flex-wrap">
+                    {(["all", "new", "read", "replied", "archived"] as const).map((s) => (
+                      <Button
+                        key={s}
+                        size="sm"
+                        variant={statusFilter === s ? "default" : "outline"}
+                        className="capitalize h-9"
+                        onClick={() => setStatusFilter(s)}
+                      >
+                        {s}
+                      </Button>
+                    ))}
+                  </div>
+                ),
+              },
+            ]}
+          />
 
           {isLoading ? (
             <div className="flex justify-center py-16"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>

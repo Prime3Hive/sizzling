@@ -16,6 +16,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ResponsiveTable, type ResponsiveColumn } from '@/components/ui/responsive-table';
 import { TablePagination } from '@/components/ui/table-pagination';
 import { EmptyState, FilterChips, PageHeader, StatTile, StatusPill } from '@/components/shell/ui';
+import { PhoneSummary } from '@/components/shell/phone';
 import { canYaji } from '@/components/shell/navigation';
 import { formatNairaCompact } from '@/lib/currency';
 import { formatDate, monthStart, todayLagos } from '@/lib/dates';
@@ -240,7 +241,7 @@ export default function Yaji() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 max-md:space-y-3">
       {header(<>
         {canApprove && <Button variant="outline" className="flex-1 sm:flex-none" onClick={() => openRecipe(null)}><ChefHat className="mr-2 h-4 w-4" />New recipe</Button>}
         {canRecord && <Button className="flex-1 sm:flex-none" onClick={() => openRecord(null)}><Plus className="mr-2 h-4 w-4" />Record batch</Button>}
@@ -252,6 +253,12 @@ export default function Yaji() {
         </div>
       )}
 
+      {/* The figures. One line on a phone, which opens to the tiles. */}
+      <PhoneSummary figures={[
+        { label: 'Bottles', value: isLoading ? '…' : fmtQty(summary.bottles) },
+        { label: 'Pending', value: isLoading ? '…' : String(summary.pending.length) },
+        ...(summary.expiring.length > 0 ? [{ label: 'Expiring', value: String(summary.expiring.length), alert: true }] : []),
+      ]}>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatTile label="Bottles in stock" loading={isLoading} value={fmtQty(summary.bottles)} sub={`${fmtQty(summary.bottles / 4)} kg`} />
         <StatTile label="Made this month" loading={isLoading} value={fmtQty(summary.madeThisMonth)} sub="Bottles, approved batches" />
@@ -260,6 +267,7 @@ export default function Yaji() {
         <StatTile label="Expiring within 14 days" loading={isLoading} value={summary.expiring.length}
           sub={<span className="block truncate">{summary.expiring.length ? summary.expiring.slice(0, 2).map((l) => l.lot_number).join(', ') : 'Nothing close to expiry'}</span>} />
       </div>
+      </PhoneSummary>
 
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList>
@@ -346,6 +354,11 @@ export default function Yaji() {
           ]} />
           {isLoading ? <Skeleton className="h-64 w-full" /> : (
             <ResponsiveTable columns={runColumns} data={runPages.pageData} rowKey={(r) => r.id} onRowClick={(r) => setRunId(r.id)}
+              // A phone row is two lines: the product and the bottles, then who,
+              // when and the status. The batch number, lot and cost are on the batch.
+              mobileTitle={(r) => itemById.get(r.output_product_id)?.name ?? 'Yaji'}
+              mobileSubtitle={(r) => <>{nameOf(r.recorded_by)} · {formatDate(r.production_date)}</>}
+              mobileCompact={(r) => <StatusPill tone={RUN_TONE[r.status]} label={RUN_STATUS_LABEL[r.status]} />}
               emptyState={<EmptyState icon={Factory} tone="neutral" title="No batches here"
                 body={canRecord ? 'Record a batch and it goes to someone else to approve.' : 'Batches appear here once someone records them.'} />} />
           )}

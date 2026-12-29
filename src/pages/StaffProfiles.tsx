@@ -24,7 +24,7 @@ import {
   Tooltip, TooltipContent, TooltipTrigger,
 } from "@/components/ui/tooltip";
 import {
-  Plus, Pencil, Trash2, Download, Printer, Search, X,
+  Plus, Pencil, Trash2, Download, Printer,
   LayoutGrid, AlignJustify, Users, Building2, Link2,
   Mail, Phone, Calendar, MapPin, GraduationCap, Briefcase,
   CreditCard, MoreHorizontal, CheckCircle2,
@@ -34,6 +34,7 @@ import {
 import StaffDocuments from "@/components/staff/StaffDocuments";
 import StaffKPIPanel from "@/components/staff-profiles/StaffKPIPanel";
 import { formatNairaCompact } from "@/lib/currency";
+import { ListToolbar, PhoneSummary } from "@/components/shell/phone";
 import { exportStaffProfilePDF, printStaffProfile } from "@/lib/staffProfileExport";
 import StaffProfilePrintable from "@/components/StaffProfilePrintable";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -1103,7 +1104,7 @@ const StaffProfiles = () => {
   if (!canAccess) return null;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 max-md:space-y-3">
       {/* Hidden printable */}
       {exportingProfile && (
         <div className="fixed -left-[9999px] top-0">
@@ -1117,9 +1118,10 @@ const StaffProfiles = () => {
         </div>
       )}
 
-      {/* ── Header ── */}
-      <div className="flex items-center justify-between gap-4">
-        <div>
+      {/* ── Header ── On a phone the top bar already names the page, and
+          Add Staff sits in the search row below, so this gives its space back. */}
+      <div className="flex items-center justify-between gap-4 max-lg:justify-end max-md:hidden">
+        <div className="max-lg:hidden">
           <h1 className="text-2xl font-bold tracking-tight">Staff Profiles</h1>
           <p className="text-sm text-muted-foreground mt-0.5">
             Sizzling Spices &middot; {activeProfiles.length} active{formerCount > 0 ? ` · ${formerCount} former` : ""}
@@ -1132,16 +1134,23 @@ const StaffProfiles = () => {
         )}
       </div>
 
-      {/* ── Stat Cards ── */}
+      {/* ── Stat Cards ── One line on a phone, which opens to the cards. */}
+      <PhoneSummary figures={[
+        { label: "Active", value: String(activeProfiles.length) },
+        { label: "Departments", value: String(uniqueDepts) },
+        { label: "Linked", value: String(linkedCount) },
+      ]}>
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard icon={Users}     label="Active Staff"     value={activeProfiles.length} accent="bg-primary/10 text-primary" />
         <StatCard icon={Building2} label="Departments"      value={uniqueDepts}           accent="bg-blue-100 text-blue-600 dark:bg-blue-950 dark:text-blue-400" />
         <StatCard icon={Link2}     label="Portal Linked"    value={linkedCount}           accent="bg-emerald-100 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-400" />
         <StatCard icon={Briefcase} label="Full-time"        value={fullTimeCount}         accent="bg-violet-100 text-violet-600 dark:bg-violet-950 dark:text-violet-400" />
       </div>
+      </PhoneSummary>
 
-      {/* ── Filter Bar ── */}
-      <div className="flex flex-col sm:flex-row flex-wrap gap-3 items-start sm:items-center">
+      {/* ── Filter Bar ── On a phone: the status tabs and the view switch on
+          one line, then search with the two selects behind a Filters button. */}
+      <div className="flex flex-col sm:flex-row flex-wrap gap-3 items-start sm:items-center max-sm:flex-row max-sm:items-center">
         <div className="flex rounded-lg border border-border overflow-hidden text-sm shrink-0" role="tablist" aria-label="Employment status">
           {([
             ["active",   `Active (${activeProfiles.length})`],
@@ -1160,46 +1169,50 @@ const StaffProfiles = () => {
           ))}
         </div>
 
-        <div className="relative flex-1 max-w-sm">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input
-            placeholder="Search name, email, phone…"
-            value={searchQuery}
-            onChange={e => setSearchQuery(e.target.value)}
-            className="pl-9 rounded-lg"
-          />
-          {searchQuery && (
-            <button onClick={() => setSearchQuery("")} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
-              <X className="h-3.5 w-3.5" />
-            </button>
-          )}
-        </div>
-
-        <Select value={filterDepartment} onValueChange={setFilterDepartment}>
-          <SelectTrigger className="w-[180px]">
-            <SelectValue placeholder="All Departments" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All Departments</SelectItem>
-            {departments.map(d => <SelectItem key={d.id} value={d.id}>{d.name}</SelectItem>)}
-          </SelectContent>
-        </Select>
-
-        <Select value={filterPosition} onValueChange={setFilterPosition}>
-          <SelectTrigger className="w-[160px]">
-            <SelectValue placeholder="All Positions" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All Positions</SelectItem>
-            {positionOptions.map(p => <SelectItem key={p.value} value={p.value}>{p.label}</SelectItem>)}
-          </SelectContent>
-        </Select>
-
-        {hasFilters && (
-          <Button variant="ghost" size="sm" onClick={clearFilters} className="gap-1.5 text-muted-foreground">
-            <X className="h-3.5 w-3.5" /> Clear
-          </Button>
-        )}
+        <ListToolbar
+          className="flex-1 max-sm:order-last max-sm:basis-full"
+          search={searchQuery}
+          searchClassName="max-w-sm"
+          onSearch={setSearchQuery}
+          searchPlaceholder="Search name, email, phone…"
+          activeCount={(filterDepartment !== "all" ? 1 : 0) + (filterPosition !== "all" ? 1 : 0)}
+          onClear={clearFilters}
+          filters={[
+            {
+              label: "Department",
+              node: (
+                <Select value={filterDepartment} onValueChange={setFilterDepartment}>
+                  <SelectTrigger className="w-[180px]" aria-label="Department">
+                    <SelectValue placeholder="All Departments" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Departments</SelectItem>
+                    {departments.map(d => <SelectItem key={d.id} value={d.id}>{d.name}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              ),
+            },
+            {
+              label: "Position",
+              node: (
+                <Select value={filterPosition} onValueChange={setFilterPosition}>
+                  <SelectTrigger className="w-[160px]" aria-label="Position">
+                    <SelectValue placeholder="All Positions" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Positions</SelectItem>
+                    {positionOptions.map(p => <SelectItem key={p.value} value={p.value}>{p.label}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              ),
+            },
+          ]}
+          action={(isAdmin || isHR) ? (
+            <Button size="icon" className="shrink-0" aria-label="Add staff" onClick={() => { resetForm(); setIsDialogOpen(true); }}>
+              <Plus className="h-5 w-5" aria-hidden />
+            </Button>
+          ) : undefined}
+        />
 
         <div className="ml-auto flex rounded-lg border border-border overflow-hidden">
           <button

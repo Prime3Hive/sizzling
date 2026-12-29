@@ -12,6 +12,7 @@ import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { ResponsiveTable, type ResponsiveColumn } from '@/components/ui/responsive-table';
+import { PhoneSummary } from '@/components/shell/phone';
 import { ChevronLeft, ChevronRight, Flag, Loader2, Lock, MessageSquare } from 'lucide-react';
 import {
   ATTENDANCE_STATUS_LIST, ATTENDANCE_STATUSES, REVIEW_STATUS_COLOR,
@@ -219,7 +220,7 @@ export default function StaffAttendance() {
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 max-md:space-y-4">
       {/* Month + summary */}
       <Card>
         <CardHeader className="pb-3">
@@ -246,6 +247,12 @@ export default function StaffAttendance() {
           </div>
         </CardHeader>
         <CardContent>
+          {/* The month's figures. One line on a phone, which opens to the tiles. */}
+          <PhoneSummary figures={[
+            { label: 'Worked', value: `${summary.worked}/${summary.expected}` },
+            { label: 'Rate', value: summary.rate == null ? '—' : `${summary.rate}%` },
+            { label: 'Absent', value: String(summary.absent) },
+          ]}>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div className="rounded-lg border p-3">
               <p className="text-xs text-muted-foreground">Days worked</p>
@@ -266,6 +273,7 @@ export default function StaffAttendance() {
               <p className="text-xl font-bold">{summary.absent}</p>
             </div>
           </div>
+          </PhoneSummary>
 
           {!isCurrentMonth && (
             <div className="mt-4 flex items-start gap-2 rounded-md border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">

@@ -26,6 +26,7 @@ import { stockStatus } from "@/lib/stockStatus";
 import { getCategoryColor, getCategoryLabel, MOVEMENT_META, movementMeta } from "@/lib/inventoryConstants";
 import { buildItemUnits, movementQuantity, withPurchaseEquivalent } from "@/lib/units";
 import { statValue } from "@/components/shell/ui";
+import { PhoneSummary } from "@/components/shell/phone";
 import { useChartMotion } from "@/hooks/useChartMotion";
 import { saveFile } from "@/lib/saveFile";
 
@@ -396,6 +397,11 @@ export default function InventoryItem() {
       )}
 
       {/* ── KPIs ── */}
+      {/* One line on a phone, which opens to the cards. */}
+      <PhoneSummary figures={[
+        { label: "On hand", value: `${fmtQty(onHand)} ${uom}`, alert: onHand < 0 },
+        { label: "Value", value: formatNairaCompact(Math.max(onHand, 0) * Number(sku.cost_per_unit || 0)) },
+      ]}>
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <Kpi label="On hand" value={`${fmtQty(onHand)} ${uom}`} tone={onHand < 0 ? "bad" : undefined}
           sub={[withPurchaseEquivalent(onHand, data?.units).split(", ")[1], Number(sku.reorder_level) > 0 ? `Reorder at ${fmtQty(Number(sku.reorder_level))} ${uom}` : "No reorder level set"].filter(Boolean).join(" · ")} />
@@ -404,6 +410,7 @@ export default function InventoryItem() {
         <Kpi label="In (shown period)" value={`+${fmtQty(totals.in)} ${uom}`} icon={<TrendingUp className="h-4 w-4 text-green-600" />} />
         <Kpi label="Out (shown period)" value={`−${fmtQty(totals.out)} ${uom}`} icon={<TrendingDown className="h-4 w-4 text-destructive" />} />
       </div>
+      </PhoneSummary>
 
       {/* ── Per-warehouse split, only when there's more than one ── */}
       {(data?.stock.length ?? 0) > 1 && (
@@ -513,6 +520,8 @@ export default function InventoryItem() {
             columns={columns}
             data={rows}
             rowKey={(h) => h.id}
+            // Left as full cards on a phone: this is the audit trail, and a two-line
+            // row had no room for when a movement was recorded.
             mobileSubtitle={(h) => h.note || undefined}
             emptyState={
               <div className="flex flex-col items-center justify-center py-12 text-center gap-2 text-muted-foreground">

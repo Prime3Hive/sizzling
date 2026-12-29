@@ -258,6 +258,8 @@ export default function ExpenseTable({
 
   // One layout in the DOM, not both with one hidden. Tailwind's `sm` breakpoint.
   const wide = useMediaQuery('(min-width: 640px)');
+  // Phone: the one row whose details and actions are showing.
+  const [openId, setOpenId] = useState<string | null>(null);
 
   if (expenses.length === 0) {
     return (
@@ -408,9 +410,12 @@ export default function ExpenseTable({
           </Table>
         </div>}
 
-        {/* ── Mobile: cards grouped by day, not a scrolling table ──
+        {/* ── Mobile: rows grouped by day, not a scrolling table ──
             Grouping only applies to the date sort, where it reads as a
-            diary; any other sort is one plain list in that order. */}
+            diary; any other sort is one plain list in that order.
+            Each row is two lines. Tapping one opens its details and its
+            actions (approve, reject, receipt, edit, cancel); before, every
+            row carried all of them, and eight rows filled four screens. */}
         {!wide && <div className="-mx-2">
           {groups.map((g) => (
             <section key={g.key} aria-label={g.label ?? undefined}>
@@ -423,21 +428,33 @@ export default function ExpenseTable({
               <div className="divide-y divide-border">
                 {g.rows.map((e) => {
                   const st = e.status ?? 'approved';
+                  const open = openId === e.id;
                   return (
-                    <article key={e.id} className="space-y-2 px-2 py-3">
-                      <div className="flex items-start gap-3">
-                        <div className="min-w-0 flex-1">
-                          <TruncatedText text={e.description || payeeOf(e)} max={60} className="block text-[15px] font-semibold leading-snug" />
-                          <p className="mt-0.5 truncate text-[12.5px] text-muted-foreground">
-                            {[g.label ? null : format(new Date(e.date), 'd MMM'), payeeOf(e), e.category].filter(Boolean).join(' · ')}
-                          </p>
-                        </div>
-                        <div className="flex shrink-0 flex-col items-end gap-1">
+                    <article key={e.id} className="px-2">
+                      <button
+                        type="button"
+                        aria-expanded={open}
+                        onClick={() => setOpenId(open ? null : e.id)}
+                        className="flex w-full items-start gap-3 py-3 text-left"
+                      >
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-[15px] font-semibold leading-snug">{e.description || payeeOf(e)}</span>
+                          <span className="mt-0.5 flex items-center gap-1.5 text-[12.5px] text-muted-foreground">
+                            {!e.receipt_path && <TriangleAlert className="h-3.5 w-3.5 shrink-0 text-amber-600" aria-label="No receipt" />}
+                            <span className="truncate">
+                              {[g.label ? null : format(new Date(e.date), 'd MMM'), payeeOf(e), e.category].filter(Boolean).join(' · ')}
+                            </span>
+                          </span>
+                        </span>
+                        <span className="flex shrink-0 flex-col items-end gap-1">
                           <span className="font-bold tabular-nums">{formatMinor(minorOf(e))}</span>
                           <Badge variant="outline" className={cn('capitalize text-[11px]', STATUS_BADGE[st])}>{st}</Badge>
-                        </div>
-                      </div>
+                        </span>
+                      </button>
 
+                      {open && <div className="space-y-2 pb-3">
+                      {/* The title above is cut to one line; here it is in full. */}
+                      {e.description && <p className="text-sm [overflow-wrap:anywhere]">{e.description}</p>}
                       <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
                         <span className="truncate">
                           {[e.budgets?.title, e.expense_account_code, e.approved_by && nameOf ? `by ${nameOf(e.approved_by)}` : null].filter(Boolean).join(' · ')}
@@ -488,6 +505,7 @@ export default function ExpenseTable({
                           )}
                         </div>
                       )}
+                      </div>}
                     </article>
                   );
                 })}

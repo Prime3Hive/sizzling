@@ -20,13 +20,14 @@ const StaffPortal = () => {
     setSearchParams(tab === 'leave' ? {} : { tab }, { replace: true });
 
   return (
-    <div className="space-y-6">
-      <div>
+    <div className="space-y-6 max-md:space-y-4">
+      {/* The phone's top bar already names the page. */}
+      <div className="max-lg:hidden">
         <h1 className="text-2xl sm:text-3xl font-bold font-display text-foreground">Staff Portal</h1>
         <p className="text-muted-foreground mt-1">Submit leave requests, log complaints, and communicate with management</p>
       </div>
 
-      <Tabs value={activeTab} onValueChange={handleTabChange} className="space-y-6">
+      <Tabs value={activeTab} onValueChange={handleTabChange} className="space-y-6 max-md:space-y-4">
         <TabsList className="bg-muted/50 p-1 flex-wrap h-auto gap-1">
           <TabsTrigger value="leave" className="data-[state=active]:bg-background data-[state=active]:shadow-card">
             <CalendarDays className="h-4 w-4 mr-2" />Leave Requests

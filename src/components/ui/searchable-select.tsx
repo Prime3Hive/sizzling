@@ -29,6 +29,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 // ─────────────────────────────────────────────────────────────────────────────
 
 const SEARCHABLE_ABOVE = 8;
+// Rows drawn at once. Hundreds of rows made the list slow to open on a phone.
+const MAX_ROWS = 100;
 
 // Radix forbids an empty SelectItem value, so the "no selection" row carries a
 // sentinel that is mapped back to '' on the way out.
@@ -242,7 +244,8 @@ export function SearchableSelect({
             No match for “{query}”.
           </p>
         )}
-        {filtered.map((o) => (
+        {/* A long list is drawn 100 rows at a time; typing brings the rest within reach. */}
+        {filtered.slice(0, MAX_ROWS).map((o) => (
           <OptionRow
             key={o.value}
             label={o.label}
@@ -251,6 +254,11 @@ export function SearchableSelect({
             onSelect={() => pick(o.value)}
           />
         ))}
+        {filtered.length > MAX_ROWS && (
+          <p className="px-3 py-3 text-center text-xs text-muted-foreground">
+            Showing the first {MAX_ROWS} of {filtered.length}. Type to narrow the list.
+          </p>
+        )}
       </div>
     </div>
   );

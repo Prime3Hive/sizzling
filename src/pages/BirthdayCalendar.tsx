@@ -112,9 +112,9 @@ const BirthdayCalendar = () => {
   const todaysBirthdays = upcoming.filter((p) => p.next.daysUntil === 0);
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex items-center gap-3">
+    <div className="space-y-6 max-md:space-y-4">
+      {/* Header. The phone's top bar already names the page. */}
+      <div className="flex items-center gap-3 max-lg:hidden">
         <div className="p-2 bg-pink-100 rounded-lg">
           <Cake className="h-6 w-6 text-pink-600" />
         </div>

@@ -16,6 +16,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { FilterChips, StatTile, StatusPill } from '@/components/shell/ui';
+import { PhoneSummary } from '@/components/shell/phone';
 import { formatNairaCompact, formatNairaShort } from '@/lib/currency';
 import { cn } from '@/lib/utils';
 import { useChartMotion } from '@/hooks/useChartMotion';
@@ -133,6 +134,11 @@ export default function CommissionGrowth({ month, settings }: { month: string; s
           options={[{ value: 'months', label: 'Months' }, { value: 'weeks', label: 'Weeks' }]} />
       </CardHeader>
       <CardContent className="space-y-5">
+        {/* The growth figures. One line on a phone, which opens to the tiles. */}
+        <PhoneSummary figures={[
+          { label: 'Month', value: <Change value={mClosed?.change ?? null} small /> },
+          { label: 'Week', value: <Change value={wClosed?.change ?? null} small /> },
+        ]}>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <StatTile label="Month on month" value={<Change value={mClosed?.change ?? null} />}
             sub={mClosed ? `${mClosed.detail} vs month before` : 'No closed month yet'} />
@@ -141,6 +147,7 @@ export default function CommissionGrowth({ month, settings }: { month: string; s
           <StatTile label="Months on target" value={hitRate(monthly)} sub="closed months" />
           <StatTile label="Weeks on target" value={hitRate(weekly)} sub={`last ${WEEKS_SHOWN} weeks, closed`} />
         </div>
+        </PhoneSummary>
 
         {isLoading ? <Skeleton className="h-64" /> : (
           <>

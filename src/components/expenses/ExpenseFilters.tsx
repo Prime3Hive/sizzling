@@ -36,6 +36,10 @@ interface Props {
   onClear: () => void;
   hasActiveFilters: boolean;
   activeCount: number;
+  /** Phone only: more filters to show at the top of the sheet (the receipt chips). */
+  phoneExtra?: React.ReactNode;
+  /** How many of those are on, to add to the number on the Filters button. */
+  phoneExtraActive?: number;
 }
 
 function DateField({
@@ -86,6 +90,7 @@ export default function ExpenseFilters(props: Props) {
     filterStartDate, filterEndDate, filterCategory, filterBudget,
     categories, budgets, onStartDateChange, onEndDateChange,
     onCategoryChange, onBudgetChange, onClear, hasActiveFilters, activeCount,
+    phoneExtra, phoneExtraActive = 0,
   } = props;
   const [sheetOpen, setSheetOpen] = useState(false);
   const isDesktop = useMediaQuery('(min-width: 640px)');
@@ -157,7 +162,7 @@ export default function ExpenseFilters(props: Props) {
             <SlidersHorizontal className="h-4 w-4" aria-hidden />
             Filters
           </span>
-          {activeCount > 0 && <Badge className="ml-2">{activeCount}</Badge>}
+          {activeCount + phoneExtraActive > 0 && <Badge className="ml-2">{activeCount + phoneExtraActive}</Badge>}
         </Button>
         {hasActiveFilters && (
           <Button variant="ghost" className="h-11" onClick={onClear}>
@@ -177,6 +182,7 @@ export default function ExpenseFilters(props: Props) {
             <SheetDescription>Narrow the expense list by date, category or budget.</SheetDescription>
           </SheetHeader>
           <div className="mt-4 space-y-4">
+            {phoneExtra}
             {controls}
             <div className="flex gap-2">
               <Button variant="outline" className="h-11 flex-1" onClick={onClear}>Clear all</Button>

@@ -4,6 +4,7 @@ import { Wallet } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ResponsiveTable, type ResponsiveColumn } from '@/components/ui/responsive-table';
 import { EmptyState, FilterChips, StatTile } from '@/components/shell/ui';
+import { PhoneSummary } from '@/components/shell/phone';
 import { formatNairaCompact } from '@/lib/currency';
 import { periodRange, type PeriodKey } from '@/lib/dates';
 import { fmtQty } from '@/lib/production';
@@ -62,6 +63,11 @@ export default function YajiFinance({ nameOfItem, stockValue }: {
       {error ? (
         <EmptyState icon={Wallet} tone="neutral" title="Could not load the figures" body={(error as Error).message} />
       ) : (<>
+        {/* One line on a phone, which opens to the tiles. */}
+        <PhoneSummary figures={[
+          { label: 'Sales', value: isLoading ? '…' : formatNairaCompact(total.revenue) },
+          { label: 'Profit', value: isLoading ? '…' : formatNairaCompact(total.profit), alert: !isLoading && total.profit < 0 },
+        ]}>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <StatTile label="Sales" loading={isLoading} money={total.revenue} sub={`${fmtQty(total.sold)} bottles, before VAT`} />
           <StatTile label="Profit" loading={isLoading} money={total.profit}
@@ -70,6 +76,7 @@ export default function YajiFinance({ nameOfItem, stockValue }: {
           <StatTile label="Stock value now" money={stockValue.materials + stockValue.bottles}
             sub={`${formatNairaCompact(stockValue.bottles)} bottles, ${formatNairaCompact(stockValue.materials)} materials`} />
         </div>
+        </PhoneSummary>
         {isLoading ? <Skeleton className="h-48 w-full" /> : data.length === 0 ? (
           <EmptyState icon={Wallet} tone="neutral" title="Nothing in this period" body="Approved batches and issued invoices appear here." />
         ) : (<>

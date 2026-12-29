@@ -376,6 +376,14 @@ function PeopleTab({ people, departments, deptName, deptPerms, onOpen }: {
       </div>
       <ResponsiveTable
         columns={columns} data={shown} rowKey={(p) => p.user_id} onRowClick={(p) => onOpen(p.user_id)}
+        // A phone row is two lines: the name, then role, department and the
+        // one status that needs attention. What they can reach is on their panel.
+        mobileTitle={(p) => p.name}
+        mobileSubtitle={(p) => <>{ROLE_INFO[p.role].label} · {deptName(p.departmentId) ?? 'No department'}</>}
+        mobileCompact={(p) =>
+          p.status === 'pending' ? <StatusPill tone="pending" label="Waiting" className="normal-case" />
+          : isOff(p) ? <StatusPill tone="bad" label={STATUS_LABEL[p.status]} className="normal-case" />
+          : null}
         emptyState={<EmptyState icon={Users} tone="neutral" title="No one matches" />}
       />
     </div>

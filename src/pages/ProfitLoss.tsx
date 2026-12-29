@@ -38,6 +38,7 @@ import MonthlyExpenseLedger from '@/components/profitloss/MonthlyExpenseLedger';
 import WeeklySalesEntry from '@/components/profitloss/WeeklySalesEntry';
 import { MONTHS } from '@/lib/expenseConstants';
 import { Money } from "@/components/shell/ui";
+import { PhoneSummary } from '@/components/shell/phone';
 import { useChartMotion } from '@/hooks/useChartMotion';
 import { ChartInView } from '@/components/charts/ChartMotion';
 
@@ -562,7 +563,7 @@ const ProfitLoss = () => {
   if (isLoading) return <PLSkeleton />;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 max-md:space-y-4">
 
       {gl.error && (
         <div role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">
@@ -571,8 +572,10 @@ const ProfitLoss = () => {
       )}
 
       {/* ── Header ──────────────────────────────────────────────────────────── */}
+      {/* On a phone the top bar already names the page (the year is in the
+          picker), so the heading gives its space back and the controls stay on one line. */}
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
+        <div className="max-lg:hidden">
           <h1 className="text-2xl sm:text-3xl font-bold font-display text-foreground">
             Profit & Loss
           </h1>
@@ -581,7 +584,7 @@ const ProfitLoss = () => {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 max-sm:-mx-4 max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:px-4 max-sm:scrollbar-none max-sm:[&>*]:shrink-0">
           {/* Filter pills */}
           <div className="flex items-center rounded-lg border border-border bg-muted/30 p-0.5 gap-0.5">
             {(['all', 'daily', 'event'] as const).map(f => (
@@ -639,6 +642,12 @@ const ProfitLoss = () => {
       </div>
 
       {/* ── KPI Cards ────────────────────────────────────────────────────────── */}
+      {/* One line on a phone, which opens to the cards. */}
+      <PhoneSummary figures={[
+        { label: 'Revenue', value: formatNairaShort(activeRevenue) },
+        { label: 'Gross', value: formatNairaShort(activeGP), alert: activeGP < 0 },
+        { label: 'Net', value: formatNairaShort(activeNP), alert: activeNP < 0 },
+      ]}>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
 
         {/* Revenue */}
@@ -755,6 +764,7 @@ const ProfitLoss = () => {
           </CardContent>
         </Card>
       </div>
+      </PhoneSummary>
 
       {/* ── Net Profit Sparkline ─────────────────────────────────────────────── */}
       <Card className="border-border/50">

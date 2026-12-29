@@ -589,8 +589,9 @@ export default function Accounting() {
   });
 
   return (
-    <div className="space-y-6 p-0 sm:p-4 md:p-6 max-w-5xl mx-auto">
-      <div>
+    <div className="space-y-6 max-md:space-y-4 p-0 sm:p-4 md:p-6 max-w-5xl mx-auto">
+      {/* On a phone the top bar already names the page. */}
+      <div className="max-lg:hidden">
         <h1 className="text-2xl font-bold flex items-center gap-2"><Scale className="h-6 w-6" /> Accounting</h1>
         <p className="text-sm text-muted-foreground mt-1">Double-entry ledger, trial balance and chart of accounts.</p>
       </div>

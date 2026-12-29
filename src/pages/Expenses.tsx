@@ -231,8 +231,22 @@ const Expenses = () => {
     );
   }
 
+  const receiptChips = (className?: string) => (
+    <FilterChips<ReceiptFilter>
+      label="Receipts"
+      className={className}
+      value={receipts}
+      onChange={setReceipts}
+      options={[
+        { value: 'all', label: 'All' },
+        { value: 'missing', label: 'No receipt', count: noReceiptN },
+        { value: 'unexplained', label: 'No receipt, no reason', count: unexplainedN },
+      ]}
+    />
+  );
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 max-md:space-y-3">
       <PageHeader
         title="Expenses"
         description="Money out, and what still needs sign-off."
@@ -268,18 +282,9 @@ const Expenses = () => {
         }))}
       />
 
-      {noReceiptN > 0 && (
-        <FilterChips<ReceiptFilter>
-          label="Receipts"
-          value={receipts}
-          onChange={setReceipts}
-          options={[
-            { value: 'all', label: 'All' },
-            { value: 'missing', label: 'No receipt', count: noReceiptN },
-            { value: 'unexplained', label: 'No receipt, no reason', count: unexplainedN },
-          ]}
-        />
-      )}
+      {/* A second row of chips on a desktop. On a phone they sit at the top of
+          the Filters sheet, so one row of chips stands above the list, not two. */}
+      {noReceiptN > 0 && receiptChips('max-sm:hidden')}
 
       <ExpenseFilters
         filterStartDate={filterStartDate}
@@ -295,6 +300,13 @@ const Expenses = () => {
         onClear={clearFilters}
         hasActiveFilters={hasActiveFilters}
         activeCount={activeCount}
+        phoneExtra={noReceiptN > 0 ? (
+          <div className="space-y-1.5">
+            <p className="text-xs text-muted-foreground">Receipts</p>
+            {receiptChips()}
+          </div>
+        ) : undefined}
+        phoneExtraActive={receipts !== 'all' ? 1 : 0}
       />
 
       <ExpenseTable

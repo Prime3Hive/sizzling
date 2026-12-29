@@ -12,7 +12,7 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
-  Plus, Package, Search, Edit2, Archive, ArchiveRestore, Factory, ShoppingCart, ArrowRightLeft, ClipboardCheck,
+  Plus, Package, Edit2, Archive, ArchiveRestore, Factory, ShoppingCart, ArrowRightLeft, ClipboardCheck,
   History, LineChart, MoreHorizontal, ClipboardList, Settings2, AlertTriangle, CalendarDays, Download, Ruler,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -26,6 +26,7 @@ import { INVENTORY_CATEGORIES, getCategoryLabel, MOVEMENT_META, movementMeta } f
 import { ResponsiveTable, type ResponsiveColumn } from "@/components/ui/responsive-table";
 import { TablePagination } from "@/components/ui/table-pagination";
 import { EmptyState, FilterChips, Money, PageHeader, StatusPill } from "@/components/shell/ui";
+import { ListToolbar, PhoneSummary } from "@/components/shell/phone";
 import ReorderLevelsDialog, { setReorderLevels } from "@/components/inventory/ReorderLevelsDialog";
 import { InventoryKPICards, type KPIMovement } from "@/components/inventory/InventoryKPICards";
 import { CategoryBreakdown } from "@/components/inventory/CategoryBreakdown";
@@ -182,6 +183,12 @@ export default function Inventory() {
     name: "", category: "Proteins", unit_of_measure: "kg",
     stock_quantity: 0, reorder_level: 0, cost_per_unit: 0, notes: "",
   });
+  // Every item is one or the other. Bought: raw materials, packaging and
+  // supplies, which appear on purchase orders and are never invoiced. Made to
+  // sell: comes into stock from production and appears on invoices, never on
+  // a purchase order.
+  const [newKind, setNewKind] = useState<"bought" | "sold">("bought");
+  const [newSellPrice, setNewSellPrice] = useState(0);
 
   const { settings: invSettings, update: updateInvSettings } = useInventorySettings();
   const [showSetup, setShowSetup] = useState(false);
@@ -303,6 +310,7 @@ export default function Inventory() {
   const handleAddSKU = async () => {
     if (!newSKU.name.trim()) { toast({ title: "Please enter an item name", variant: "destructive" }); return; }
     if (!normaliseUnit(newSKU.unit_of_measure)) { toast({ title: "Choose the unit this item is stocked in", variant: "destructive" }); return; }
+    if (newKind === "sold" && !(newSellPrice > 0)) { toast({ title: "Enter the selling price", description: "An item made to sell needs the price it is invoiced at.", variant: "destructive" }); return; }
     const problems = packProblems(newSKU.unit_of_measure, newPacks);
     if (problems.length) { toast({ title: "Check the pack sizes", description: problems.join(" "), variant: "destructive" }); return; }
     setSavingItem(true);
@@ -310,8 +318,12 @@ export default function Inventory() {
       const { data: product, error } = await (supabase as any)
         .from("products")
         .insert({
-          name: newSKU.name.trim(), category: newSKU.category, item_type: "non_sellable",
-          uom: newSKU.unit_of_measure, price: newSKU.cost_per_unit,
+          name: newSKU.name.trim(), category: newSKU.category,
+          ...(newKind === "sold"
+            // Made here: a finished good on the selling list, priced for sale.
+            ? { item_type: "sellable", item_class: "finished_good", price: newSellPrice }
+            : { item_type: "non_sellable", price: newSKU.cost_per_unit }),
+          uom: newSKU.unit_of_measure,
           // cost_price is the value used for inventory/COGS journals (IAS 2)
           cost_price: newSKU.cost_per_unit,
           user_id: user!.id, created_by: user!.id,
@@ -458,6 +470,8 @@ export default function Inventory() {
     });
     setNewPacks([]);
     setNewPurchaseUnit("");
+    setNewKind("bought");
+    setNewSellPrice(0);
   };
 
   // Items with a similar name to the one being added: PRAWNS, PUD PRAWNS…
@@ -475,6 +489,9 @@ export default function Inventory() {
     value: stockValue(activeSkus),
   }), [skus, activeSkus]);
 
+  // Bought (raw materials, packaging, supplies) or made here to sell.
+  const [kindFilter, setKindFilter] = useState<"all" | "bought" | "sold">("all");
+
   const filteredSKUs = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
     return skus.filter(sku => {
@@ -482,10 +499,11 @@ export default function Inventory() {
       const matchesStatus = status === "archived" ? sku.is_archived
         : !sku.is_archived && (status === "all" || (status === "low" ? st === "low" : st === "out" || st === "negative"));
       return matchesStatus
+        && (kindFilter === "all" || saleSkus.has(sku.id) === (kindFilter === "sold"))
         && (categoryFilter === "all" || sku.category === categoryFilter)
         && (!q || sku.name.toLowerCase().includes(q) || getCategoryLabel(sku.category).toLowerCase().includes(q));
     });
-  }, [skus, searchTerm, categoryFilter, status]);
+  }, [skus, searchTerm, categoryFilter, status, kindFilter, saleSkus]);
 
   const negativeSkus = useMemo(() => activeSkus.filter(s => Number(s.stock_quantity) < 0), [activeSkus]);
 
@@ -547,7 +565,8 @@ export default function Inventory() {
       cell: (sku) => (
         <div className="min-w-0">
           <div className="truncate font-semibold">{sku.name}</div>
-          <div className="truncate text-xs text-muted-foreground">{getCategoryLabel(sku.category)}</div>
+          {/* Every item says which side it is on: sold, or bought. */}
+          <div className="truncate text-xs text-muted-foreground">{saleSkus.has(sku.id) ? "For sale" : "Bought"} · {getCategoryLabel(sku.category)}</div>
         </div>
       ),
     },
@@ -695,7 +714,7 @@ export default function Inventory() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 max-md:space-y-3">
       <PageHeader
         title="Inventory"
         description="What’s in stock, what’s running low, and every movement in and out."
@@ -764,6 +783,12 @@ export default function Inventory() {
       <StockValuationDialog open={showValuation} onOpenChange={setShowValuation} items={activeSkus} resetAt={resetAtOf} />
 
       {/* ── What needs attention ── */}
+      {/* One line on a phone, which opens to the tiles. */}
+      <PhoneSummary figures={[
+        { label: "Value", value: formatNairaCompact(counts.value) },
+        { label: "Low", value: String(counts.low) },
+        { label: "Out", value: String(counts.out), alert: counts.out > 0 },
+      ]}>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Tile label="Stock value" value={<Money amount={counts.value} />} sub={`${activeSkus.length} items in stock list`} />
         <Tile label="Running low" value={counts.low} tone={counts.low ? "warn" : "neutral"}
@@ -776,6 +801,7 @@ export default function Inventory() {
           sub={pendingRequests ? "Waiting for approval" : "None waiting"}
           onClick={() => navigate("/business/inventory-requests")} />
       </div>
+      </PhoneSummary>
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-5">
         <TabsList>
@@ -794,20 +820,39 @@ export default function Inventory() {
               { value: "out", label: "Out of stock", count: counts.out },
               { value: "archived", label: "Archived", count: counts.archived },
             ]} />
-            <div className="flex gap-2">
-              <div className="relative min-w-0 flex-1 xl:w-64 xl:flex-none">
-                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-                <Input aria-label="Search items" placeholder="Search items" value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)} className="pl-9" />
-              </div>
-              <Select value={categoryFilter} onValueChange={setCategoryFilter}>
-                <SelectTrigger aria-label="Category" className="w-36 shrink-0 sm:w-44"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All categories</SelectItem>
-                  {INVENTORY_CATEGORIES.map(c => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            </div>
+            {/* Search, then the category: in the row on a desktop (the same
+                width as before), behind one Filters button on a phone. */}
+            <ListToolbar
+              className="xl:w-[38rem] xl:shrink-0 xl:flex-nowrap"
+              search={searchTerm}
+              onSearch={setSearchTerm}
+              searchPlaceholder="Search items"
+              activeCount={(categoryFilter !== "all" ? 1 : 0) + (kindFilter !== "all" ? 1 : 0)}
+              filters={[{
+                label: "Bought or sold",
+                node: (
+                  <Select value={kindFilter} onValueChange={(v) => setKindFilter(v as typeof kindFilter)}>
+                    <SelectTrigger aria-label="Bought or sold" className="w-36 shrink-0 sm:w-40"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">Bought and sold</SelectItem>
+                      <SelectItem value="bought">Bought</SelectItem>
+                      <SelectItem value="sold">Made to sell</SelectItem>
+                    </SelectContent>
+                  </Select>
+                ),
+              }, {
+                label: "Category",
+                node: (
+                  <Select value={categoryFilter} onValueChange={setCategoryFilter}>
+                    <SelectTrigger aria-label="Category" className="w-36 shrink-0 sm:w-44"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All categories</SelectItem>
+                      {INVENTORY_CATEGORIES.map(c => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                ),
+              }]}
+            />
           </div>
 
           <ResponsiveTable
@@ -869,7 +914,13 @@ export default function Inventory() {
             data={movements}
             rowKey={(m) => m.id}
             onRowClick={(m) => m.products?.sku_id && navigate(`/business/inventory/item/${m.products.sku_id}`)}
-            mobileSubtitle={(m) => m.note || undefined}
+            mobileSubtitle={(m) => <>{formatDate(m.occurred_on)}{m.note ? ` · ${m.note}` : ""}</>}
+            // A phone row is two lines: item and change, then date, note and
+            // the kind of movement. The row has no actions; a tap opens the item.
+            mobileCompact={(m) => {
+              const meta = movementMeta(m.movement_type);
+              return <span className={cn("inline-flex h-5 items-center rounded-md border px-1.5 text-[11px] font-semibold", meta.cls)}>{meta.label}</span>;
+            }}
             emptyState={movementQuery.isError
               ? <EmptyState icon={History} tone="neutral" title="Movements could not be loaded" body="Check the connection and try again." />
               : movementQuery.isPending
@@ -936,6 +987,31 @@ export default function Inventory() {
                 </div>
               )}
             </div>
+            <fieldset className="space-y-1.5">
+              <legend className="text-sm font-medium leading-none">This item is</legend>
+              <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="This item is">
+                {([
+                  ["bought", "Bought", "Raw materials, packaging, supplies. It goes on purchase orders and is never invoiced."],
+                  ["sold", "Made here to sell", "It comes into stock from production and goes on invoices, never on a purchase order."],
+                ] as const).map(([kind, title, body]) => (
+                  <button key={kind} type="button" role="radio" aria-checked={newKind === kind} onClick={() => setNewKind(kind)}
+                    className={`rounded-lg border p-3 text-left transition-colors ${newKind === kind ? "border-primary bg-brand-soft" : "border-border hover:border-foreground/30"}`}>
+                    <span className="block text-sm font-semibold">{title}</span>
+                    <span className="mt-0.5 block text-xs text-muted-foreground">{body}</span>
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+            {newKind === "sold" && (
+              <div className="space-y-1.5">
+                <Label htmlFor="sell_price">Selling price per {newSKU.unit_of_measure} (₦)</Label>
+                <Input id="sell_price" type="number" inputMode="decimal" min="0" step="0.01" value={newSellPrice}
+                  onChange={(e) => setNewSellPrice(Number(e.target.value))} />
+                <p className="text-xs text-muted-foreground">
+                  Its stock arrives when a production batch is received. Add its recipe on Production › Items.
+                </p>
+              </div>
+            )}
             <div className="space-y-1.5">
               <Label htmlFor="category">Category</Label>
               <Select value={newSKU.category} onValueChange={(v) => setNewSKU({ ...newSKU, category: v })}>

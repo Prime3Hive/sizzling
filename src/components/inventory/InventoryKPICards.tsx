@@ -2,6 +2,8 @@ import { needsReorder, stockStatus, stockValue } from '@/lib/stockStatus';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Package, AlertTriangle, TrendingUp, TrendingDown, DollarSign } from "lucide-react";
 import { Money } from "@/components/shell/ui";
+import { PhoneSummary } from "@/components/shell/phone";
+import { formatNairaCompact } from "@/lib/currency";
 
 interface SKU {
   id: string;
@@ -71,6 +73,12 @@ export function InventoryKPICards({ skus, transactions, movements30d }: Inventor
   const usageCount = stockOuts ? stockOuts.filter(m => Number(m.quantity_change) < 0).length : sales.length;
 
   return (
+    // One line on a phone, which opens to the cards. The two 30-day figures
+    // lead because the page's own summary already shows value, low and out.
+    <PhoneSummary figures={[
+      { label: "Bought 30d", value: formatNairaCompact(totalPurchaseValue) },
+      { label: "Used 30d", value: formatNairaCompact(totalSalesValue) },
+    ]}>
     <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
       <Card>
         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
@@ -142,5 +150,6 @@ export function InventoryKPICards({ skus, transactions, movements30d }: Inventor
         </CardContent>
       </Card>
     </div>
+    </PhoneSummary>
   );
 }

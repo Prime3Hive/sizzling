@@ -79,7 +79,7 @@ export interface ToolbarFilter {
 }
 
 export function ListToolbar({
-  search, onSearch, searchPlaceholder = 'Search…', filters = [], activeCount = 0, onClear, action, extra, className,
+  search, onSearch, searchPlaceholder = 'Search…', filters = [], activeCount = 0, onClear, action, extra, className, searchClassName,
 }: {
   search: string;
   onSearch: (value: string) => void;
@@ -93,12 +93,14 @@ export function ListToolbar({
   /** Other controls that belong with the filters (a "show archived" switch). */
   extra?: React.ReactNode;
   className?: string;
+  /** Desktop only: classes for the search box, to keep a width it had before (max-w-sm). */
+  searchClassName?: string;
 }) {
   const wide = useMediaQuery(WIDE);
   const [sheet, setSheet] = React.useState(false);
 
   const box = (
-    <div className={cn('relative min-w-0 flex-1', wide && 'min-w-48')}>
+    <div className={cn('relative min-w-0 flex-1', wide && 'min-w-48', wide && searchClassName)}>
       <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
       <Input
         type="search"

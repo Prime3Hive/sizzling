@@ -25,7 +25,7 @@ import Tour from './Tour';
 import { startTour } from './tourSteps';
 import {
   HELP, HOME, INBOX, WORKSPACES, landingOf, locate, visibleTabs, visibleWorkspaces,
-  type NavAccess,
+  type NavAccess, type WorkspaceId,
 } from './navigation';
 import { useMe, useNavAccess } from './useNavAccess';
 import { InitialsAvatar } from './ui';
@@ -224,7 +224,7 @@ function Sidebar({ access, badge, collapsed, onToggle }: {
   const workspaces = visibleWorkspaces(access);
   const byId = (id: string) => workspaces.find((w) => w.id === id);
 
-  const wsLink = (id: 'people' | 'finance' | 'operations' | 'admin' | 'me', tour?: string) => {
+  const wsLink = (id: WorkspaceId, tour?: string) => {
     const ws = byId(id);
     if (!ws) return null;
     const to = landingOf(ws, access)!;
@@ -233,7 +233,8 @@ function Sidebar({ access, badge, collapsed, onToggle }: {
     );
   };
 
-  const hasWork = ['people', 'finance', 'operations'].some((id) => byId(id));
+  const WORK: WorkspaceId[] = ['people', 'sales', 'buying', 'operations', 'finance'];
+  const hasWork = WORK.some((id) => byId(id));
 
   const toggleLabel = collapsed ? 'Expand sidebar' : 'Collapse sidebar';
   const toggleButton = (
@@ -309,9 +310,7 @@ function Sidebar({ access, badge, collapsed, onToggle }: {
         {hasWork && <SectionLabel collapsed={collapsed}>Workspaces</SectionLabel>}
         {hasWork && (
           <div data-tour="workspaces" className="flex flex-col gap-0.5">
-            {wsLink('people')}
-            {wsLink('finance')}
-            {wsLink('operations')}
+            {WORK.map((id) => wsLink(id))}
           </div>
         )}
 

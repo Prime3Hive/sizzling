@@ -28,6 +28,10 @@ import { todayLagos } from "@/lib/dates";
 import { computeInvoiceTotals, lineTotals, toNaira, LINE_TYPE_LABELS } from "@/lib/invoiceTotals";
 import { dateOrderProblems, daysBetween, dueDateFor } from "@/lib/invoiceAgeing";
 import { issueInvoice } from "@/lib/invoiceIssue";
+import { SearchableSelect } from "@/components/ui/searchable-select";
+import { useInventorySettings } from "@/hooks/useInventorySettings";
+import { fetchOnHand, findStockShortfall, stockQty, type ShortLine } from "@/lib/stockShortfall";
+import { StockShortfallDialog } from "./StockShortfallDialog";
 
 interface Props {
   open: boolean;
@@ -145,6 +149,19 @@ export default function InvoiceFormDialog({ open, onOpenChange, editingInvoice, 
     },
     enabled: open,
   });
+
+  // What is in stock, to show beside each item in the list. Items that have
+  // never been stocked have no figure. The check before issuing reads stock
+  // again, so a figure that has gone stale here cannot let a sale through.
+  const { data: stockOnHand } = useQuery({
+    queryKey: ["invoice-stock-on-hand", products.length],
+    queryFn: () => fetchOnHand(products.map((p: any) => p.id)),
+    enabled: open && products.length > 0,
+    staleTime: 30_000,
+  });
+  const { settings: invSettings } = useInventorySettings();
+  // The items about to go below zero, while the person is being asked.
+  const [shortfall, setShortfall] = useState<ShortLine[] | null>(null);
 
   // Populate the form from the document being edited, or from one being
   // copied to a new document (a cancelled invoice raised again).
@@ -367,7 +384,7 @@ export default function InvoiceFormDialog({ open, onOpenChange, editingInvoice, 
     setStep("form");
   };
 
-  const handleSubmit = async () => {
+  const handleSubmit = async (stockConfirmed = false) => {
     if (!user) return;
     // A cancelled document is locked (in the database as well). A paid invoice
     // needs an admin's reason or an approved request; the database decides.
@@ -402,6 +419,17 @@ export default function InvoiceFormDialog({ open, onOpenChange, editingInvoice, 
     if (dateProblems.length > 0) {
       toast({ title: "Check the dates", description: dateProblems.join(" "), variant: "destructive" });
       return;
+    }
+
+    // An invoice takes its items out of stock. If that would leave any of
+    // them below zero, ask first, every time. A quotation takes nothing.
+    if (asInvoice && !stockConfirmed) {
+      try {
+        const short = await findStockShortfall(items, editingIssued ? editingInvoice?.items ?? [] : []);
+        if (short.length > 0) { setShortfall(short); return; }
+      } catch {
+        // Stock could not be read. The database still applies its own rule.
+      }
     }
 
     setSaving(true);
@@ -934,22 +962,24 @@ export default function InvoiceFormDialog({ open, onOpenChange, editingInvoice, 
                   {/* Product picker. On an event invoice too: bottles sold at an event leave stock. */}
                   {item.line_type === "item" && products.length > 0 && (
                     <div className="space-y-1">
-                      <Label className="text-xs text-muted-foreground">Pick from inventory (optional)</Label>
-                      <Select
+                      <Label className="text-xs text-muted-foreground">Item for sale (search by name)</Label>
+                      {/* Only items on the selling list: what is bought (raw
+                          materials, packaging) is never sold from here. */}
+                      <SearchableSelect
+                        title="Items for sale"
+                        placeholder="Search items for sale…"
                         value={item.product_id || ""}
-                        onValueChange={(v) => applyProduct(idx, v)}
-                      >
-                        <SelectTrigger className="h-8 text-xs">
-                          <SelectValue placeholder="Select a product…" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {products.map((p) => (
-                            <SelectItem key={p.id} value={p.id}>
-                              {p.name} — {formatNairaCompact(p.price ?? 0)}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
+                        onChange={(v) => applyProduct(idx, v)}
+                        options={products.map((p: any) => {
+                          const have = stockOnHand?.get(p.id);
+                          const stock = have === undefined ? null : have <= 0 ? (have < 0 ? `${stockQty(have)} in stock` : "out of stock") : `${stockQty(have)} in stock`;
+                          return {
+                            value: p.id,
+                            label: p.name,
+                            hint: [formatNairaCompact(p.price ?? 0), p.category, stock].filter(Boolean).join(" · "),
+                          };
+                        })}
+                      />
                     </div>
                   )}
 
@@ -1341,11 +1371,18 @@ export default function InvoiceFormDialog({ open, onOpenChange, editingInvoice, 
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
-          <Button onClick={handleSubmit} disabled={saving}>
+          <Button onClick={() => handleSubmit()} disabled={saving}>
             {saving ? "Saving…" : editingIssued ? "Save changes" : editingInvoice ? "Update quotation" : isIssuing ? "Issue invoice" : "Save quotation"}
           </Button>
         </DialogFooter>
       </DialogContent>
+
+      <StockShortfallDialog
+        short={shortfall}
+        allowed={invSettings.allow_negative_stock}
+        onCancel={() => setShortfall(null)}
+        onConfirm={() => { setShortfall(null); handleSubmit(true); }}
+      />
     </Dialog>
   );
 }

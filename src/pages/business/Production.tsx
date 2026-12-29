@@ -18,6 +18,7 @@ import { usePagination } from '@/hooks/usePagination';
 import {
   EmptyState, FilterChips, PageHeader, StatTile, StatusPill,
 } from '@/components/shell/ui';
+import { PhoneSummary } from '@/components/shell/phone';
 import { formatNairaCompact } from '@/lib/currency';
 import {
   ITEM_CLASS_LABEL, RUN_STATUS_LABEL, batchCost, daysToExpiry, describeInPacks, fmtQty, isProduced, packCosts,
@@ -204,7 +205,7 @@ export default function Production() {
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 max-md:space-y-3">
       <PageHeader
         title="Production"
         description="Batches made in-house: what went in, what came out, and what each unit cost."
@@ -222,6 +223,12 @@ export default function Production() {
         </>}
       />
 
+      {/* The figures. One line on a phone, which opens to the tiles. */}
+      <PhoneSummary figures={[
+        { label: 'Pending', value: isLoading ? '…' : String(pending.length) },
+        { label: 'Produced', value: isLoading ? '…' : formatNairaCompact(approvedThisMonth.reduce((s, r) => s + Number(r.total_cost ?? 0), 0)) },
+        ...(expiringSoon.length > 0 ? [{ label: 'Expiring', value: String(expiringSoon.length), alert: true }] : []),
+      ]}>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatTile label="Waiting for approval" loading={isLoading} value={pending.length}
           sub={canApprove ? 'Open one to approve it' : 'Stock moves once approved'} />
@@ -232,6 +239,7 @@ export default function Production() {
         <StatTile label="Expiring within 3 days" loading={isLoading} value={expiringSoon.length}
           sub={<span className="block truncate">{expiringSoon.length ? expiringSoon.slice(0, 2).map((l) => l.lot_number).join(', ') : 'Nothing close to expiry'}</span>} />
       </div>
+      </PhoneSummary>
 
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList>
@@ -252,6 +260,11 @@ export default function Production() {
           {isLoading ? <Skeleton className="h-64 w-full" /> : (
             <ResponsiveTable
               columns={runColumns} data={runPages.pageData} rowKey={(r) => r.id} onRowClick={(r) => setRunId(r.id)}
+              // A phone row is two lines: what was made and how much, then who,
+              // when and the status. The run number, lot and cost are on the run.
+              mobileTitle={(r) => itemById.get(r.output_product_id)?.name ?? 'Item'}
+              mobileSubtitle={(r) => <>{nameOf(r.recorded_by)} · {formatDate(r.production_date)}</>}
+              mobileCompact={(r) => <StatusPill tone={RUN_TONE[r.status]} label={RUN_STATUS_LABEL[r.status]} />}
               emptyState={
                 <EmptyState icon={Factory} tone="neutral" title="No production recorded"
                   body={canRecord ? 'Record a batch and it will appear here for approval.' : 'Batches appear here once someone records them.'}
@@ -365,6 +378,11 @@ export default function Production() {
           <ResponsiveTable
             columns={itemColumns} data={itemPages.pageData} rowKey={(i) => i.id}
             onRowClick={canEditItems ? (i) => { setEditingItem(i); setItemOpen(true); } : undefined}
+            // A phone row is two lines: item and stock, then its kind and units.
+            // A tap opens the same set-up sheet as the row's button did.
+            mobileTitle={(i) => i.name}
+            mobileSubtitle={(i) => <>{ITEM_CLASS_LABEL[i.item_class]} · {i.units.map((u) => (u.factor === 1 ? u.name : `${u.name} = ${fmtQty(u.factor)} ${i.uom}`)).join(' · ')}</>}
+            mobileCompact={() => null}
             emptyState={<EmptyState icon={Boxes} tone="neutral" title="Nothing here"
               body={itemFilter === 'produced' ? 'No finished goods yet. Switch to Raw materials or All and set one up.' : 'No items match.'} />}
           />

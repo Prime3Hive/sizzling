@@ -10,7 +10,7 @@ import { ResponsiveTable, type ResponsiveColumn } from "@/components/ui/responsi
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { Plus, CreditCard, CheckCircle, Clock, XCircle, Search } from "lucide-react";
+import { Plus, CreditCard, CheckCircle, Clock, XCircle } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
@@ -19,6 +19,7 @@ import { formatNairaCompact } from "@/lib/currency";
 import { useMoneyReceived, type MoneyReceived } from "@/hooks/useProfitAndLoss";
 import { ExportMenu } from "@/components/ExportMenu";
 import { StatValue } from "@/components/shell/ui";
+import { ListToolbar, PhoneSummary } from "@/components/shell/phone";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatRange } from "@/lib/dates";
 import type { ExportTableSpec } from "@/lib/exportTable";
@@ -279,9 +280,11 @@ const Payments = () => {
   ];
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
+    <div className="space-y-6 max-md:space-y-3">
+      {/* Page header. On a phone the top bar already names the page, and Record
+          Payment sits in the search row below, so this block gives its space back. */}
+      <div className="flex flex-wrap items-start justify-between gap-3 max-md:hidden">
+        <div className="max-lg:hidden">
           <h1 className="text-2xl sm:text-3xl font-bold text-foreground">Payments</h1>
           <p className="text-muted-foreground mt-1">
             All money received: sale payments, invoice payments and takings paid on the spot
@@ -390,7 +393,12 @@ const Payments = () => {
         </Dialog>
       </div>
 
-      {/* Stats Cards */}
+      {/* Stats Cards. One line on a phone, which opens to the cards. */}
+      <PhoneSummary figures={[
+        { label: "Received", value: received.isLoading ? "…" : formatNairaCompact(received.error ? totalPayments : received.total) },
+        { label: "Pending", value: String(pendingPayments.length) },
+        ...(failedPayments.length > 0 ? [{ label: "Failed", value: String(failedPayments.length), alert: true }] : []),
+      ]}>
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
@@ -434,30 +442,40 @@ const Payments = () => {
           </CardContent>
         </Card>
       </div>
+      </PhoneSummary>
 
-      {/* Filters */}
-      <div className="flex gap-4">
-        <div className="relative flex-1">
-          <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-          <Input
-            placeholder="Search payments..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="pl-10"
-          />
-        </div>
-        <Select value={statusFilter} onValueChange={setStatusFilter}>
-          <SelectTrigger className="w-48">
-            <SelectValue placeholder="Filter by status" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All Status</SelectItem>
-            <SelectItem value="pending">Pending</SelectItem>
-            <SelectItem value="completed">Completed</SelectItem>
-            <SelectItem value="failed">Failed</SelectItem>
-          </SelectContent>
-        </Select>
-      </div>
+      {/* Filters. Search, then the status filter: in the row on a desktop,
+          behind one Filters button on a phone. */}
+      <ListToolbar
+        className="md:gap-4"
+        search={searchTerm}
+        onSearch={setSearchTerm}
+        searchPlaceholder="Search payments..."
+        activeCount={statusFilter !== "all" ? 1 : 0}
+        filters={[
+          {
+            label: "Sale payment status",
+            node: (
+              <Select value={statusFilter} onValueChange={setStatusFilter}>
+                <SelectTrigger className="w-48" aria-label="Sale payment status">
+                  <SelectValue placeholder="Filter by status" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Status</SelectItem>
+                  <SelectItem value="pending">Pending</SelectItem>
+                  <SelectItem value="completed">Completed</SelectItem>
+                  <SelectItem value="failed">Failed</SelectItem>
+                </SelectContent>
+              </Select>
+            ),
+          },
+        ]}
+        action={
+          <Button size="icon" className="shrink-0" aria-label="Record payment" onClick={() => setShowAddPayment(true)}>
+            <Plus className="h-5 w-5" aria-hidden />
+          </Button>
+        }
+      />
 
       {/* Everything received */}
       <Card>
@@ -503,7 +521,12 @@ const Payments = () => {
               columns={receivedColumns}
               data={receivedRows}
               rowKey={(r) => `${r.kind}-${r.id}`}
-              mobileSubtitle={(r) => `${KIND_LABEL[r.kind]} · ${r.customer || '—'}`}
+              // A phone row is two lines: document and amount, then who paid,
+              // when and how, and the type. Nothing here opens, so nothing is lost.
+              mobileSubtitle={(r) => `${r.customer ? `${r.customer} · ` : ''}${format(new Date(r.received_on), 'dd MMM yyyy')} · ${r.method.replace(/_/g, ' ')}`}
+              // Takings have no document number; name who paid, not a dash.
+              mobileTitle={(r) => r.document ?? r.customer ?? KIND_LABEL[r.kind]}
+              mobileCompact={(r) => <Badge variant="outline" className="text-[11px]">{KIND_LABEL[r.kind]}</Badge>}
               emptyState={<p className="text-center text-muted-foreground py-8 text-sm">{received.isLoading ? 'Loading…' : 'Nothing received in this period.'}</p>}
             />
           )}

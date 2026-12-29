@@ -125,12 +125,13 @@ export default function Customers() {
   const toggle = (id: string) => setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 max-md:space-y-4">
       <PageHeader
         title="Customers"
         description="One record per customer: contacts, TIN, payment terms and the names their payments arrive under."
         actions={!customers.error && (
-          <div className="flex flex-wrap gap-2">
+          // On a phone the buttons stay on one line, New customer first, and slide sideways.
+          <div className="flex flex-wrap gap-2 max-sm:flex-row-reverse max-sm:flex-nowrap max-sm:[&>*]:shrink-0">
             {isFinance && selected.length >= 2 && (
               <Button variant="outline" onClick={() => { setKeepId(selected[0]); setMergeOpen(true); }}>Merge {selected.length}</Button>
             )}

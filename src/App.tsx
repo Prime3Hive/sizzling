@@ -50,7 +50,7 @@ const AdminHub          = lazy(() => import("./pages/AdminHub"));
 const Me                = lazy(() => import("./pages/Me"));
 const Work              = lazy(() => import("./pages/Work"));
 const Help              = lazy(() => import("./pages/Help"));
-// The executive dashboard now lives under Finance › Overview.
+// The executive dashboard lives under Finance › Overview.
 const Dashboard         = lazy(() => import("./pages/Dashboard"));
 const Auth              = lazy(() => import("./pages/Auth"));
 const Expenses          = lazy(() => import("./pages/Expenses"));
@@ -130,7 +130,11 @@ const ProtectedRoute = ({
 const FinanceIndex = () => {
   const access = useNavAccess();
   if (access.loading) return <PageLoader />;
-  const to = landingOf(WORKSPACES.find((w) => w.id === 'finance')!, access);
+  // Invoices and expenses used to be Finance pages; an old link or bookmark
+  // to /finance still lands someone on the first of them they can open.
+  const to = (['finance', 'sales', 'buying'] as const)
+    .map((id) => landingOf(WORKSPACES.find((w) => w.id === id)!, access))
+    .find(Boolean) ?? null;
   return to ? <Navigate to={to} replace /> : <NoAccess />;
 };
 
