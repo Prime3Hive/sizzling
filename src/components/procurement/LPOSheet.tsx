@@ -1079,7 +1079,12 @@ export default function LPOSheet({ mode, lpo, templateLPO, sourceRequest, open, 
         open={showCompanyDlg}
         onOpenChange={setShowCompanyDlg}
         lpo={lpo}
-        onExport={company => { generateLPOPDF({ ...lpo, lpo_items: lines }, company).catch(console.error); }}
+        onExport={company => {
+          generateLPOPDF({ ...lpo, lpo_items: lines }, company).catch((err) => {
+            console.error('LPO PDF failed', err);
+            toast({ title: 'Could not make the PDF', description: err instanceof Error ? err.message : 'Try again.', variant: 'destructive' });
+          });
+        }}
       />
     </>
   );

@@ -4,6 +4,8 @@
 import type { jsPDF } from 'jspdf';
 import { formatDate, formatDateTime } from '@/lib/dates';
 import { logExport } from '@/lib/exportLog';
+import { loadJsPdf, loadXlsx, warmExport } from '@/lib/exportLibs';
+import { saveFile, savePdf } from '@/lib/saveFile';
 
 export interface BankRecExportItem {
   date: string;
@@ -79,8 +81,9 @@ function fit(doc: jsPDF, text: string, width: number): string {
 const plain = (s: string) => s.replace(/₦/g, 'NGN ').replace(/[^\x20-\x7E\xA0-\xFF]/g, ' ').replace(/\s+/g, ' ').trim();
 
 export async function exportBankRecPdf(d: BankRecExportData): Promise<void> {
+  warmExport('pdf');
   await logExport(`Bank reconciliation: ${d.bankName} ${d.accountNumber}, ${monthTitle(d.monthStart)}`, 'pdf');
-  const { jsPDF } = await import('jspdf');
+  const { jsPDF } = await loadJsPdf();
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   const pageW = doc.internal.pageSize.getWidth();
   const pageH = doc.internal.pageSize.getHeight();
@@ -228,12 +231,13 @@ export async function exportBankRecPdf(d: BankRecExportData): Promise<void> {
   doc.text('Reviewed by', right - 60, y + 4);
 
   footer();
-  doc.save(`${fileStem(d)}.pdf`);
+  savePdf(doc, `${fileStem(d)}.pdf`);
 }
 
 export async function exportBankRecExcel(d: BankRecExportData): Promise<void> {
+  warmExport('xlsx');
   await logExport(`Bank reconciliation: ${d.bankName} ${d.accountNumber}, ${monthTitle(d.monthStart)}`, 'xlsx');
-  const [XLSX, { saveAs }] = await Promise.all([import('xlsx'), import('file-saver')]);
+  const XLSX = await loadXlsx();
   const naira = (minor: number) => minor / 100;
 
   const summary: Array<Array<string | number>> = [
@@ -277,5 +281,5 @@ export async function exportBankRecExcel(d: BankRecExportData): Promise<void> {
   }
 
   const buf = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
-  saveAs(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), `${fileStem(d)}.xlsx`);
+  saveFile(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), `${fileStem(d)}.xlsx`);
 }

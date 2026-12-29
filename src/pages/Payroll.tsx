@@ -455,7 +455,7 @@ const Payroll = () => {
   const pendingCount = filteredRecords.filter(r => r.status === 'pending').length;
 
   const exportToExcel = async () => {
-    const [XLSX, { saveAs }] = await Promise.all([import('xlsx'), import('file-saver')]);
+    const [XLSX, { saveFile }] = await Promise.all([import('@/lib/exportLibs').then((m) => m.loadXlsx()), import('@/lib/saveFile')]);
     const headers = ['S/N', 'Staff ID', 'Staff Name', 'Department', 'Position', 'Salary Period', 'Period Start', 'Period End', 'Basic Salary', 'Allowances', 'Commission', 'PAYE', 'Pension (8%)', 'NHF', 'Other Deductions', 'Total Deductions', 'Net Pay', 'Employer Pension (10%)', 'Bank Name', 'Account Number', 'Account Name', 'Status', 'Paid Date'];
     const rows = filteredRecords.map((r, i) => [
       i + 1, r.staff_id_number, r.staff_name, r.department, r.position, r.salary_period,
@@ -481,13 +481,13 @@ const Payroll = () => {
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, 'Payroll');
     const wbout = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
-    saveAs(new Blob([wbout], { type: 'application/octet-stream' }), `Payroll_${format(new Date(), 'yyyy-MM-dd')}.xlsx`);
+    saveFile(new Blob([wbout], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), `Payroll_${format(new Date(), 'yyyy-MM-dd')}.xlsx`);
   };
 
   // Statutory filing schedules — one workbook, one sheet per agency, in the
   // layout the State IRS / PFAs / FMBN expect for monthly remittance filings.
   const exportStatutorySchedules = async () => {
-    const [XLSX, { saveAs }] = await Promise.all([import('xlsx'), import('file-saver')]);
+    const [XLSX, { saveFile }] = await Promise.all([import('@/lib/exportLibs').then((m) => m.loadXlsx()), import('@/lib/saveFile')]);
     const rows = filteredRecords;
     // Pensionable pay excludes commission; taxable pay includes it.
     const gross = (r: PayrollRecord) => Number(r.basic_salary) + Number(r.allowances);
@@ -542,7 +542,7 @@ const Payroll = () => {
     XLSX.utils.book_append_sheet(wb, nhfSheet, 'NHF');
     [payeSheet, pensionSheet, nhfSheet].forEach(ws => { ws['!cols'] = Array(10).fill({ wch: 16 }); });
     const wbout = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
-    saveAs(new Blob([wbout], { type: 'application/octet-stream' }), `Statutory_Schedules_${format(new Date(), 'yyyy-MM-dd')}.xlsx`);
+    saveFile(new Blob([wbout], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), `Statutory_Schedules_${format(new Date(), 'yyyy-MM-dd')}.xlsx`);
   };
 
   // Export the current (filtered) payroll list as a register PDF
@@ -567,17 +567,20 @@ const Payroll = () => {
       const el = payslipRef.current;
       if (!el || cancelled) return;
       try {
-        const [{ captureElement, savePdf }, { jsPDF }] = await Promise.all([
+        const [{ captureElement, canvasToPdfImage, savePdf }, { jsPDF }] = await Promise.all([
           import('@/lib/htmlToPdf'),
-          import('jspdf'),
+          import('@/lib/exportLibs').then((m) => m.loadJsPdf()),
         ]);
         const canvas = await captureElement(el, { scale: 2 });
-        const imgData = canvas.toDataURL('image/png');
+        const { data: imgData, format: imgFormat } = canvasToPdfImage(canvas);
         // PayslipTemplate is A5-landscape (210mm × ~148mm)
         const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a5' });
         const pageW = pdf.internal.pageSize.getWidth();
         const imgH = (canvas.height / canvas.width) * pageW;
-        pdf.addImage(imgData, 'PNG', 0, 0, pageW, imgH);
+        // A payslip with long notes or bank details is taller than the page:
+        // shrink it to fit instead of cutting off the bottom.
+        const fit = Math.min(1, pdf.internal.pageSize.getHeight() / imgH);
+        pdf.addImage(imgData, imgFormat, (pageW - pageW * fit) / 2, 0, pageW * fit, imgH * fit, undefined, 'FAST');
         const safeName = payslipRecord.staff_name.replace(/[^\w]+/g, '_');
         savePdf(pdf, `Payslip_${safeName}_${format(new Date(payslipRecord.period_end), 'yyyy-MM-dd')}.pdf`);
       } catch (err: any) {
@@ -685,7 +688,7 @@ const Payroll = () => {
             <FileSpreadsheet className="h-4 w-4 mr-2" />Statutory Schedules
           </Button>
           <Button variant="outline" disabled={filteredRecords.filter(r => r.status === 'pending').length === 0} onClick={async () => {
-            const { saveAs } = await import('file-saver');
+            const { saveFile } = await import('@/lib/saveFile');
             const rows = filteredRecords.filter(r => r.status === 'pending');
             const header = 'Staff Name,Staff ID,Department,Bank Name,Account Number,Account Name,Net Pay (NGN),Period\n';
             const csv = rows.map(r => [
@@ -698,8 +701,8 @@ const Payroll = () => {
               Number(r.net_pay).toFixed(2),
               `"${format(new Date(r.period_start), 'dd MMM')} - ${format(new Date(r.period_end), 'dd MMM yyyy')}"`,
             ].join(',')).join('\n');
-            const blob = new Blob([header + csv], { type: 'text/csv;charset=utf-8;' });
-            saveAs(blob, `bank-transfers-${format(new Date(), 'yyyy-MM-dd')}.csv`);
+            const blob = new Blob([header + csv], { type: 'text/csv;charset=utf-8' });
+            saveFile(blob, `bank-transfers-${format(new Date(), 'yyyy-MM-dd')}.csv`);
           }}>
             <FileSpreadsheet className="h-4 w-4 mr-2" />Bank Transfers
           </Button>

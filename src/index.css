@@ -183,6 +183,51 @@ All colors MUST be HSL.
   img, svg, video, canvas {
     max-width: 100%;
   }
+
+  /* Touch. A browser waits after a tap in case a second one follows (double-tap
+     to zoom), which makes every button feel late. "manipulation" says these
+     never double-tap-zoom, so the click fires at once. Pinch-zoom still works. */
+  a, button, summary, label, select, input, textarea,
+  [role="button"], [role="tab"], [role="menuitem"], [role="option"], [role="switch"], [role="checkbox"], [role="combobox"] {
+    touch-action: manipulation;
+  }
+
+  /* Holding a finger on a control should not select its label or pop up the
+     copy menu. Text that is content stays selectable. */
+  button, summary, [role="button"], [role="tab"], [role="menuitem"], [role="switch"] {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+}
+
+/* Feedback the moment a finger lands. With no hover on a touch screen and the
+   grey tap flash turned off, nothing else tells the person the tap was felt
+   until the click arrives on release. Not transitioned on the way in, so it
+   is instant. */
+@media (hover: none) {
+  :is(a, button, summary, [role="button"], [role="tab"], [role="menuitem"], [role="option"]):active:not(:disabled):not([aria-disabled="true"]) {
+    opacity: 0.6;
+  }
+
+  /* Row actions and the toast's close button are revealed by hover on a
+     desktop. With no hover they would never appear. */
+  .group-hover\:opacity-100,
+  .md\:group-hover\:opacity-100 {
+    opacity: 1;
+  }
+}
+
+/* iOS zooms the page when focus lands in a field whose text is under 16px, and
+   does not zoom back. The shared inputs are already 16px on a phone; this
+   catches the ones a page has shrunk (a filter row, a table cell). */
+@media (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+  textarea:not([hidden]),
+  select:not([hidden]) {
+    /* :not() is there for weight: it lets this beat a text-sm class. */
+    font-size: max(16px, 1em);
+  }
 }
 
 @layer utilities {

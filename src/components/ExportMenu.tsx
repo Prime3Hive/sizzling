@@ -7,6 +7,7 @@ import {
 import { useToast } from '@/hooks/use-toast';
 import { exportTable, type ExportFormat, type ExportTableSpec } from '@/lib/exportTable';
 import { logExport } from '@/lib/exportLog';
+import { warmExport } from '@/lib/exportLibs';
 
 /**
  * The one export control: PDF, Excel and CSV of whatever table is on screen.
@@ -34,21 +35,30 @@ export function ExportMenu<T>({
     setBusy(format);
     try {
       const spec = typeof table === 'function' ? table() : table;
+      // Fetch the PDF or Excel writer while the audit log is being written,
+      // not after it: on a phone each is a wait of its own.
+      warmExport(format);
       await logExport(spec.title, format, spec.rows.length);
-      await exportTable(format, spec);
-      const name = format === 'pdf' ? 'PDF' : format === 'xlsx' ? 'Excel' : 'CSV';
-      toast({ title: `${spec.title} exported`, description: `Downloaded as ${name}.` });
+      const result = await exportTable(format, spec);
+      // 'ready': the phone is showing its own "Your file is ready" sheet.
+      if (result === 'downloaded') {
+        const name = format === 'pdf' ? 'PDF' : format === 'xlsx' ? 'Excel' : 'CSV';
+        toast({ title: `${spec.title} exported`, description: `Downloaded as ${name}.` });
+      }
     } catch (err) {
       console.error('Export failed', err);
-      const recorded = err instanceof Error && err.message.includes('audit log');
-      toast({ title: 'Export failed', description: recorded ? (err as Error).message : 'The file could not be made. Try again.', variant: 'destructive' });
+      // Our own messages (audit log, export tool not loaded) say what to do.
+      const ours = err instanceof Error && /audit log|export tool/.test(err.message);
+      toast({ title: 'Export failed', description: ours ? (err as Error).message : 'The file could not be made. Try again.', variant: 'destructive' });
     } finally {
       setBusy(null);
     }
   };
 
   return (
-    <DropdownMenu>
+    // Opening the menu is the signal that a file is wanted: start fetching the
+    // PDF writer now, so it is usually there by the time a format is picked.
+    <DropdownMenu onOpenChange={(open) => { if (open) warmExport('pdf'); }}>
       <DropdownMenuTrigger asChild>
         <Button variant={variant} size={size} className={className} disabled={disabled || !!busy}>
           {busy

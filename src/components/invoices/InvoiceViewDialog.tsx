@@ -40,6 +40,7 @@ import { CreditNoteDialog } from "@/components/invoices/CreditNoteDialog";
 import InvoiceShareMenu from "./InvoiceShareMenu";
 import { formatDate } from "@/lib/dates";
 import { RecordHistory } from "@/components/RecordHistory";
+import { printHtml } from "@/lib/printHtml";
 
 interface Props {
   invoice: Invoice | null;
@@ -277,41 +278,30 @@ export default function InvoiceViewDialog({ invoice, open, onOpenChange, onEdit 
   const handlePrint = () => {
     const el = printRef.current;
     if (!el) return;
-    const w = window.open("", "_blank");
-    // Mobile browsers block popups aggressively; failing silently made the
-    // Print button look broken. Tell the user what happened.
-    if (!w) {
+    // printHtml copes with a phone: it does not close the print tab before
+    // printing has started, and prints from this page when no tab can open.
+    const ok = printHtml(el.innerHTML, {
+      title: String(invoice.invoice_number ?? invoice.quotation_number ?? "Invoice"),
+      styles: `
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: Arial, sans-serif; }
+        body { padding: 24px; color: #111; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: 8px 10px; text-align: left; }
+        th { background: #f4f4f4; font-size: 12px; }
+        td { font-size: 13px; border-bottom: 1px solid #eee; }
+        .text-right { text-align: right; }
+        .font-bold { font-weight: 700; }
+        .totals-row { border-top: 2px solid #333; }
+        @media print { body { padding: 0; } }
+      `,
+    });
+    if (!ok) {
       toast({
         title: "Couldn't open the print view",
-        description: "Your browser blocked the popup. Allow popups for this site, or use Download PDF.",
+        description: "This device would not print from the page. Use Download PDF and print that.",
         variant: "destructive",
       });
-      return;
     }
-    w.document.write(`
-      <!DOCTYPE html>
-      <html>
-        <head>
-          <title>${invoice.invoice_number ?? invoice.quotation_number}</title>
-          <style>
-            * { box-sizing: border-box; margin: 0; padding: 0; font-family: Arial, sans-serif; }
-            body { padding: 24px; color: #111; }
-            table { width: 100%; border-collapse: collapse; }
-            th, td { padding: 8px 10px; text-align: left; }
-            th { background: #f4f4f4; font-size: 12px; }
-            td { font-size: 13px; border-bottom: 1px solid #eee; }
-            .text-right { text-align: right; }
-            .font-bold { font-weight: 700; }
-            .totals-row { border-top: 2px solid #333; }
-            @media print { body { padding: 0; } }
-          </style>
-        </head>
-        <body>${el.innerHTML}</body>
-      </html>
-    `);
-    w.document.close();
-    w.focus();
-    setTimeout(() => { w.print(); w.close(); }, 400);
   };
 
   const displayNumber = invoice.invoice_number ?? invoice.quotation_number;

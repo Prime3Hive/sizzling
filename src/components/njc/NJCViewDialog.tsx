@@ -6,6 +6,7 @@ import { Printer, Edit } from "lucide-react";
 import { formatNairaCompact } from "@/lib/currency";
 import { format } from "date-fns";
 import type { NJCSupplyWithItems } from "@/lib/njcExport";
+import { printHtml } from "@/lib/printHtml";
 
 interface NJCViewDialogProps {
   supply: NJCSupplyWithItems | null;
@@ -31,10 +32,7 @@ export default function NJCViewDialog({ supply, open, onOpenChange, onEdit }: NJ
   const status = statusStyles[supply.payment_status] ?? statusStyles.pending;
 
   const handlePrint = () => {
-    const win = window.open("", "_blank");
-    if (!win) return;
-    win.document.write(`
-      <html><head><title>${supply.invoice_title || "NJC Invoice"}</title>
+    printHtml(`
       <style>
         body { font-family: Arial, sans-serif; padding: 32px; color: #111; }
         h1 { font-size: 20px; margin-bottom: 4px; }
@@ -46,7 +44,7 @@ export default function NJCViewDialog({ supply, open, onOpenChange, onEdit }: NJ
         .totals td { border: none; padding: 3px 0; }
         .totals .grand { font-weight: bold; font-size: 15px; border-top: 2px solid #111; padding-top: 6px; }
         .notes { margin-top: 20px; font-size: 13px; color: #444; }
-      </style></head><body>
+      </style>
       <h1>${supply.invoice_title || "PROVISION OF SNACKS"}</h1>
       <div class="meta">
         Date: ${format(new Date(supply.supply_date), "dd MMM yyyy")} &nbsp;|&nbsp;
@@ -73,9 +71,7 @@ export default function NJCViewDialog({ supply, open, onOpenChange, onEdit }: NJ
         <tr class="grand"><td>Grand Total:</td><td align="right">₦${supply.total_amount.toLocaleString("en-NG", { minimumFractionDigits: 2 })}</td></tr>
       </table>
       ${supply.supply_details ? `<div class="notes"><strong>Notes:</strong><br>${supply.supply_details}</div>` : ""}
-    </body></html>`);
-    win.document.close();
-    win.print();
+    `, { title: supply.invoice_title || "NJC Invoice" });
   };
 
   return (

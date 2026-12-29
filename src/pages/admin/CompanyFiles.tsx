@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 import { format } from 'date-fns';
 import { useNavigate } from 'react-router-dom';
+import { saveFile } from '@/lib/saveFile';
 
 interface CompanyFolder {
   id: string;
@@ -250,17 +251,12 @@ export default function CompanyFiles() {
   const handleDownload = async (file: CompanyFile) => {
     const { data, error } = await supabase.storage
       .from(BUCKET)
-      .createSignedUrl(file.storage_path, 60);
+      .download(file.storage_path);
     if (error || !data) {
       toast({ title: 'Download failed', description: error?.message, variant: 'destructive' });
       return;
     }
-    const a = document.createElement('a');
-    a.href = data.signedUrl;
-    a.download = file.name;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
+    saveFile(data, file.name);
   };
 
   const handleDragOver = useCallback((e: React.DragEvent) => {

@@ -13,6 +13,8 @@ import { plural } from '@/lib/utils';
 import type { jsPDF } from 'jspdf';
 import type { Invoice, InvoiceItem } from '@/types/invoices';
 import { formatDate } from './dates';
+import { loadJsPdf } from './exportLibs';
+import { savePdf } from './saveFile';
 import { DEFAULT_SELLER, type SellerDetails } from './company';
 import {
   invoiceSummaryRows, lineDiscountLabel, storedInvoiceTotals,
@@ -513,7 +515,7 @@ export async function buildInvoicePdf(
   opts: InvoicePdfOptions = {},
 ): Promise<jsPDF> {
   const [{ jsPDF: JsPDF }, logo, seller] = await Promise.all([
-    import('jspdf'),
+    loadJsPdf(),
     opts.logo === undefined ? loadLogo() : Promise.resolve(opts.logo),
     opts.seller
       ? Promise.resolve(opts.seller)
@@ -566,6 +568,5 @@ export async function downloadInvoicePdf(
   opts: InvoicePdfOptions = {},
 ): Promise<void> {
   const doc = await buildInvoicePdf(invoice, items, opts);
-  const { savePdf } = await import('./htmlToPdf');
-  savePdf(doc as any, opts.fileName ?? `${invoice.invoice_number ?? invoice.quotation_number}.pdf`);
+  savePdf(doc, opts.fileName ?? `${invoice.invoice_number ?? invoice.quotation_number}.pdf`);
 }

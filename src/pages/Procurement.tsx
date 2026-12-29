@@ -565,7 +565,10 @@ export default function Procurement() {
         open={companyDlgOpen}
         onOpenChange={setCompanyDlgOpen}
         onExport={company => {
-          if (exportLPO) generateLPOPDF(exportLPO, company).catch(console.error);
+          if (exportLPO) generateLPOPDF(exportLPO, company).catch((err) => {
+            console.error('LPO PDF failed', err);
+            toast({ title: 'Could not make the PDF', description: err instanceof Error ? err.message : 'Try again.', variant: 'destructive' });
+          });
         }}
       />
 
@@ -574,7 +577,10 @@ export default function Procurement() {
         open={blankDlgOpen}
         onOpenChange={setBlankDlgOpen}
         onExport={company => {
-          generateBlankLPOPDF(company).catch(console.error);
+          generateBlankLPOPDF(company).catch((err) => {
+            console.error('LPO PDF failed', err);
+            toast({ title: 'Could not make the PDF', description: err instanceof Error ? err.message : 'Try again.', variant: 'destructive' });
+          });
         }}
       />
     </div>

@@ -352,10 +352,12 @@ function WorkspaceTabs({ access }: { access: NavAccess }) {
 
   return (
     // On a phone the row sticks under the top bar (which already names the
-    // page), so switching sections never means scrolling back up.
+    // page), so switching sections never means scrolling back up. The phone's
+    // bars are solid, not blurred: a backdrop blur is redone on every frame of
+    // a scroll, and three bars of it made scrolling stutter.
     <div className={cn(
       'mb-6 border-b',
-      'max-lg:sticky max-lg:top-[calc(60px+env(safe-area-inset-top))] max-lg:z-20 max-lg:-mx-4 max-lg:-mt-5 max-lg:mb-4 max-lg:bg-background/95 max-lg:px-4 max-lg:backdrop-blur sm:max-lg:-mx-6 sm:max-lg:px-6',
+      'max-lg:sticky max-lg:top-[calc(60px+env(safe-area-inset-top))] max-lg:z-20 max-lg:-mx-4 max-lg:-mt-5 max-lg:mb-4 max-lg:bg-background max-lg:px-4 sm:max-lg:-mx-6 sm:max-lg:px-6',
     )}>
       <div className="mb-1 text-xs font-bold uppercase tracking-[0.08em] text-muted-foreground max-lg:hidden">
         {here.workspace.label}
@@ -439,7 +441,7 @@ function MobileTopBar({ access }: { access: NavAccess }) {
   const title = titleFor(pathname, search, access);
 
   return (
-    <header className="sticky top-0 z-30 flex h-[calc(60px+env(safe-area-inset-top))] shrink-0 items-center gap-1.5 border-b bg-card/95 pl-4 pr-2 pt-[env(safe-area-inset-top)] backdrop-blur lg:hidden">
+    <header className="sticky top-0 z-30 flex h-[calc(60px+env(safe-area-inset-top))] shrink-0 items-center gap-1.5 border-b bg-card pl-4 pr-2 pt-[env(safe-area-inset-top)] lg:hidden">
       {sub ? (
         <button
           type="button"
@@ -497,7 +499,7 @@ function MobileTabBar({ access, badge, onCreate }: { access: NavAccess; badge: n
   return (
     <nav
       aria-label="Main"
-      className="fixed inset-x-0 bottom-0 z-40 flex items-end border-t bg-card/95 px-1 pb-[env(safe-area-inset-bottom)] pt-1 backdrop-blur lg:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 flex items-end border-t bg-card px-1 pb-[env(safe-area-inset-bottom)] pt-1 lg:hidden"
     >
       <Tab to={HOME.to} label="Home" icon={HOME.icon} active={pathname === '/dashboard'} tour="home" />
       {!access.isPending && (

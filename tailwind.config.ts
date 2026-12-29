@@ -2,6 +2,11 @@ import type { Config } from "tailwindcss";
 
 export default {
   darkMode: ["class"],
+  // A phone has no hover, so it fakes one: the first tap applies :hover and
+  // leaves it on until something else is tapped. Cards stayed enlarged and
+  // rows stayed shaded. With this, every hover: class is wrapped in
+  // @media (hover: hover) and a touch screen never sees it.
+  future: { hoverOnlyWhenSupported: true },
   content: ["./pages/**/*.{ts,tsx}", "./components/**/*.{ts,tsx}", "./app/**/*.{ts,tsx}", "./src/**/*.{ts,tsx}"],
   prefix: "",
   theme: {

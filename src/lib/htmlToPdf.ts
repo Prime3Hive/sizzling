@@ -24,6 +24,8 @@
 //     straight through that, so the scale is reduced until the canvas fits.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { loadHtml2canvas } from "./exportLibs";
+
 /** Iterative-ish cap used by mobile Safari; stay comfortably under it. */
 const MAX_CANVAS_PIXELS = 16_000_000;
 /** Older iOS caps a single canvas edge here. */
@@ -60,13 +62,16 @@ export async function captureElement(
   el: HTMLElement,
   { scale = 2, width, backgroundColor = "#ffffff" }: CaptureOptions = {},
 ): Promise<HTMLCanvasElement> {
-  const { default: html2canvas } = await import("html2canvas");
+  const { default: html2canvas } = await loadHtml2canvas();
 
   // offsetWidth/Height are the template's own laid-out box, independent of the
   // device viewport — that is exactly the region we want in the PDF.
   const targetWidth = width ?? (el.offsetWidth || el.scrollWidth);
   const targetHeight = el.offsetHeight || el.scrollHeight;
-  const finalScale = safeCaptureScale(targetWidth, targetHeight, scale);
+  // A phone has a fraction of a desktop's memory for canvases; 1.5x is still
+  // sharp in print and is a little over half the pixels of 2x.
+  const onPhone = typeof window !== "undefined" && window.matchMedia?.("(pointer: coarse)").matches;
+  const finalScale = safeCaptureScale(targetWidth, targetHeight, onPhone ? Math.min(scale, 1.5) : scale);
 
   const canvas = await html2canvas(el, {
     scale: finalScale,
@@ -92,18 +97,16 @@ export async function captureElement(
 }
 
 /**
- * Save a jsPDF document. `doc.save()` alone is unreliable in mobile Safari,
- * where a programmatic `<a download>` is often ignored; falling back to opening
- * the blob lets the user share/save it through the OS sheet instead of the tap
- * appearing to do nothing.
+ * The captured page as an image for jsPDF.
+ *
+ * JPEG, not PNG: jsPDF copies a JPEG into the file as it is, but has to unpack
+ * and re-pack a PNG pixel by pixel in JavaScript. For a full-page capture that
+ * took many seconds on a phone (and could run it out of memory), and made a
+ * PDF several times larger. The capture has a solid white background, so
+ * nothing is lost by dropping the transparency.
  */
-export function savePdf(doc: { save: (n: string) => void; output: (t: "blob") => Blob }, filename: string) {
-  try {
-    doc.save(filename);
-  } catch {
-    const url = URL.createObjectURL(doc.output("blob"));
-    const opened = window.open(url, "_blank");
-    if (!opened) window.location.href = url;
-    setTimeout(() => URL.revokeObjectURL(url), 60_000);
-  }
+export function canvasToPdfImage(canvas: HTMLCanvasElement): { data: string; format: "JPEG" } {
+  return { data: canvas.toDataURL("image/jpeg", 0.92), format: "JPEG" };
 }
+
+export { savePdf } from "./saveFile";

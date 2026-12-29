@@ -379,7 +379,7 @@ export async function readStatementFile(file: File): Promise<unknown[][]> {
   }
   if (kind === 'csv') return parseCsv(await file.text());
   if (kind === 'excel') {
-    const XLSX = await import('xlsx');
+    const XLSX = await (await import('@/lib/exportLibs')).loadXlsx();
     const wb = XLSX.read(await file.arrayBuffer(), { type: 'array', cellDates: false });
     const ws = wb.Sheets[wb.SheetNames[0]];
     if (!ws) return [];

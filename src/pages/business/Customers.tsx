@@ -20,6 +20,7 @@ import { PageHeader, EmptyState } from "@/components/shell/ui";
 import { formatNairaCompact } from "@/lib/currency";
 import { logExport } from "@/lib/exportLog";
 import { formatDate, periodRange, todayLagos } from "@/lib/dates";
+import { saveFile } from "@/lib/saveFile";
 
 const db = supabase as any;
 
@@ -294,11 +295,7 @@ function StatementDialog({ customer, onClose }: { customer: Customer; onClose: (
       ...(data ?? []).map((r) => [formatDate(r.entry_date), r.kind, r.reference ?? "", r.description, Number(r.debit).toFixed(2), Number(r.credit).toFixed(2), Number(r.balance).toFixed(2)]),
     ];
     const blob = new Blob(["\uFEFF" + lines.map((l) => l.map(cell).join(",")).join("\r\n")], { type: "text/csv;charset=utf-8" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = `statement-${customer.name.replace(/[^\w]+/g, "-").toLowerCase()}-${from}_to_${to}.csv`;
-    a.click();
-    URL.revokeObjectURL(a.href);
+    saveFile(blob, `statement-${customer.name.replace(/[^\w]+/g, "-").toLowerCase()}-${from}_to_${to}.csv`);
   };
 
   return (

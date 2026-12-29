@@ -10,6 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Upload, FileText, Trash2, Download, Eye, File, Image, FileSpreadsheet } from "lucide-react";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { formatDate } from "@/lib/dates";
+import { openUrl, saveFile } from "@/lib/saveFile";
 
 interface StaffDocument {
   id: string;
@@ -151,14 +152,10 @@ const StaffDocuments = ({ staffProfileId, staffName }: StaffDocumentsProps) => {
     try {
       const { data, error } = await supabase.storage
         .from("staff-documents")
-        .createSignedUrl(doc.file_path, 60);
+        .download(doc.file_path);
 
       if (error) throw error;
-
-      const link = document.createElement("a");
-      link.href = data.signedUrl;
-      link.download = doc.file_name;
-      link.click();
+      saveFile(data, doc.file_name);
     } catch (error: any) {
       toast({ title: "Error", description: error.message, variant: "destructive" });
     }
@@ -171,7 +168,7 @@ const StaffDocuments = ({ staffProfileId, staffName }: StaffDocumentsProps) => {
         .createSignedUrl(doc.file_path, 300);
 
       if (error) throw error;
-      window.open(data.signedUrl, "_blank");
+      openUrl(data.signedUrl);
     } catch (error: any) {
       toast({ title: "Error", description: error.message, variant: "destructive" });
     }

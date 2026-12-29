@@ -1065,10 +1065,10 @@ const StaffProfiles = () => {
     exportTimeoutRef.current = setTimeout(async () => {
       if (printableRef.current) {
         try {
-          await exportStaffProfilePDF(printableRef.current, profile.full_name);
-          toast({ title: "Exported successfully" });
-        } catch {
-          toast({ title: "Export failed", variant: "destructive" });
+          const result = await exportStaffProfilePDF(printableRef.current, profile.full_name);
+          if (result === "downloaded") toast({ title: "Exported successfully" });
+        } catch (err) {
+          toast({ title: "Export failed", description: err instanceof Error ? err.message : undefined, variant: "destructive" });
         }
       }
       setExportingProfile(null);

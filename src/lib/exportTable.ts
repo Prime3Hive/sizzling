@@ -6,6 +6,8 @@
 // import(), when someone asks for that format.
 
 import { formatDate, todayLagos } from '@/lib/dates';
+import { loadJsPdf, loadXlsx } from '@/lib/exportLibs';
+import { saveFile, savePdf } from '@/lib/saveFile';
 
 export type ExportKind = 'text' | 'money' | 'number' | 'date';
 export type ExportFormat = 'pdf' | 'xlsx' | 'csv';
@@ -152,28 +154,19 @@ export function buildCsv(table: ShapedTable): string {
 
 // ── Download ─────────────────────────────────────────────────────────────────
 
-function download(blob: Blob, fileName: string) {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = fileName;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  // Give the browser a moment to start the download before the URL goes away.
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
+/** 'downloaded', or 'ready' when a sheet is asking the person to tap Save (iPhone, iPad). */
+export type ExportResult = 'downloaded' | 'ready';
 
-export function exportCsv<T>(spec: ExportTableSpec<T>): void {
+export function exportCsv<T>(spec: ExportTableSpec<T>): ExportResult {
   const table = shapeTable(spec);
-  download(new Blob([buildCsv(table)], { type: 'text/csv;charset=utf-8' }), `${table.fileName}.csv`);
+  return saveFile(new Blob([buildCsv(table)], { type: 'text/csv;charset=utf-8' }), `${table.fileName}.csv`);
 }
 
 // ── Excel ────────────────────────────────────────────────────────────────────
 
-export async function exportXlsx<T>(spec: ExportTableSpec<T>): Promise<void> {
+export async function exportXlsx<T>(spec: ExportTableSpec<T>): Promise<ExportResult> {
   const table = shapeTable(spec);
-  const XLSX = await import('xlsx');
+  const XLSX = await loadXlsx();
   const top: (string | number)[][] = [[table.title]];
   if (table.subtitle) top.push([table.subtitle]);
   top.push([]);
@@ -192,7 +185,7 @@ export async function exportXlsx<T>(spec: ExportTableSpec<T>): Promise<void> {
   // Sheet names: 31 characters at most, none of \ / ? * [ ] :
   XLSX.utils.book_append_sheet(wb, ws, table.title.replace(/[\\/?*[\]:]/g, ' ').slice(0, 31) || 'Export');
   const bytes = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
-  download(
+  return saveFile(
     new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }),
     `${table.fileName}.xlsx`,
   );
@@ -214,9 +207,9 @@ export function pdfSafe(text: string): string {
 }
 
 /** A real text PDF (selectable, searchable): the table is drawn cell by cell. */
-export async function exportPdf<T>(spec: ExportTableSpec<T>): Promise<void> {
+export async function exportPdf<T>(spec: ExportTableSpec<T>): Promise<ExportResult> {
   const table = shapeTable(spec);
-  const { jsPDF } = await import('jspdf');
+  const { jsPDF } = await loadJsPdf();
   const landscape = table.headers.length > 5;
   const doc = new jsPDF({ orientation: landscape ? 'landscape' : 'portrait', unit: 'mm', format: 'a4' });
   const pageW = doc.internal.pageSize.getWidth();
@@ -328,10 +321,10 @@ export async function exportPdf<T>(spec: ExportTableSpec<T>): Promise<void> {
     doc.text(stamp, marginX, pageH - 7);
     doc.text(`Page ${p} of ${pages}`, pageW - marginX, pageH - 7, { align: 'right' });
   }
-  doc.save(`${table.fileName}.pdf`);
+  return savePdf(doc, `${table.fileName}.pdf`);
 }
 
-export async function exportTable<T>(format: ExportFormat, spec: ExportTableSpec<T>): Promise<void> {
+export async function exportTable<T>(format: ExportFormat, spec: ExportTableSpec<T>): Promise<ExportResult> {
   if (format === 'csv') return exportCsv(spec);
   if (format === 'xlsx') return exportXlsx(spec);
   return exportPdf(spec);

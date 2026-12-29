@@ -12,6 +12,7 @@ import AppShell from "./components/shell/AppShell";
 import SmoothScroll from "./components/shell/SmoothScroll";
 import SessionTimeoutWarning from "./components/SessionTimeoutWarning";
 import PageLoader from "./components/PageLoader";
+import FileReady from "./components/FileReady";
 import NoAccess from "./components/NoAccess";
 import { SecondStepGate } from "./components/security/SecondStepGate";
 import { useNavAccess } from "./components/shell/useNavAccess";
@@ -139,6 +140,7 @@ const App = () => (
         <SessionTimeoutWarning />
         <RoleProvider>
           <Toaster />
+          <FileReady />
           <BrowserRouter>
             <SmoothScroll />
             <Suspense fallback={<PageLoader />}>

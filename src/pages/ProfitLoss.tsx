@@ -345,7 +345,7 @@ const ProfitLoss = () => {
 
   // ── Exports ────────────────────────────────────────────────────────────────
   const exportToExcel = async () => {
-    const [XLSX, { saveAs }] = await Promise.all([import('xlsx'), import('file-saver')]);
+    const [XLSX, { saveFile }] = await Promise.all([import('@/lib/exportLibs').then((m) => m.loadXlsx()), import('@/lib/saveFile')]);
     const headers = [
       'MONTH', 'DAILY SALES', 'EVENT SALES', 'INVOICE REVENUE', 'OTHER REVENUE', 'TOTAL SALES',
       'DAILY COGS', 'EVENT COGS', 'TOTAL COGS',
@@ -368,11 +368,11 @@ const ProfitLoss = () => {
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, 'P&L Dashboard');
     const wbout = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
-    saveAs(new Blob([wbout], { type: 'application/octet-stream' }), `PL_Dashboard_${selectedYear}.xlsx`);
+    saveFile(new Blob([wbout], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), `PL_Dashboard_${selectedYear}.xlsx`);
   };
 
   const exportToCSV = async () => {
-    const { saveAs } = await import('file-saver');
+    const { saveFile } = await import('@/lib/saveFile');
     const headers = ['Month', 'Revenue', 'COGS', 'Gross Profit', 'OpEX', 'Payroll', 'Commission', 'Net Profit', 'Margin'];
     const rows = monthlyData.map(m => [
       m.month, m.totalSales, m.totalCOGS, m.totalGrossProfit,
@@ -385,11 +385,11 @@ const ProfitLoss = () => {
       `${totalProfitMargin.toFixed(1)}%`,
     ]);
     const csv = [headers, ...rows].map(r => r.join(',')).join('\n');
-    saveAs(new Blob([csv], { type: 'text/csv;charset=utf-8;' }), `PL_Dashboard_${selectedYear}.csv`);
+    saveFile(new Blob([csv], { type: 'text/csv;charset=utf-8' }), `PL_Dashboard_${selectedYear}.csv`);
   };
 
   const exportToPDF = async () => {
-    const { jsPDF } = await import('jspdf');
+    const [{ jsPDF }, { savePdf }] = await Promise.all([import('@/lib/exportLibs').then((m) => m.loadJsPdf()), import('@/lib/saveFile')]);
     const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
     const W = doc.internal.pageSize.getWidth();
     const margin = 14;
@@ -556,7 +556,7 @@ const ProfitLoss = () => {
     doc.setTextColor(30, 30, 30);
     doc.text(`${totalProfitMargin.toFixed(1)}%`, cols[7].x + cols[7].w, y + 5.5, { align: 'right' });
 
-    doc.save(`ProfitLoss_${selectedYear}.pdf`);
+    savePdf(doc, `ProfitLoss_${selectedYear}.pdf`);
   };
 
   if (isLoading) return <PLSkeleton />;

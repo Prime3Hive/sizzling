@@ -11,6 +11,7 @@ import {
   Download, Eye, FolderOpen,
 } from 'lucide-react';
 import { format } from 'date-fns';
+import { openUrl, saveFile } from '@/lib/saveFile';
 
 interface StaffDocument {
   id: string;
@@ -78,6 +79,15 @@ export default function StaffMyDocuments() {
   });
 
   const openSignedUrl = async (doc: StaffDocument, download = false) => {
+    if (download) {
+      const { data: file, error: failed } = await supabase.storage.from('staff-documents').download(doc.file_path);
+      if (failed || !file) {
+        toast({ title: 'Could not download file', description: failed?.message, variant: 'destructive' });
+        return;
+      }
+      saveFile(file, doc.file_name);
+      return;
+    }
     const { data, error } = await supabase.storage
       .from('staff-documents')
       .createSignedUrl(doc.file_path, 300);
@@ -85,16 +95,7 @@ export default function StaffMyDocuments() {
       toast({ title: 'Could not open file', description: error?.message, variant: 'destructive' });
       return;
     }
-    if (download) {
-      const a = document.createElement('a');
-      a.href = data.signedUrl;
-      a.download = doc.file_name;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-    } else {
-      window.open(data.signedUrl, '_blank');
-    }
+    openUrl(data.signedUrl);
   };
 
   if (profileLoading || docsLoading) {

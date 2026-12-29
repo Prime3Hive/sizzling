@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { safeFormat } from "@/lib/safeDate";
 import { todayLagos } from "@/lib/dates";
+import { saveFile } from "@/lib/saveFile";
 
 interface ContactMessage {
   id: string;
@@ -155,13 +156,7 @@ export default function Messages() {
     ];
     const csv = rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\n");
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `subscribers-${todayLagos()}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-    toast({ title: `Exported ${subscribers.length} subscriber${subscribers.length === 1 ? "" : "s"}`, description: `${active.length} active` });
+    if (saveFile(blob, `subscribers-${todayLagos()}.csv`) === "downloaded") toast({ title: `Exported ${subscribers.length} subscriber${subscribers.length === 1 ? "" : "s"}`, description: `${active.length} active` });
   };
 
   const subscriberColumns: ResponsiveColumn<Subscriber>[] = [

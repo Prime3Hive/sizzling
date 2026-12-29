@@ -12,6 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { CalendarDays, Download, Loader2 } from "lucide-react";
 import { todayLagos } from "@/lib/dates";
+import { saveFile } from "@/lib/saveFile";
 
 interface Row {
   product_id: string;
@@ -101,11 +102,9 @@ export default function InventoryDailyReport({ open: openProp, onOpenChange }: {
       ].map((c) => `"${String(c).replace(/"/g, '""')}"`).join(",")),
     ].join("\n");
     const blob = new Blob([lines], { type: "text/csv" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url; a.download = `inventory-daily-report-${date}.csv`; a.click();
-    URL.revokeObjectURL(url);
-    toast({ title: "Daily report exported", description: date });
+    if (saveFile(blob, `inventory-daily-report-${date}.csv`) === "downloaded") {
+      toast({ title: "Daily report exported", description: date });
+    }
   };
 
   return (

@@ -1,5 +1,7 @@
 import type { jsPDF } from 'jspdf';
 import { format } from 'date-fns';
+import { loadJsPdf } from './exportLibs';
+import { savePdf } from './saveFile';
 
 export interface CompanyDetails {
   name: string;
@@ -128,18 +130,25 @@ function amountInWords(amount: number): string {
 }
 
 // ── Logo loader ───────────────────────────────────────────────────────────────
+// Scaled down first. jsPDF unpacks a PNG pixel by pixel, which is slow on a
+// phone at full size (500 px square); the logo is printed 18 mm wide, so
+// 200 px loses nothing.
 async function loadLogo(): Promise<string | null> {
   return new Promise(resolve => {
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.onload = () => {
       try {
+        const size = 200;
         const canvas = document.createElement('canvas');
-        canvas.width  = img.naturalWidth  || img.width;
-        canvas.height = img.naturalHeight || img.height;
+        canvas.width  = size;
+        canvas.height = size;
         const ctx = canvas.getContext('2d');
         if (!ctx) { resolve(null); return; }
-        ctx.drawImage(img, 0, 0);
+        const w = img.naturalWidth  || img.width;
+        const h = img.naturalHeight || img.height;
+        const k = Math.min(size / w, size / h);
+        ctx.drawImage(img, (size - w * k) / 2, (size - h * k) / 2, w * k, h * k);
         resolve(canvas.toDataURL('image/png'));
       } catch { resolve(null); }
     };
@@ -233,7 +242,7 @@ function drawBrandHeader(ctx: Ctx) {
   if (logo) {
     setFill(doc, WH);
     doc.circle(M + LOGO_SZ / 2, LOGO_Y + LOGO_SZ / 2, LOGO_SZ / 2 + 1.1, 'F');
-    doc.addImage(logo, 'PNG', M, LOGO_Y, LOGO_SZ, LOGO_SZ);
+    doc.addImage(logo, 'PNG', M, LOGO_Y, LOGO_SZ, LOGO_SZ, undefined, 'FAST');
   }
   const TX = logo ? M + LOGO_SZ + 5 : M;
 
@@ -722,7 +731,7 @@ function drawSignatures(ctx: Ctx) {
 }
 
 async function createCtx(company: CompanyDetails, subtitle: string): Promise<Ctx> {
-  const [{ jsPDF }, logo] = await Promise.all([import('jspdf'), loadLogo()]);
+  const [{ jsPDF }, logo] = await Promise.all([loadJsPdf(), loadLogo()]);
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   const W = doc.internal.pageSize.getWidth();
   const H = doc.internal.pageSize.getHeight();
@@ -763,7 +772,7 @@ export async function generateLPOPDF(lpo: any, company: CompanyDetails): Promise
   drawSignatures(ctx);
 
   paintFooters(ctx);
-  ctx.doc.save(`${lpo.lpo_number ?? 'LPO'}.pdf`);
+  savePdf(ctx.doc, `${lpo.lpo_number ?? 'LPO'}.pdf`);
 }
 
 // ── Blank / hand-written LPO template ────────────────────────────────────────
@@ -887,5 +896,5 @@ export async function generateBlankLPOPDF(company: CompanyDetails): Promise<void
 
   drawSignatures(ctx);
   paintFooters(ctx);
-  doc.save('LPO-Blank-Template.pdf');
+  savePdf(doc, 'LPO-Blank-Template.pdf');
 }

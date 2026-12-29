@@ -13,6 +13,7 @@ import { formatNairaCompact } from "@/lib/currency";
 import PayslipTemplate from "@/components/PayslipTemplate";
 import { Money } from "@/components/shell/ui";
 import { Grow } from "@/components/charts/ChartMotion";
+import { printHtml } from "@/lib/printHtml";
 
 interface PayrollRecord {
   id: string;
@@ -74,23 +75,14 @@ const MyPayslip = () => {
   const handlePrint = () => {
     const el = printRef.current;
     if (!el) return;
-    const win = window.open("", "_blank");
-    if (!win) return;
-    win.document.write(`
-      <html>
-        <head>
-          <title>Payslip</title>
-          <style>
-            * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-            body { margin: 0; padding: 0; background: #fff; }
-            @page { size: A5 landscape; margin: 0; }
-          </style>
-        </head>
-        <body>${el.innerHTML}</body>
-      </html>
-    `);
-    win.document.close();
-    win.print();
+    printHtml(el.innerHTML, {
+      title: "Payslip",
+      styles: `
+        * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        body { margin: 0; padding: 0; background: #fff; }
+        @page { size: A5 landscape; margin: 0; }
+      `,
+    });
   };
 
   // Summary stats

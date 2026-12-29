@@ -1,5 +1,7 @@
 import type { jsPDF } from "jspdf";
 import { format } from "date-fns";
+import { loadJsPdf } from "./exportLibs";
+import { savePdf } from "./saveFile";
 
 /** Minimal shape needed to render a payroll register row. */
 export interface PayrollPdfRecord {
@@ -73,7 +75,7 @@ export async function exportPayrollRegisterPdf(
   records: PayrollPdfRecord[],
   opts: PayrollPdfOptions = {},
 ): Promise<void> {
-  const { jsPDF } = await import("jspdf");
+  const { jsPDF } = await loadJsPdf();
   const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
   const pageW = doc.internal.pageSize.getWidth();
   const pageH = doc.internal.pageSize.getHeight();
@@ -250,5 +252,5 @@ export async function exportPayrollRegisterPdf(
   const name =
     opts.fileName ||
     `Payroll_Register_${format(new Date(), "yyyy-MM-dd")}.pdf`;
-  doc.save(name);
+  savePdf(doc, name);
 }

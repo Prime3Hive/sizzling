@@ -9,6 +9,7 @@
 import type { Invoice, InvoiceItem } from '@/types/invoices';
 import type { SellerDetails } from './company';
 import { allocateMinor, storedInvoiceTotals, toNaira } from './invoiceTotals';
+import { saveFile } from '@/lib/saveFile';
 
 export const STRUCTURED_FORMAT = 'sizzling-portal-invoice';
 export const STRUCTURED_FORMAT_VERSION = '1.0';
@@ -242,10 +243,5 @@ export function exportInvoiceStructured(
 /** Save the structured export as a .json file. */
 export function downloadStructuredInvoice(data: StructuredInvoice): void {
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `${data.document.number}.json`;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  saveFile(blob, `${data.document.number}.json`);
 }

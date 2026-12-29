@@ -16,6 +16,7 @@ import { formatMinor, sumMinor } from '@/lib/money';
 import { cn } from '@/lib/utils';
 import { useMediaQuery } from '@/hooks/use-media-query';
 import { Money } from "@/components/shell/ui";
+import { openUrl, saveFile } from '@/lib/saveFile';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // The expense list (§7).
@@ -184,7 +185,7 @@ export default function ExpenseTable({
     try {
       const { data, error } = await supabase.storage.from('receipts').createSignedUrl(path, 60);
       if (error) throw error;
-      window.open(data.signedUrl, '_blank');
+      openUrl(data.signedUrl);
     } catch (e: any) {
       toast({ title: 'Could not open the receipt', description: e.message, variant: 'destructive' });
     }
@@ -194,14 +195,7 @@ export default function ExpenseTable({
     try {
       const { data, error } = await supabase.storage.from('receipts').download(path);
       if (error) throw error;
-      const url = URL.createObjectURL(data);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `receipt-${id}.${path.split('.').pop()}`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
+      saveFile(data, `receipt-${id}.${path.split('.').pop()}`);
     } catch (e: any) {
       toast({ title: 'Could not download the receipt', description: e.message, variant: 'destructive' });
     }

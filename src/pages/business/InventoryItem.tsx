@@ -27,6 +27,7 @@ import { getCategoryColor, getCategoryLabel, MOVEMENT_META, movementMeta } from 
 import { buildItemUnits, movementQuantity, withPurchaseEquivalent } from "@/lib/units";
 import { statValue } from "@/components/shell/ui";
 import { useChartMotion } from "@/hooks/useChartMotion";
+import { saveFile } from "@/lib/saveFile";
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 interface ItemSku {
@@ -271,12 +272,10 @@ export default function InventoryItem() {
         format(parseISO(h.created_at), "yyyy-MM-dd HH:mm"),
       ].map(c => `"${String(c).replace(/"/g, '""')}"`).join(",")),
     ];
-    const url = URL.createObjectURL(new Blob([lines.join("\n")], { type: "text/csv" }));
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `stock-history-${sku.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${format(new Date(), "yyyy-MM-dd")}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+    saveFile(
+      new Blob([lines.join("\n")], { type: "text/csv" }),
+      `stock-history-${sku.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${format(new Date(), "yyyy-MM-dd")}.csv`,
+    );
   };
 
   const columns: ResponsiveColumn<HistoryRow>[] = [

@@ -1,6 +1,8 @@
 import { todayLagos, formatDate } from "@/lib/dates";
-// Export libraries (xlsx, docx, file-saver) are imported dynamically inside
-// each export function so their ~1MB of code never loads until first use.
+import { loadDocx, loadXlsx } from "@/lib/exportLibs";
+import { saveFile } from "@/lib/saveFile";
+// The export libraries (xlsx, docx) are fetched inside each export function,
+// so their code never loads until first use.
 
 export interface NJCSupplyItem {
   id: string;
@@ -32,7 +34,7 @@ const formatNaira = (amount: number) =>
   `₦${amount.toLocaleString("en-NG", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 export async function exportToExcel(supplies: NJCSupplyWithItems[]) {
-  const [XLSX, { saveAs }] = await Promise.all([import("xlsx"), import("file-saver")]);
+  const XLSX = await loadXlsx();
   const wb = XLSX.utils.book_new();
 
   supplies.forEach((supply, idx) => {
@@ -73,13 +75,12 @@ export async function exportToExcel(supplies: NJCSupplyWithItems[]) {
   });
 
   const buf = XLSX.write(wb, { bookType: "xlsx", type: "array" });
-  const blob = new Blob([buf], { type: "application/octet-stream" });
-  saveAs(blob, `NJC_Supplies_${todayLagos()}.xlsx`);
+  const blob = new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+  saveFile(blob, `NJC_Supplies_${todayLagos()}.xlsx`);
 }
 
 export async function exportToWord(supplies: NJCSupplyWithItems[]) {
-  const [
-    {
+  const {
       Document,
       Packer,
       Paragraph,
@@ -91,9 +92,7 @@ export async function exportToWord(supplies: NJCSupplyWithItems[]) {
       WidthType,
       BorderStyle,
       HeadingLevel,
-    },
-    { saveAs },
-  ] = await Promise.all([import("docx"), import("file-saver")]);
+  } = await loadDocx();
 
   const sections = supplies.map((supply) => {
     const headerRows = [
@@ -200,5 +199,5 @@ export async function exportToWord(supplies: NJCSupplyWithItems[]) {
 
   const doc = new Document({ sections });
   const blob = await Packer.toBlob(doc);
-  saveAs(blob, `NJC_Supplies_${todayLagos()}.docx`);
+  saveFile(blob, `NJC_Supplies_${todayLagos()}.docx`);
 }
