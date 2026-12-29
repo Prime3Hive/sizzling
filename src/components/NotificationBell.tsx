@@ -61,7 +61,9 @@ export default function NotificationBell() {
       return (data || []) as Notification[];
     },
     enabled: !!user,
-    refetchInterval: 30000,
+    // Once a minute (was every 30 seconds), and when the app is brought back to the front.
+    refetchInterval: 60_000,
+    staleTime: 30_000,
   });
 
   const markReadMutation = useMutation({

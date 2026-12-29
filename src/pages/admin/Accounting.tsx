@@ -64,6 +64,7 @@ export default function Accounting() {
 
   const today = todayLagos();
   const yearStart = `${new Date().getFullYear()}-01-01`;
+  const [tab, setTab] = useState("trial-balance");
   const [asOf, setAsOf] = useState(today);
   const [isFrom, setIsFrom] = useState(yearStart);
   const [isTo, setIsTo] = useState(today);
@@ -373,11 +374,14 @@ export default function Accounting() {
   // The operational pages (Finance, P&L, Dashboard) aggregate raw tables; the
   // statements here derive from the journal. This check compares the two so any
   // drift between the books is surfaced instead of silently diverging.
+  // These reads serve the Books check tab alone, so they wait for it.
+  const onBooksCheck = tab === "books-check";
   const [bcFrom, setBcFrom] = useState(yearStart);
   const [bcTo, setBcTo] = useState(today);
 
   const { data: bcInvoices = [] } = useQuery<any[]>({
     queryKey: ["bc-invoices", bcFrom, bcTo],
+    enabled: onBooksCheck,
     queryFn: async () => {
       const { data, error } = await (supabase as any)
         .from("invoices")
@@ -390,6 +394,7 @@ export default function Accounting() {
   });
   const { data: bcSales = [] } = useQuery<any[]>({
     queryKey: ["bc-sales", bcFrom, bcTo],
+    enabled: onBooksCheck,
     queryFn: async () => {
       const { data, error } = await (supabase as any)
         .from("sales")
@@ -402,6 +407,7 @@ export default function Accounting() {
   });
   const { data: bcExpenses = [] } = useQuery<any[]>({
     queryKey: ["bc-expenses", bcFrom, bcTo],
+    enabled: onBooksCheck,
     queryFn: async () => {
       const { data, error } = await (supabase as any)
         .from("expenses")
@@ -414,6 +420,7 @@ export default function Accounting() {
   });
   const { data: bcPayroll = [] } = useQuery<any[]>({
     queryKey: ["bc-payroll", bcFrom, bcTo],
+    enabled: onBooksCheck,
     queryFn: () => fetchAll<any>((from, to) => (supabase as any)
       .from("payroll_records")
       .select("id, basic_salary, allowances, pension_employer, net_pay")
@@ -423,6 +430,7 @@ export default function Accounting() {
   });
   const { data: bcCommissionRows = [] } = useQuery<any[]>({
     queryKey: ["bc-commission", bcFrom, bcTo],
+    enabled: onBooksCheck,
     queryFn: async () => {
       const { data, error } = await (supabase as any)
         .from("commission_periods")
@@ -435,10 +443,11 @@ export default function Accounting() {
   });
 
   // The ledger side is THE P&L — the same function every page uses.
-  const bcGl = useProfitAndLoss(bcFrom, bcTo);
+  const bcGl = useProfitAndLoss(bcFrom, bcTo, onBooksCheck);
 
   const { data: invCheck, refetch: refetchInvCheck } = useQuery<{ stock_value: number; ledger_value: number; difference: number } | null>({
     queryKey: ["inventory-ledger-check"],
+    enabled: onBooksCheck,
     queryFn: async () => {
       const { data, error } = await (supabase as any).rpc("fn_inventory_ledger_check");
       if (error) throw error;
@@ -586,7 +595,7 @@ export default function Accounting() {
         <p className="text-sm text-muted-foreground mt-1">Double-entry ledger, trial balance and chart of accounts.</p>
       </div>
 
-      <Tabs defaultValue="trial-balance" className="space-y-4">
+      <Tabs value={tab} onValueChange={setTab} className="space-y-4">
         <TabsList className="flex-wrap h-auto">
           <TabsTrigger value="trial-balance" className="gap-2"><Scale className="h-4 w-4" /> Trial Balance</TabsTrigger>
           <TabsTrigger value="income" className="gap-2"><TrendingUp className="h-4 w-4" /> Income Statement</TabsTrigger>

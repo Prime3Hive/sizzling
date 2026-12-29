@@ -1,7 +1,8 @@
 import { useNewParam } from '@/hooks/useNewParam';
 import { useState, useMemo, useEffect } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInvoiceItems, withInvoiceItems } from "@/hooks/useInvoiceItems";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
@@ -27,6 +28,7 @@ import {
 import InvoiceFormDialog from "@/components/invoices/InvoiceFormDialog";
 import InvoiceViewDialog from "@/components/invoices/InvoiceViewDialog";
 import InvoiceShareMenu from "@/components/invoices/InvoiceShareMenu";
+import { PendingEditRequests } from "@/components/invoices/InvoiceEditRequests";
 import { addDays, formatDate, todayLagos } from "@/lib/dates";
 import {
   AGEING_LABELS, balanceDue, daysOverdue, invoiceDueDate, summariseAgeing, type AgeingBucket,
@@ -73,6 +75,8 @@ export default function Invoices() {
   const [formType, setFormType] = useState<InvoiceType | undefined>(undefined);
   const [formKind, setFormKind] = useState<InvoiceDocumentKind>(newParam === "invoice" ? "invoice" : "quotation");
   const [editingInvoice, setEditingInvoice] = useState<Invoice | null>(null);
+  // A cancelled document being raised again as a new one.
+  const [copyFrom, setCopyFrom] = useState<Invoice | null>(null);
 
   // Filter state
   const [tab, setTab] = useState<TabValue>("all");
@@ -85,34 +89,38 @@ export default function Invoices() {
   const { data: invoices = [], isLoading, isPending } = useQuery({
     queryKey: ["invoices"],
     queryFn: async () => {
-      const { data: invData, error } = await supabase
-        .from("invoices")
-        .select("*")
-        .order("created_at", { ascending: false });
-      if (error) throw error;
-
-      if (!invData || invData.length === 0) return [];
-
-      const ids = invData.map((i: any) => i.id);
-      const { data: itemsData, error: itemsErr } = await supabase
-        .from("invoice_items")
-        .select("*")
-        .in("invoice_id", ids)
-        .order("sort_order", { ascending: true });
-      if (itemsErr) throw itemsErr;
-
-      return invData.map((inv: any) => ({
-        ...inv,
-        items: (itemsData ?? []).filter((it: any) => it.invoice_id === inv.id),
-      })) as Invoice[];
+      // The documents only. Their lines are fetched when one is opened
+      // (useInvoiceItems), not all at once. Read in pages, because the
+      // database returns at most 1,000 rows to a single request and the
+      // ageing figures below need every open invoice.
+      const PAGE = 1000;
+      const all: Invoice[] = [];
+      for (let from = 0; ; from += PAGE) {
+        const { data, error } = await supabase
+          .from("invoices")
+          .select("*")
+          .order("created_at", { ascending: false })
+          .order("id", { ascending: false })
+          .range(from, from + PAGE - 1);
+        if (error) throw error;
+        all.push(...((data ?? []) as unknown as Invoice[]));
+        if (!data || data.length < PAGE) break;
+      }
+      return all;
     },
     enabled: !!user,
   });
+  const queryClient = useQueryClient();
+  const { data: viewingItems } = useInvoiceItems(routeId);
 
   // The invoice named in the address, once the list has it.
   const viewingInvoice = useMemo(
-    () => (routeId ? invoices.find((i) => i.id === routeId) ?? null : null),
-    [routeId, invoices],
+    () => {
+      const found = routeId ? invoices.find((i) => i.id === routeId) ?? null : null;
+      // items stays undefined until the lines arrive, so the dialog can say so.
+      return found ? { ...found, items: viewingItems } : null;
+    },
+    [routeId, invoices, viewingItems],
   );
   const viewOpen = !!viewingInvoice;
   const closeView = () => {
@@ -199,13 +207,39 @@ export default function Invoices() {
 
   const openCreate = (kind: InvoiceDocumentKind = "quotation", type?: InvoiceType) => {
     setEditingInvoice(null);
+    setCopyFrom(null);
     setFormKind(kind);
     setFormType(type);
     setFormOpen(true);
   };
 
-  const openEdit = (inv: Invoice) => {
-    setEditingInvoice(inv);
+  // The form replaces a document's lines with what it holds, so it must never
+  // open on a document whose lines have not arrived.
+  const loadLines = async (inv: Invoice): Promise<Invoice | null> => {
+    try {
+      return await withInvoiceItems(queryClient, inv);
+    } catch (e: any) {
+      toast({ title: "Could not load the lines", description: e?.message ?? "Check your connection and try again.", variant: "destructive" });
+      return null;
+    }
+  };
+
+  const openEdit = async (inv: Invoice) => {
+    const full = await loadLines(inv);
+    if (!full) return;
+    setEditingInvoice(full);
+    setCopyFrom(null);
+    setFormType(undefined);
+    setFormOpen(true);
+  };
+
+  /** A new quotation with the customer, lines and charges of a cancelled document. */
+  const openCopy = async (inv: Invoice) => {
+    const full = await loadLines(inv);
+    if (!full) return;
+    setEditingInvoice(null);
+    setCopyFrom(full);
+    setFormKind("quotation");
     setFormType(undefined);
     setFormOpen(true);
   };
@@ -335,6 +369,11 @@ export default function Invoices() {
           </Button>
         </div>
       </div>
+
+      <PendingEditRequests
+        numberOf={(id) => { const i = invoices.find((x) => x.id === id); return i ? i.invoice_number ?? i.quotation_number : undefined; }}
+        onOpen={(id) => navigate(`/business/invoices/${id}`, { state: { fromList: true } })}
+      />
 
       {/* KPI cards */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
@@ -531,6 +570,7 @@ export default function Invoices() {
         open={formOpen}
         onOpenChange={setFormOpen}
         editingInvoice={editingInvoice}
+        copyFrom={copyFrom}
         defaultType={formType}
         defaultKind={formKind}
       />
@@ -539,6 +579,7 @@ export default function Invoices() {
         open={viewOpen}
         onOpenChange={(o) => { if (!o) closeView(); }}
         onEdit={(inv) => openEdit(inv)}
+        onCopy={(inv) => openCopy(inv)}
       />
     </div>
   );

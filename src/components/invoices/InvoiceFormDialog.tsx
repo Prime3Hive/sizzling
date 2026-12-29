@@ -3,6 +3,7 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
+import { useRoles } from "@/hooks/useRoles";
 import { useToast } from "@/hooks/use-toast";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
@@ -32,6 +33,8 @@ interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   editingInvoice?: Invoice | null;
+  /** Start a new document with this one's customer, lines and charges. */
+  copyFrom?: Invoice | null;
   defaultType?: InvoiceType;
   /** Start on a quotation or an invoice; the user can still switch. */
   defaultKind?: InvoiceDocumentKind;
@@ -61,7 +64,7 @@ const KIND_CONFIGS: Record<InvoiceDocumentKind, { label: string; icon: typeof Fi
   invoice: {
     label: "Invoice",
     icon: FileCheck,
-    description: "Issued straight away with an invoice number. It cannot be edited afterwards.",
+    description: "Issued straight away with an invoice number. It can be edited until it is paid.",
   },
 };
 
@@ -106,22 +109,25 @@ const blankForm = (type: InvoiceType): InvoiceFormData => ({
   bank_name: "",
 });
 
-export default function InvoiceFormDialog({ open, onOpenChange, editingInvoice, defaultType, defaultKind }: Props) {
+export default function InvoiceFormDialog({ open, onOpenChange, editingInvoice, copyFrom, defaultType, defaultKind }: Props) {
   const { user } = useAuth();
+  const { isAdmin } = useRoles();
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
   const [step, setStep] = useState<"type-select" | "form">(
-    editingInvoice || defaultType ? "form" : "type-select"
+    editingInvoice || copyFrom || defaultType ? "form" : "type-select"
   );
   const [selectedType, setSelectedType] = useState<InvoiceType>(
-    editingInvoice?.invoice_type ?? defaultType ?? "daily_sales"
+    editingInvoice?.invoice_type ?? copyFrom?.invoice_type ?? defaultType ?? "daily_sales"
   );
   // What is being saved. An existing document keeps what it is.
   const [docKind, setDocKind] = useState<InvoiceDocumentKind>(defaultKind ?? "quotation");
   const [form, setForm] = useState<InvoiceFormData>(blankForm(selectedType));
   const [items, setItems] = useState<InvoiceFormItem[]>([makeBlankItem()]);
   const [saving, setSaving] = useState(false);
+  // Why a paid invoice is being edited (asked of an admin; kept on record).
+  const [editReason, setEditReason] = useState("");
   const [selectedCustomer, setSelectedCustomer] = useState<CustomerRecord>(WALK_IN);
   const [selectedBankId, setSelectedBankId] = useState<string>("");
 
@@ -140,57 +146,61 @@ export default function InvoiceFormDialog({ open, onOpenChange, editingInvoice, 
     enabled: open,
   });
 
-  // Populate form when editing
+  // Populate the form from the document being edited, or from one being
+  // copied to a new document (a cancelled invoice raised again).
   useEffect(() => {
-    if (editingInvoice) {
-      setSelectedType(editingInvoice.invoice_type);
-      setDocKind(editingInvoice.status === "invoice" ? "invoice" : "quotation");
+    const source = editingInvoice ?? copyFrom ?? null;
+    if (source) {
+      setSelectedType(source.invoice_type);
+      setDocKind(editingInvoice ? (source.status === "invoice" ? "invoice" : "quotation") : defaultKind ?? "quotation");
       setStep("form");
       // Restore the customer picker state from the invoice being edited
-      const editName = editingInvoice.customer_name ?? "";
+      const editName = source.customer_name ?? "";
       const isWalkIn = !editName || editName.toLowerCase() === "walk-in customer";
       setSelectedCustomer(
         isWalkIn
           ? WALK_IN
           : {
-              id: `__edit__${editingInvoice.id}`,
+              id: `__edit__${source.id}`,
               name: editName,
-              email: editingInvoice.customer_email ?? "",
-              phone: editingInvoice.customer_phone ?? "",
-              address: editingInvoice.customer_address ?? "",
+              email: source.customer_email ?? "",
+              phone: source.customer_phone ?? "",
+              address: source.customer_address ?? "",
               source: "invoice",
             }
       );
       setForm({
-        invoice_type: editingInvoice.invoice_type,
-        customer_name: editingInvoice.customer_name,
-        customer_email: editingInvoice.customer_email ?? "",
-        customer_phone: editingInvoice.customer_phone ?? "",
-        customer_address: editingInvoice.customer_address ?? "",
-        customer_tin: editingInvoice.customer_tin ?? "",
-        event_name: editingInvoice.event_name ?? "",
-        event_date: editingInvoice.event_date ?? "",
-        event_venue: editingInvoice.event_venue ?? "",
-        number_of_guests: editingInvoice.number_of_guests?.toString() ?? "",
-        issue_date: editingInvoice.issue_date,
-        valid_until: editingInvoice.valid_until ?? "",
-        payment_terms_days: String(editingInvoice.payment_terms_days ?? 0),
-        due_date: editingInvoice.due_date
-          ?? dueDateFor(editingInvoice.issue_date, editingInvoice.payment_terms_days ?? 0),
-        discount_percent: editingInvoice.discount_percent.toString(),
-        tax_percent: editingInvoice.tax_percent.toString(),
-        service_charge_percent: editingInvoice.service_charge_percent.toString(),
-        waiter_required: editingInvoice.waiter_required ?? false,
-        number_of_waiters: editingInvoice.number_of_waiters?.toString() ?? "",
-        cost_per_waiter: editingInvoice.cost_per_waiter?.toString() ?? "",
-        notes: editingInvoice.notes ?? "",
-        terms: editingInvoice.terms ?? DEFAULT_TERMS,
-        account_name: editingInvoice.account_name ?? "",
-        account_number: editingInvoice.account_number ?? "",
-        bank_name: editingInvoice.bank_name ?? "",
+        invoice_type: source.invoice_type,
+        customer_name: source.customer_name,
+        customer_email: source.customer_email ?? "",
+        customer_phone: source.customer_phone ?? "",
+        customer_address: source.customer_address ?? "",
+        customer_tin: source.customer_tin ?? "",
+        event_name: source.event_name ?? "",
+        event_date: source.event_date ?? "",
+        event_venue: source.event_venue ?? "",
+        number_of_guests: source.number_of_guests?.toString() ?? "",
+        // A copy is a new document: dated today, with a fresh validity.
+        issue_date: editingInvoice ? source.issue_date : todayLagos(),
+        valid_until: editingInvoice ? source.valid_until ?? "" : "",
+        payment_terms_days: String(source.payment_terms_days ?? 0),
+        due_date: editingInvoice
+          ? source.due_date ?? dueDateFor(source.issue_date, source.payment_terms_days ?? 0)
+          : dueDateFor(todayLagos(), source.payment_terms_days ?? 0),
+        discount_percent: source.discount_percent.toString(),
+        tax_percent: source.tax_percent.toString(),
+        service_charge_percent: source.service_charge_percent.toString(),
+        waiter_required: source.waiter_required ?? false,
+        number_of_waiters: source.number_of_waiters?.toString() ?? "",
+        cost_per_waiter: source.cost_per_waiter?.toString() ?? "",
+        notes: source.notes ?? "",
+        terms: source.terms ?? DEFAULT_TERMS,
+        account_name: source.account_name ?? "",
+        account_number: source.account_number ?? "",
+        bank_name: source.bank_name ?? "",
       });
       setItems(
-        editingInvoice.items?.map((it) => ({
+        source.items?.map((it) => ({
           description: it.description,
           item_details: it.item_details ?? "",
           quantity: it.quantity,
@@ -206,16 +216,17 @@ export default function InvoiceFormDialog({ open, onOpenChange, editingInvoice, 
       );
       // A bank account saved on the document stays on it until another is chosen.
       setSelectedBankId("");
-    } else if (defaultType && !editingInvoice) {
+    } else if (defaultType) {
       setSelectedType(defaultType);
       setDocKind(defaultKind ?? "quotation");
       setStep("form");
       setForm(blankForm(defaultType));
       setItems([makeBlankItem()]);
-    } else if (open && !editingInvoice) {
+    } else if (open) {
       setDocKind(defaultKind ?? "quotation");
     }
-  }, [editingInvoice, defaultType, defaultKind, open]);
+    setEditReason("");
+  }, [editingInvoice, copyFrom, defaultType, defaultKind, open]);
 
   // Reset when dialog closes — capture selectedType in a ref to avoid stale closure
   const selectedTypeRef = useRef(selectedType);
@@ -225,7 +236,7 @@ export default function InvoiceFormDialog({ open, onOpenChange, editingInvoice, 
     if (!open) {
       const type = selectedTypeRef.current;
       setTimeout(() => {
-        setStep(defaultType || editingInvoice ? "form" : "type-select");
+        setStep(defaultType || editingInvoice || copyFrom ? "form" : "type-select");
         setForm(blankForm(type));
         setItems([makeBlankItem()]);
         setSelectedCustomer(WALK_IN);
@@ -337,8 +348,13 @@ export default function InvoiceFormDialog({ open, onOpenChange, editingInvoice, 
   const total = toNaira(totals.totalMinor);
   const usesLineExtras = liveLines.some((it) => it.line_type !== "item" || Number(it.discount_value) > 0);
   const isIssuing = !editingInvoice && docKind === "invoice";
+  // An issued invoice being edited: saved through edit_issued_invoice(), which
+  // re-posts its ledger entry and stock in the same step.
+  const editingIssued = editingInvoice?.status === "invoice";
+  const editingPaid = editingIssued && editingInvoice?.payment_status === "paid";
+  const asInvoice = isIssuing || editingIssued;
   const dateProblems = dateOrderProblems({
-    kind: isIssuing ? "invoice" : "quotation",
+    kind: asInvoice ? "invoice" : "quotation",
     issue_date: form.issue_date, due_date: form.due_date, valid_until: form.valid_until,
   });
 
@@ -353,10 +369,14 @@ export default function InvoiceFormDialog({ open, onOpenChange, editingInvoice, 
 
   const handleSubmit = async () => {
     if (!user) return;
-    // Only a quotation can be edited. An issued or cancelled document is locked
-    // in the database as well; this just says so before anything is sent.
-    if (editingInvoice && editingInvoice.status !== "quotation") {
-      toast({ title: "This document can no longer be edited", description: "Raise a credit note to correct an issued invoice.", variant: "destructive" });
+    // A cancelled document is locked (in the database as well). A paid invoice
+    // needs an admin's reason or an approved request; the database decides.
+    if (editingInvoice?.status === "cancelled") {
+      toast({ title: "A cancelled document cannot be edited", description: "Copy it to a new document instead.", variant: "destructive" });
+      return;
+    }
+    if (editingPaid && isAdmin && editReason.trim().length < 10) {
+      toast({ title: "Say why this paid invoice is being edited", description: "At least 10 characters. It is kept on record.", variant: "destructive" });
       return;
     }
     if (!form.customer_name.trim()) {
@@ -438,7 +458,7 @@ export default function InvoiceFormDialog({ open, onOpenChange, editingInvoice, 
         issue_date: form.issue_date,
         // Left blank on a new quotation, the database gives it the standard
         // validity (14 days from the issue date).
-        valid_until: isIssuing ? null : form.valid_until || null,
+        valid_until: asInvoice ? null : form.valid_until || null,
         due_date: form.due_date,
         payment_terms_days: Math.max(0, Math.round(toNum(form.payment_terms_days))),
         notes: form.notes.trim() || null,
@@ -451,6 +471,54 @@ export default function InvoiceFormDialog({ open, onOpenChange, editingInvoice, 
       let invoiceId: string;
       let oldItemIds: string[] = [];
       const db = supabase as any;
+
+      const lineRows = items
+        .filter((it) => it.description.trim())
+        .map((it, idx) => ({
+          product_id: it.product_id || null,
+          sku_id: it.sku_id || null,
+          description: it.description.trim(),
+          item_details: it.item_details.trim() || null,
+          quantity: it.quantity,
+          unit: it.unit,
+          unit_price: it.unit_price,
+          total_price: toNaira(lineTotals(it).netMinor),
+          sort_order: idx,
+          line_type: it.line_type,
+          discount_type: Number(it.discount_value) > 0 ? it.discount_type : null,
+          discount_value: Number(it.discount_value) > 0 ? Number(it.discount_value) : 0,
+          discount_amount: toNaira(lineTotals(it).discountMinor),
+        }));
+
+      // An issued invoice: one database call changes the header and the
+      // lines, and re-posts the ledger entry and the stock, or changes nothing.
+      if (editingInvoice && editingIssued) {
+        const {
+          user_id: _u, updated_by: _ub, quotation_number: _q, invoice_type: _ty, status: _s, valid_until: _v,
+          ...header
+        } = invoicePayload as typeof invoicePayload & { created_by?: string };
+        delete (header as { created_by?: string }).created_by;
+        const { error } = await db.rpc("edit_issued_invoice", {
+          p_invoice_id: editingInvoice.id,
+          p_header: header,
+          p_items: lineRows,
+          p_reason: editReason.trim() || null,
+        });
+        if (error) {
+          throw new Error(error.code === "PGRST202" || /could not find the function/i.test(error.message ?? "")
+            ? "Editing an issued invoice needs database migration 20261229100000_invoice_edit_rules."
+            : error.message);
+        }
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: ["invoices"] }),
+          queryClient.invalidateQueries({ queryKey: ["invoice-items", editingInvoice.id] }),
+          queryClient.invalidateQueries({ queryKey: ["invoice-edit-request", editingInvoice.id] }),
+          queryClient.invalidateQueries({ queryKey: ["finance-ledger"] }),
+        ]);
+        toast({ title: "Invoice updated", description: `${editingInvoice.invoice_number ?? quotation_number} saved. Its ledger entry and stock were updated to match.` });
+        onOpenChange(false);
+        return;
+      }
 
       // Before migration 20261226300000 there is no due_date column: save
       // without it rather than refuse the document.
@@ -480,24 +548,7 @@ export default function InvoiceFormDialog({ open, onOpenChange, editingInvoice, 
         invoiceId = data.id;
       }
 
-      const itemRows = items
-        .filter((it) => it.description.trim())
-        .map((it, idx) => ({
-          invoice_id: invoiceId,
-          product_id: it.product_id || null,
-          sku_id: it.sku_id || null,
-          description: it.description.trim(),
-          item_details: it.item_details.trim() || null,
-          quantity: it.quantity,
-          unit: it.unit,
-          unit_price: it.unit_price,
-          total_price: toNaira(lineTotals(it).netMinor),
-          sort_order: idx,
-          line_type: it.line_type,
-          discount_type: Number(it.discount_value) > 0 ? it.discount_type : null,
-          discount_value: Number(it.discount_value) > 0 ? Number(it.discount_value) : 0,
-          discount_amount: toNaira(lineTotals(it).discountMinor),
-        }));
+      const itemRows = lineRows.map((row) => ({ invoice_id: invoiceId, ...row }));
 
       if (itemRows.length > 0) {
         // Insert new rows FIRST — if this fails, old rows are still intact
@@ -534,6 +585,7 @@ export default function InvoiceFormDialog({ open, onOpenChange, editingInvoice, 
         }
       }
 
+      queryClient.invalidateQueries({ queryKey: ["invoice-items", invoiceId] });
       await queryClient.invalidateQueries({ queryKey: ["invoices"] });
       if (issueError) {
         toast({
@@ -625,11 +677,13 @@ export default function InvoiceFormDialog({ open, onOpenChange, editingInvoice, 
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Icon className="h-5 w-5" />
-            {formTitle(isIssuing ? "invoice" : "quotation", selectedType, !!editingInvoice)}
+            {formTitle(asInvoice ? "invoice" : "quotation", selectedType, !!editingInvoice)}
           </DialogTitle>
           <DialogDescription>
-            {isIssuing
-              ? "Saving issues the invoice straight away: it gets an invoice number, posts to the ledger and can no longer be edited."
+            {editingIssued
+              ? "Saving updates the invoice, its ledger entry and its stock together. The invoice number stays the same."
+              : isIssuing
+              ? "Saving issues the invoice straight away: it gets an invoice number and posts to the ledger. It can be edited until it is paid."
               : "Enter the customer, lines, charges and payment details. A quotation can be edited until it is converted to an invoice."}
           </DialogDescription>
         </DialogHeader>
@@ -789,7 +843,7 @@ export default function InvoiceFormDialog({ open, onOpenChange, editingInvoice, 
                   onChange={(e) => setIssueDate(e.target.value)}
                 />
               </div>
-              {!isIssuing && (
+              {!asInvoice && (
                 <div className="space-y-1">
                   <Label htmlFor="valid_until">Quotation valid until</Label>
                   <Input
@@ -834,7 +888,7 @@ export default function InvoiceFormDialog({ open, onOpenChange, editingInvoice, 
             </div>
             {dateProblems.length > 0 ? (
               <p className="mt-2 text-xs text-destructive" role="alert">{dateProblems.join(" ")}</p>
-            ) : !isIssuing && (
+            ) : !asInvoice && (
               <p className="mt-2 text-xs text-muted-foreground">
                 When the quotation is converted, the due date is counted again from the invoice date.
               </p>
@@ -1270,8 +1324,16 @@ export default function InvoiceFormDialog({ open, onOpenChange, editingInvoice, 
           </section>
         </div>
 
+        {editingPaid && isAdmin && (
+          <div className="mt-4 space-y-1.5 rounded-lg border border-amber-200 bg-amber-50 p-3 dark:border-amber-900 dark:bg-amber-950/40">
+            <Label htmlFor="edit-reason">Why this paid invoice is being edited</Label>
+            <Textarea id="edit-reason" value={editReason} onChange={(e) => setEditReason(e.target.value)} rows={2}
+              placeholder="Kept on record with your name and the time." className="bg-background" />
+          </div>
+        )}
+
         <DialogFooter className="mt-4 gap-2">
-          {!defaultType && !editingInvoice && (
+          {!defaultType && !editingInvoice && !copyFrom && (
             <Button variant="ghost" onClick={() => setStep("type-select")}>
               Back
             </Button>
@@ -1280,7 +1342,7 @@ export default function InvoiceFormDialog({ open, onOpenChange, editingInvoice, 
             Cancel
           </Button>
           <Button onClick={handleSubmit} disabled={saving}>
-            {saving ? "Saving…" : editingInvoice ? "Update quotation" : isIssuing ? "Issue invoice" : "Save quotation"}
+            {saving ? "Saving…" : editingIssued ? "Save changes" : editingInvoice ? "Update quotation" : isIssuing ? "Issue invoice" : "Save quotation"}
           </Button>
         </DialogFooter>
       </DialogContent>

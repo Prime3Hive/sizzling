@@ -41,12 +41,16 @@ import InvoiceShareMenu from "./InvoiceShareMenu";
 import { formatDate } from "@/lib/dates";
 import { RecordHistory } from "@/components/RecordHistory";
 import { printHtml } from "@/lib/printHtml";
+import { fetchInvoiceItems } from "@/hooks/useInvoiceItems";
+import { InvoiceEditBanner, RequestEditDialog, useInvoiceEditState } from "./InvoiceEditRequests";
 
 interface Props {
   invoice: Invoice | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onEdit?: (invoice: Invoice) => void;
+  /** Start a new document from this one (offered on a cancelled document). */
+  onCopy?: (invoice: Invoice) => void;
 }
 
 const STATUS_BADGE: Record<string, string> = {
@@ -61,7 +65,7 @@ const PAYMENT_BADGE: Record<string, string> = {
   paid:    "bg-green-100 text-green-700 border-green-200",
 };
 
-export default function InvoiceViewDialog({ invoice, open, onOpenChange, onEdit }: Props) {
+export default function InvoiceViewDialog({ invoice, open, onOpenChange, onEdit, onCopy }: Props) {
   const { user } = useAuth();
   const { hasPermission } = useRoles();
   // Cancelling an issued invoice needs Full control; the database refuses it
@@ -75,6 +79,10 @@ export default function InvoiceViewDialog({ invoice, open, onOpenChange, onEdit 
   const [showCancelConfirm, setShowCancelConfirm] = useState(false);
   const [showCreditNote, setShowCreditNote] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
+  const [showRequestEdit, setShowRequestEdit] = useState(false);
+  // Quotation: always. Issued: until it is paid; after that an admin, or the
+  // person whose request an admin approved. Cancelled: never.
+  const editState = useInvoiceEditState(invoice);
   const [recordingPayment, setRecordingPayment] = useState(false);
   const [downloadingPdf, setDownloadingPdf] = useState(false);
 
@@ -267,7 +275,7 @@ export default function InvoiceViewDialog({ invoice, open, onOpenChange, onEdit 
     setDownloadingPdf(true);
     try {
       const { downloadInvoicePdf } = await import("@/lib/invoicePdf");
-      await downloadInvoicePdf(invoice, invoice.items ?? []);
+      await downloadInvoicePdf(invoice, invoice.items ?? await fetchInvoiceItems(invoice.id));
     } catch (err: any) {
       toast({ title: "PDF generation failed", description: err.message, variant: "destructive" });
     } finally {
@@ -331,6 +339,8 @@ export default function InvoiceViewDialog({ invoice, open, onOpenChange, onEdit 
               </div>
             </div>
           </DialogHeader>
+
+          {isInvoice && <InvoiceEditBanner invoice={invoice} />}
 
           {/* References */}
           <div className="rounded-lg bg-muted/40 p-3 text-sm space-y-1">
@@ -435,6 +445,9 @@ export default function InvoiceViewDialog({ invoice, open, onOpenChange, onEdit 
                   </tr>
                 </thead>
                 <tbody>
+                  {invoice.items === undefined && (
+                    <tr><td colSpan={6} className="px-3 py-4 text-center text-sm text-muted-foreground" role="status">Loading the lines…</td></tr>
+                  )}
                   {(invoice.items ?? []).map((item, idx) => (
                     <tr key={item.id ?? idx} className="border-t">
                       <td className="p-2 pl-3">
@@ -779,9 +792,19 @@ export default function InvoiceViewDialog({ invoice, open, onOpenChange, onEdit 
                     <Download className="h-4 w-4 mr-2" aria-hidden /> Download PDF
                   </DropdownMenuItem>
                 )}
-                {isQuotation && onEdit && (
+                {editState.canEdit && onEdit && (
                   <DropdownMenuItem onSelect={() => { onOpenChange(false); onEdit(invoice); }}>
                     <Edit className="h-4 w-4 mr-2" aria-hidden /> Edit
+                  </DropdownMenuItem>
+                )}
+                {editState.canRequest && (
+                  <DropdownMenuItem onSelect={() => setShowRequestEdit(true)}>
+                    <Edit className="h-4 w-4 mr-2" aria-hidden /> Ask to edit
+                  </DropdownMenuItem>
+                )}
+                {isCancelled && onCopy && (
+                  <DropdownMenuItem onSelect={() => { onOpenChange(false); onCopy(invoice); }}>
+                    <FileCheck className="h-4 w-4 mr-2" aria-hidden /> Copy to a new document
                   </DropdownMenuItem>
                 )}
                 {isCancelled && (
@@ -836,6 +859,10 @@ export default function InvoiceViewDialog({ invoice, open, onOpenChange, onEdit 
           invoice={invoice as any}
           onDone={() => onOpenChange(false)}
         />
+      )}
+
+      {isInvoice && (
+        <RequestEditDialog invoice={invoice} open={showRequestEdit} onOpenChange={setShowRequestEdit} />
       )}
 
       {/* Convert confirm */}

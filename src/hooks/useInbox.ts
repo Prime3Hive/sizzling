@@ -112,7 +112,9 @@ export function useInbox() {
   });
   const nameOf = (id: string | null | undefined) => (id && names[id]) || 'Someone';
 
-  const poll = { refetchInterval: 60_000, staleTime: 30_000 } as const;
+  // Every two minutes, and at once when the app is brought back to the front.
+  // (Each of these runs on every page, for everyone, all day.)
+  const poll = { refetchInterval: 120_000, staleTime: 60_000 } as const;
 
   // ── Waiting on me ──────────────────────────────────────────────────────────
 

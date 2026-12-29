@@ -58,7 +58,10 @@ export default function CustomerPicker({ value, onChange, disabled }: Props) {
         .from("invoices")
         .select("customer_name, customer_email, customer_phone, customer_address")
         .not("customer_name", "is", null)
-        .order("created_at", { ascending: false });
+        .order("created_at", { ascending: false })
+        // Recent customers are the ones picked again; the rest are in the
+        // customer records below.
+        .limit(500);
       if (error) throw error;
       return (data ?? []).map((r: any) => ({
         name: r.customer_name as string,
@@ -68,6 +71,9 @@ export default function CustomerPicker({ value, onChange, disabled }: Props) {
         source: "invoice" as const,
       }));
     },
+    // Only when the list is opened, and then kept for ten minutes.
+    enabled: open,
+    staleTime: 10 * 60_000,
   });
 
   const { data: saleCustomers = [] } = useQuery({
@@ -77,7 +83,8 @@ export default function CustomerPicker({ value, onChange, disabled }: Props) {
         .from("sales")
         .select("customer_name, customer_email")
         .not("customer_name", "is", null)
-        .order("created_at", { ascending: false });
+        .order("created_at", { ascending: false })
+        .limit(500);
       if (error) throw error;
       return (data ?? []).map((r: any) => ({
         name: r.customer_name as string,
@@ -87,6 +94,8 @@ export default function CustomerPicker({ value, onChange, disabled }: Props) {
         source: "sale" as const,
       }));
     },
+    enabled: open,
+    staleTime: 10 * 60_000,
   });
 
   // Customer records (fix I2). Null until the customers table exists.

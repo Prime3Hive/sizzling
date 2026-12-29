@@ -100,7 +100,9 @@ const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       staleTime: 5 * 60 * 1000,
-      gcTime: 10 * 60 * 1000,
+      // Going back to a page within half an hour shows what it last held at
+      // once, and refreshes in the background if it is more than 5 minutes old.
+      gcTime: 30 * 60 * 1000,
       retry: 1,
     },
   },

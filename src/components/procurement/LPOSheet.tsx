@@ -425,6 +425,8 @@ export default function LPOSheet({ mode, lpo, templateLPO, sourceRequest, open, 
         .order('name');
       return data ?? [];
     },
+    // The sheet sits closed on two pages: fetch when it is opened.
+    enabled: open,
     staleTime: 5 * 60_000,
   });
 
@@ -434,6 +436,7 @@ export default function LPOSheet({ mode, lpo, templateLPO, sourceRequest, open, 
       const { data } = await supabase.from('budgets').select('id, title').order('title');
       return data ?? [];
     },
+    enabled: open,
     staleTime: 5 * 60_000,
   });
 

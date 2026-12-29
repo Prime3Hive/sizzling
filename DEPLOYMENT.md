@@ -222,3 +222,16 @@ The service worker is registered in production builds only. `vercel.json` serves
 ---
 
 **Ready to deploy!** 🎉 Your project is fully configured for production deployment on Vercel.
+
+## Editing invoices (29 Dec 2026)
+
+Run `supabase/migrations/20261229100000_invoice_edit_rules.sql`. It needs `20261226100000_books_reconcile.sql` to be in place first.
+
+After it:
+
+- An issued invoice that is not fully paid can be edited (Open it > More > Edit). Its ledger entry and its stock are updated in the same step. The new total cannot be less than what has been paid or credited.
+- A fully paid invoice is locked. Staff choose More > Ask to edit and give a reason; an admin approves or refuses on the invoice (admins see waiting requests at the top of the Invoices page). One approval allows one edit. An admin can edit directly and must give a reason, which is kept.
+- A cancelled invoice stays locked. More > Copy to a new document starts a new quotation with the same customer, lines and charges.
+- The invoice number, type and status never change in an edit. An invoice dated in a closed period cannot be edited.
+
+Until the migration is applied, Edit on an issued invoice and Ask to edit show a message naming the migration; quotations and everything else work as before. Undo with `supabase/rollbacks/20261229100000_invoice_edit_rules.down.sql` (this also deletes the edit requests).

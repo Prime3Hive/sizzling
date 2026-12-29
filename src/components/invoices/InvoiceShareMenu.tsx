@@ -7,6 +7,7 @@ import { Braces, Download, Link2, Link2Off, Loader2, Mail, MessageCircle, Share2
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import { useSeller } from "@/hooks/useSeller";
+import { fetchInvoiceItems } from "@/hooks/useInvoiceItems";
 import { type Invoice } from "@/types/invoices";
 import {
   createShareLink, invoiceAppUrl, logInvoiceSend, mailtoUrl, revokeInvoiceLinks, shareMessage, sharedInvoiceUrl, shareSubject,
@@ -118,7 +119,8 @@ export default function InvoiceShareMenu({ invoice, trigger, align = "end" }: Pr
     setBusy("pdf");
     try {
       const { downloadInvoicePdf } = await import("@/lib/invoicePdf");
-      await downloadInvoicePdf(invoice, invoice.items ?? [], { seller });
+      // From the list, the lines have not been fetched yet.
+      await downloadInvoicePdf(invoice, invoice.items ?? await fetchInvoiceItems(invoice.id), { seller });
     } catch (e) { fail("Could not make the PDF", e); } finally { setBusy(null); }
   };
 
@@ -126,7 +128,7 @@ export default function InvoiceShareMenu({ invoice, trigger, align = "end" }: Pr
     setBusy("json");
     try {
       const { exportInvoiceStructured, downloadStructuredInvoice } = await import("@/lib/invoiceStructuredExport");
-      const data = exportInvoiceStructured(invoice, invoice.items ?? [], seller);
+      const data = exportInvoiceStructured(invoice, invoice.items ?? await fetchInvoiceItems(invoice.id), seller);
       downloadStructuredInvoice(data);
       const { missing } = data.validation;
       toast(missing.length
