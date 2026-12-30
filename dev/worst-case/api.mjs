@@ -37,6 +37,8 @@ export function makeApi(schema, state, as) {
           const back = Object.keys(schema[target] ?? {}).find((c) => gen.refOf(target, c) === t);
           const i = gen.indexOf(row.id ?? 0);
           const n = state === 'empty' ? 0 : state === 'one' ? 1 : (i % 3) + 1;
+          // "table(count)": how many, not the rows.
+          if (f.sub.length === 1 && f.sub[0].name === 'count') { out[f.alias] = [{ count: state === 'empty' ? 0 : [214, 1, 12840, 37][i % 4] }]; continue; }
           out[f.alias] = Array.from({ length: n }, (_, k) => project(target, { ...gen.row(target, i * 3 + k), ...(back ? { [back]: row.id } : {}) }, f.sub));
         }
       }
@@ -45,6 +47,13 @@ export function makeApi(schema, state, as) {
   }
 
   function rest(t, q, headers) {
+    // A view: each message with its counts.
+    if (t === 'sms_campaign_stats') {
+      const out = rest('sms_campaigns', q, {});
+      out.body = out.body.map((c, i) => { const total = [248, 1, 1284, 12, 3][i % 5], failed = c.status === 'sent' ? [0, 0, 37, 12, 1][i % 5] : 0, sent = c.status === 'sent' ? total - failed : c.status === 'sending' ? Math.floor(total / 3) : 0;
+        return { ...c, total, queued: c.status === 'sending' ? total - sent : 0, sent, delivered: Math.floor(sent * [0.94, 1, 0.6, 0, 0.5][i % 5]), failed, skipped: 0, pages: sent, cost: i % 2 ? sent * 4.5 : 0 }; });
+      return out;
+    }
     if (!schema[t]) return { status: 404, body: { code: 'PGRST205', message: `Could not find the table 'public.${t}'` } };
     const eqs = [];
     let rows = gen.table(t);
@@ -102,6 +111,12 @@ export function makeApi(schema, state, as) {
     fn_my_approvals: () => gen.table('lpos').slice(0, 8).map((_, i) => ({ kind: ['purchase_order', 'journal', 'stock_adjustment', 'supplier_payment'][i % 4], record_id: uid('lpos', i), title: `Purchase order EVI-2026-000000001284-REVISED-B-${i}`, detail: gen.prose[i % gen.prose.length], amount: gen.money[i % gen.money.length], tier: 1, prepared_by: uid('users', i), preparer_name: gen.names[i % gen.names.length], waiting_since: new Date(Date.now() - i * 9e7).toISOString(), can_decide: i % 3 !== 0, why_not: i % 3 ? null : 'This is above your approval limit. It needs: Owner.' })),
     fn_people_access: () => people((i, person_name) => ({ user_id: uid('users', i), person_name, email: i % 4 ? 'bartholomew.fitzgerald@northwind-industries-holdings.example.com' : 'a@b.test', legacy_role: i ? 'employee' : 'admin', role_status: 'approved', department_id: uid('departments', i % 4), roles: [], conflicts: [], last_sign_in: i % 3 ? new Date().toISOString() : null, is_shared: false, is_emergency: false })),
     fn_audit_feed: () => gen.table('expenses').map((_, i) => ({ id: 5000 - i, occurred_at: new Date(Date.now() - i * 36e5).toISOString(), table_name: ['expenses', 'user_roles', 'invoices'][i % 3], record_id: uid('x', i), action: ['UPDATE', 'INSERT', 'DELETE'][i % 3], actor: i % 5 ? uid('users', i) : null, actor_name: i % 5 ? gen.names[i % gen.names.length] : null, subject_user: null, subject_name: null, old_data: { status: 'pending', description: gen.prose[0] }, new_data: { status: 'approved', description: gen.prose[1] } })),
+    sms_my_access: () => ({ view: true, send: as !== 'staff', configure: as !== 'staff' }),
+    sms_audience_summary: ({ p_body }) => { const n = state === 'empty' ? 0 : state === 'one' ? 1 : state === 'many' ? 9412 : 248; return { recipients: n, pages: n * 2, longest: 2, no_phone: n ? 14 : 0, invalid: n ? 3 : 0, opted_out: n ? 2 : 0, no_invoice: n ? 31 : 0,
+      sample: n ? [{ name: gen.names[0], phone: '2348031234567', text: String(p_body ?? '').replace(/\{\s*name\s*\}/gi, gen.names[0]).replace(/\{\s*balance\s*\}/gi, 'NGN 1,284,567,890.55').replace(/\{\s*invoice_number\s*\}/gi, 'EVI-2026-000000001284-REVISED-B').replace(/\{\s*due_date\s*\}/gi, '9 Jan 2027') }] : [] }; },
+    sms_reminders_due_today: () => gen.table('sms_reminder_rules').map((r, i) => ({ rule_id: r.id, due: [0, 4, 1284, 1][i % 4] })),
+    sms_create_campaign: () => uid('sms_campaigns', 0),
+    sms_cancel_campaign: () => 12, sms_retry_failed: () => 3, sms_mark_whatsapp: () => null,
     get_shared_invoice: () => ({ invoice: { ...gen.row('invoices', 0), status: 'invoice' }, items: gen.table('invoice_items').slice(0, 12), seller: gen.row('company_profile', 0), expires_at: null }),
   };
 
@@ -117,6 +132,13 @@ export function makeApi(schema, state, as) {
       if (p.startsWith('/auth/v1/user')) return { status: 200, body: user };
       if (p.startsWith('/auth/v1/logout')) return { status: 204 };
       if (p.startsWith('/auth/v1/')) return { status: 200, body: session };
+      if (p.startsWith('/functions/v1/sms')) {
+        const act = body?.action;
+        if (act === 'balance') return { status: 200, body: state === 'empty' ? { connected: false } : { connected: true, balance: state === 'demo' ? 10475.7 : 1284567890.55, currency: 'NGN' } };
+        if (act === 'senders') return { status: 200, body: { connected: true, fallback: null, senders: [{ sender_id: 'Sizzling', status: 'active' }, { sender_id: 'SizzlingNG', status: 'pending' }] } };
+        if (act === 'status') return { status: 200, body: { asked: 12, checked: 12, updated: 9 } };
+        return { status: 200, body: { sent: 248, failed: 0, remaining: 0, stopped: null } };
+      }
       if (p.startsWith('/storage/v1/')) return { status: 404, body: { statusCode: '404', error: 'not_found', message: 'Object not found' } };
       const fn = /^\/rest\/v1\/rpc\/(\w+)/.exec(p)?.[1];
       if (fn) return rpc[fn] ? { status: 200, body: rpc[fn](body ?? {}) } : { status: 404, body: { code: 'PGRST202', message: `Could not find the function public.${fn}` } };

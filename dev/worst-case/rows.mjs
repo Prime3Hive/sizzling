@@ -38,9 +38,11 @@ const KNOWN = {
   'inventory_movements.reference_type': ['manual', 'invoice', 'lpo', 'production'], 'payroll_records.position': ['managing_director', 'kitchen_manager', 'staff'],
   'checklist_templates.checklist_type': ['daily', 'weekly'], 'stock_takes.status': ['draft', 'completed'], 'invoice_items.discount_type': ['percent', 'amount'],
   'staff_profiles.employment_type': ['full_time', 'contract'], 'staff_profiles.marital_status': ['single', 'married'],
+  'sms_settings.reminder_hour': [9], 'sms_settings.sender_id': ['Sizzling'], 'sms_reminder_rules.days': [3, 0, 7, 1], 'sms_messages.segments': [1, 1, 2],
+  'sms_messages.phone': ['2348031234567', '2348055550000', '447911123456'], 'sms_contacts.phone': ['2348031234567', '2348055550000', '447911123456'], 'sms_opt_outs.phone': Array.from({ length: 24 }, (_, i) => `23480312345${String(i).padStart(2, '0')}`),
 };
 const DEFAULT_REFS = { product_id: 'products', sku_id: 'skus', invoice_id: 'invoices', department_id: 'departments', warehouse_id: 'warehouses', payee_id: 'payees', customer_id: 'customers', staff_profile_id: 'staff_profiles', period_id: 'kpi_periods', category_id: 'expense_categories', account_id: 'chart_of_accounts', entry_id: 'journal_entries', budget_id: 'budgets', sale_id: 'sales', lpo_id: 'lpos' };
-const SINGLE = new Set(['inventory_settings', 'commission_settings', 'expense_settings', 'security_settings', 'access_settings', 'company_profile']);
+const SINGLE = new Set(['inventory_settings', 'commission_settings', 'expense_settings', 'security_settings', 'access_settings', 'company_profile', 'sms_settings']);
 const FULL = 24;
 
 export const hash = (s) => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };

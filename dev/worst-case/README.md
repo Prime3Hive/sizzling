@@ -36,4 +36,5 @@ Supabase. Your real sign-in is left alone.
 Rows are filled column by column, so figures on a page may not add up and a
 combination may appear that the real database would refuse. Before treating a
 result as a bug, check that the real table allows it. Saving, emails and
-database rules are not tested.
+database rules are not tested. SMS is answered here too: nothing is sent, and
+the Termii balance and sender names are made up.

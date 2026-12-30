@@ -66,6 +66,7 @@ const BankReconciliation = lazy(() => import("./pages/business/BankReconciliatio
 const Analytics         = lazy(() => import("./pages/business/Analytics"));
 const Catalogue         = lazy(() => import("./pages/business/Catalogue"));
 const Customers         = lazy(() => import("./pages/business/Customers"));
+const Sms               = lazy(() => import("./pages/business/Sms"));
 const Suppliers         = lazy(() => import("./pages/business/Suppliers"));
 const KPIDashboard      = lazy(() => import("./pages/business/KPIDashboard"));
 const Invoices          = lazy(() => import("./pages/business/Invoices"));
@@ -317,6 +318,11 @@ const App = () => (
                 <Route path="business/customers" element={
                   <Can permission="customer.view" module="invoices" redirect="/dashboard">
                     <Customers />
+                  </Can>
+                } />
+                <Route path="business/sms" element={
+                  <Can permission="sms.view" module="sms" redirect="/dashboard">
+                    <Sms />
                   </Can>
                 } />
                 {/* :id opens that invoice over the list, so each invoice has its own link */}

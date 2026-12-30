@@ -47,6 +47,7 @@ describe('＋ New sheet', () => {
       .toEqual(['/business/invoices?new=1', '/business/payments?new=1']);
     expect(tos(createActions(as('employee', ['yaji'])).team)).toEqual(['/business/yaji?new=1']);
     expect(tos(createActions(as('admin')).team))
-      .toEqual(['/attendance', '/business/production?new=1', '/business/invoices?new=1', '/business/payments?new=1']);
+      .toEqual(['/attendance', '/business/production?new=1', '/business/invoices?new=1', '/business/payments?new=1', '/business/sms?new=1']);
+    expect(tos(createActions(as('employee', ['sms'])).team)).toEqual(['/business/sms?new=1']);
   });
 });

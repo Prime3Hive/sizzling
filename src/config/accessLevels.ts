@@ -84,6 +84,15 @@ export const MODULE_ACCESS: ModuleAccess[] = [
     ],
   },
   {
+    key: 'sms', label: 'SMS to customers', description: 'Text messages to customers, contact lists and reminders. Each text costs money',
+    levels: [
+      none,
+      see('Look at what was sent and to whom'),
+      { key: 'send', label: 'Send', hint: 'Write and send messages, import numbers, keep templates', flags: f(true, true) },
+      { key: 'manage', label: 'Send and set up', hint: 'Also the sender name, the route and automatic reminders', flags: f(true, true, true) },
+    ],
+  },
+  {
     key: 'budgets', label: 'Expenses & budgets', description: 'Company expenses and budget allocations',
     levels: [
       none,

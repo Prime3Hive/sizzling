@@ -1,5 +1,6 @@
 import { plural } from "@/lib/utils";
 import { useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,7 +12,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Loader2, Plus, Search, Users } from "lucide-react";
+import { Loader2, MessageSquareText, Plus, Search, Users } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useRoles } from "@/hooks/useRoles";
@@ -37,7 +38,8 @@ const NOT_READY = "Customer records need the database update of 26 Dec 2026 (mas
 
 export default function Customers() {
   const { user } = useAuth();
-  const { isAdmin, hasPermission } = useRoles();
+  const { isAdmin, hasPermission, can } = useRoles();
+  const canText = can("sms", "view", hasPermission("sms", "view"));
   const isFinance = isAdmin || hasPermission("finance", "update");
   const canReadFinance = isAdmin || hasPermission("finance", "view");
   const { toast } = useToast();
@@ -138,6 +140,11 @@ export default function Customers() {
             {isFinance && (
               <Button variant="outline" disabled={build.isPending} onClick={() => build.mutate()}>
                 {build.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}Build from past documents
+              </Button>
+            )}
+            {canText && (
+              <Button variant="outline" asChild>
+                <Link to="/business/sms"><MessageSquareText className="h-4 w-4 mr-2" />Text customers</Link>
               </Button>
             )}
             <Button onClick={() => openForm()}><Plus className="h-4 w-4 mr-2" />New customer</Button>

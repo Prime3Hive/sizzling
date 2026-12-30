@@ -235,3 +235,77 @@ After it:
 - The invoice number, type and status never change in an edit. An invoice dated in a closed period cannot be edited.
 
 Until the migration is applied, Edit on an issued invoice and Ask to edit show a message naming the migration; quotations and everything else work as before. Undo with `supabase/rollbacks/20261229100000_invoice_edit_rules.down.sql` (this also deletes the edit requests).
+
+## SMS to customers (29 Dec 2026)
+
+Text messages go out through Termii. Three things have to be in place: the database update, the `sms` Edge Function (the only place the Termii API key lives), and a timer that wakes the function for scheduled messages and reminders. Until all three are done the SMS page says "not connected" and nothing is sent; lists, templates and reminders can still be set up.
+
+Do these in order.
+
+1. **Database.** Run `supabase/migrations/20261229200000_sms.sql`, then the Verify queries at the bottom of it. Nothing is sent by running it, and reminders start switched off.
+2. **Termii.** In the Termii dashboard, note three things:
+   - the API key (Settings > API token),
+   - the account's base URL (shown on the dashboard; each account has its own),
+   - a sender name that Termii has approved (3 to 11 letters or numbers). Request one if there is none; texts from an unapproved name are refused.
+3. **Secrets.** Pick a long random string for the timer, then:
+   ```bash
+   npx supabase secrets set --project-ref kqnqzyklwfrhtywimsjm \
+     TERMII_API_KEY="..." TERMII_BASE_URL="https://..." SMS_CRON_SECRET="a-long-random-string"
+   ```
+   Optional: `TERMII_SENDER_ID` (used when no sender name is set in SMS settings) and `TERMII_SECRET_KEY` (the secret key Termii signs delivery reports with, if it differs from the API key).
+4. **Function.**
+   ```bash
+   npx supabase functions deploy sms --project-ref kqnqzyklwfrhtywimsjm
+   ```
+   `supabase/config.toml` deploys it with `verify_jwt = false`, because Termii and the timer call it without a Supabase token. The function checks each caller itself: a signed-in person's token, the timer's secret, or Termii's signature.
+5. **Timer.** In the SQL editor, once, with the same random string as step 3:
+   ```sql
+   create extension if not exists pg_cron;
+   create extension if not exists pg_net;
+   select vault.create_secret('a-long-random-string', 'sms_cron_secret');
+   select cron.schedule('sms-every-10-minutes', '*/10 * * * *', $$
+     select net.http_post(
+       url := 'https://kqnqzyklwfrhtywimsjm.supabase.co/functions/v1/sms',
+       headers := jsonb_build_object('Content-Type', 'application/json',
+         'x-cron-secret', (select decrypted_secret from vault.decrypted_secrets where name = 'sms_cron_secret')),
+       body := '{}'::jsonb,
+       timeout_milliseconds := 60000);
+   $$);
+   ```
+   Every ten minutes this sends scheduled messages whose time has come, finishes any long send, and (between the hour chosen on the Reminders tab and 8pm, Lagos time) queues the day's reminders. Stop it with `select cron.unschedule('sms-every-10-minutes');`.
+6. **Delivery reports.** In Termii's developer console, set the webhook URL to `https://kqnqzyklwfrhtywimsjm.supabase.co/functions/v1/sms`. Without this, a message shows as Sent until someone opens it and chooses **Check delivery**, which asks Termii about each text directly (`GET /api/sms/inbox?message_id=`). Termii's documentation does not say which key signs these reports; the function accepts a signature made with `TERMII_SECRET_KEY` or with the API key. If reports still do not arrive after a test, check the function's logs for "Bad signature" and set `TERMII_SECRET_KEY` to the secret key shown in the Termii dashboard.
+7. **Check.** Open Sales > Customers > Text customers. The page should show the Termii balance. In Settings choose the approved sender name. Send one text to your own phone with "Numbers I type in".
+
+Who can use it: admins, and anyone given "SMS to customers" in User Management (See only, Send, or Send and set up). Under the new roles: Owner, Finance Manager, Accounts Officer and Sales Officer send; Owner and System Administrator set up; Auditor sees.
+
+Worth knowing:
+
+- **Cost.** Termii charges per page, per person. A page is 160 plain characters (153 each once a message runs over). Termii's documentation says "special characters" cut a page to 70 and lists `; ^ { } \ [ ~ ] | € '` and `//` among them, so the page count on screen treats those, and anything outside the phone alphabet (the Naira sign, emoji, curly quotes), as special. That means an apostrophe or a link doubles the cost of a longer message. The message box says which character did it; `{balance}` is written as "NGN 107,500.00" for this reason. What a text really cost is shown on the message once its delivery report is in.
+- **WhatsApp, by hand.** "New message" can also prepare a WhatsApp message. Nothing is sent for you and Termii is not involved: the message opens as a list of people, each with a button that opens their WhatsApp chat (`wa.me`) with their own message typed in. Whoever is sending presses Send in WhatsApp; the portal ticks that person off and offers the next. It needs WhatsApp on the phone or WhatsApp Web on the computer being used, and works before any of the Termii set-up above is done. Reminders are SMS only.
+- **Routes.** Promotional (the default) does not reach numbers with Do-Not-Disturb on, and MTN holds it between 8pm and 8am. Transactional reaches every number at any hour, but Termii has to switch it on for the account. For payment reminders, ask Termii for the transactional route.
+- **Reminders** text an invoice once per rule, only while it still owes (event reminders go regardless), and never a number on the "Do not text" list.
+- **A send that stops** (no balance, a refused key or sender name) marks what was left as failed with the reason. Fix the cause, open the message and choose "Try the failed ones again".
+- **Content-Security-Policy** needs no change: the browser calls the function on the Supabase host that is already allowed.
+
+How this follows Termii's documentation (developers.termii.com, read 29 Dec 2026):
+
+| Termii documents | The portal does |
+|---|---|
+| Each account has its own base URL | Read from `TERMII_BASE_URL`; always called over https |
+| API key in the body (POST) or query string (GET) | Sent that way, from the Edge Function only |
+| `POST /api/sms/send` with `api_key, to, from, sms, type, channel` | Exactly those six; `type` is `plain`, `channel` is `generic` or `dnd` as chosen in SMS settings |
+| `to` in international format without a plus | Every number is stored and sent as `2348031234567` |
+| `to` may be an array of up to 100, answered with one `message_id` | One request per person instead, so each has an id to match to its delivery report |
+| Success: `message_id` / `message_id_str` | Kept against the person's message |
+| Failure: an HTTP error code and a message ("Insufficient balance", "Invalid Sender Id", …) | Shown in plain words; ones that would hit every text stop the send |
+| Sender name 3 to 11 characters, approved by Termii | Checked on save, and against `GET /api/sender-id` |
+| `GET /api/get-balance` | The balance tile |
+| Delivery report: `message_id`, `status`, `cost`, signed in `X-Termii-Signature` (HMAC SHA512) | Signature checked, then status and cost recorded. Delivered marks delivered; DND Active, Rejected, Message Failed and Expired mark failed with the reason |
+| `GET /api/sms/inbox?message_id=` | "Check delivery" |
+| Generic route: no DND numbers, nothing to MTN 8pm to 8am | Warned about before sending; reminders only go out 8am to 8pm |
+
+Not used: Termii's own phonebook, contacts and campaign endpoints (lists and audiences are kept in the portal, so invoices can feed them), and its WhatsApp API (needs approved templates or a linked device; WhatsApp here is by hand).
+
+Not stated in the documentation, so to confirm on the first real send: which key signs delivery reports and how the signature is written out (the function accepts the API key or `TERMII_SECRET_KEY`, hex or base64); the shape of an error body (the function reads `message`, else the HTTP code); and pages for a long message (153 and 67 are assumed, as the networks do).
+
+Undo with `supabase/rollbacks/20261229200000_sms.down.sql` (this deletes lists, templates and the record of what was sent) and unschedule the timer.

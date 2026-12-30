@@ -1,1 +1,6 @@
 project_id = "kqnqzyklwfrhtywimsjm"
+
+# Termii delivery reports and the database timer call this without a Supabase
+# token. The function checks every caller itself.
+[functions.sms]
+verify_jwt = false

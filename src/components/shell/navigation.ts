@@ -105,7 +105,10 @@ export const WORKSPACES: Workspace[] = [
     tabs: [
       { label: 'Invoices', to: '/business/invoices', keywords: 'bill customer quotation quote',
         show: (a) => can(a, 'invoice', 'view', a.hasPermission('invoices', 'view')) },
-      { label: 'Customers', to: '/business/customers', keywords: 'customer client statement account tin',
+      // SMS (/business/sms) sits with Customers and is opened from that page:
+      // Sales already holds the six tabs a phone can show in one row.
+      { label: 'Customers', to: '/business/customers', also: ['/business/sms'],
+        keywords: 'customer client statement account tin sms text message bulk remind reminder contacts',
         show: (a) => can(a, 'customer', 'view', a.hasPermission('invoices', 'view')) },
       { label: 'Payments', to: '/business/payments', keywords: 'sales receipts collections money received',
         show: (a) => can(a, 'receipt', 'view', a.hasPermission('sales', 'view')) },
