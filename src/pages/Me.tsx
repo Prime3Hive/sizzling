@@ -24,7 +24,7 @@ const LINKS = [
   { to: '/staff-portal?tab=attendance', title: 'Attendance', sub: 'Your days, and asking HR to review one' },
   { to: '/staff-portal?tab=reports', title: 'Reports & expense claims', sub: 'Daily reports and money you spent for work' },
   { to: '/staff-portal?tab=checklists', title: 'Checklists', sub: 'Tasks assigned to you' },
-  { to: '/staff-portal?tab=performance', title: 'Performance', sub: 'Your KPI tasks and scores' },
+  { to: '/calendar', title: 'Calendar', sub: 'Public holidays, company dates, events and birthdays' },
   { to: '/staff-portal?tab=complaints', title: 'Complaints', sub: 'Raise something with HR' },
   { to: '/staff-portal?tab=messages', title: 'Messages', sub: 'Messages with management' },
   { to: '/staff-portal?tab=documents', title: 'Documents', sub: 'Your contract and personal files' },

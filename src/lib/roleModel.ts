@@ -14,7 +14,7 @@ const RESOURCE_LABEL: Record<string, string> = {
   stock_adjustment: 'Stock adjustments', production: 'Production runs', yaji: 'Yaji inventory', supplier: 'Suppliers',
   purchase_order: 'Purchase orders', stock_report: 'Stock reports', staff_record: 'Staff records',
   salary: 'Salary and bank details', leave: 'Leave', attendance: 'Attendance', payroll: 'Payroll',
-  commission: 'Sales commission', complaint: 'Complaints', kpi: 'Performance (KPIs)', user: 'Users and roles',
+  commission: 'Sales commission', complaint: 'Complaints', kpi: 'Performance (retired)', user: 'Users and roles',
   bank_account: 'Company bank accounts', company_settings: 'Company settings and files', audit_log: 'Audit log',
   approval_limit: 'Approval limits', everything: 'Every record',
 };

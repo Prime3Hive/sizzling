@@ -260,7 +260,7 @@ const Auth = () => {
   const features = [
     'Real-time business analytics & reporting',
     'Staff payroll and HR management',
-    'Inventory tracking and KPI monitoring',
+    'Inventory, production and a shared company calendar',
   ];
 
   return (

@@ -65,12 +65,15 @@ export function canYaji(a: Pick<NavAccess, 'can' | 'hasPermission'>, action: 'vi
 }
 
 const approved = (a: NavAccess) => !a.isPending && (a.isAdmin || a.isManager || a.isHR || a.isEmployee);
+const hasPeopleSection = (a: NavAccess) => !a.isPending && (a.isAdmin || a.isManager || a.isHR);
+const CALENDAR_KEYWORDS =
+  'dates events holidays public holiday birthdays ramadan lent fasting sallah eid easter christmas black friday customer service week';
 
 export const WORKSPACES: Workspace[] = [
   {
     id: 'people',
     label: 'People',
-    description: 'Directory, attendance, payroll, leave and performance',
+    description: 'Directory, attendance, payroll, leave and the calendar',
     icon: Users,
     tabs: [
       { label: 'Directory', to: '/people', also: ['/staff-profiles'], keywords: 'staff profiles employees',
@@ -83,10 +86,11 @@ export const WORKSPACES: Workspace[] = [
         show: (a) => can(a, 'leave', 'edit', a.isAdmin, true) },
       { label: 'Complaints', to: '/staff-portal?tab=complaints',
         show: (a) => can(a, 'complaint', 'edit', a.isAdmin || a.isHR) },
-      { label: 'Performance', to: '/business/kpi', keywords: 'kpi scores targets',
-        show: (a) => can(a, 'kpi', 'view', a.isAdmin || a.isManager || a.isHR, true) },
-      { label: 'Birthdays', to: '/birthdays', keywords: 'calendar celebrations',
-        show: (a) => can(a, 'kpi', 'view', a.isAdmin || a.isManager || a.isHR, true) },
+      // The calendar is open to every approved login, as its route is. It sits
+      // here for those who have a People section and under Me for everyone
+      // else, so staff do not get a People section holding one page.
+      { label: 'Calendar', to: '/calendar', also: ['/birthdays'], keywords: CALENDAR_KEYWORDS,
+        show: (a) => hasPeopleSection(a) },
     ],
   },
   // The work is grouped by what it is for, not by department. Each of these
@@ -199,8 +203,8 @@ export const WORKSPACES: Workspace[] = [
         show: (a) => approved(a) },
       { label: 'Checklists', to: '/staff-portal?tab=checklists',
         show: (a) => approved(a) },
-      { label: 'Performance', to: '/staff-portal?tab=performance', keywords: 'my kpi',
-        show: (a) => approved(a) },
+      { label: 'Calendar', to: '/calendar', also: ['/birthdays'], keywords: CALENDAR_KEYWORDS,
+        show: (a) => approved(a) && !hasPeopleSection(a) },
       { label: 'Complaints', to: '/staff-portal?tab=complaints',
         show: (a) => approved(a) },
       { label: 'Messages', to: '/staff-portal?tab=messages',

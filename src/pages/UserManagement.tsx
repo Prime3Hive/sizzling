@@ -219,7 +219,7 @@ function HowItWorks() {
   return (
     <ol className="my-4 grid gap-2 text-sm sm:grid-cols-3">
       {[
-        ['Role', 'Staff, HR, Manager or Admin. Sets the people-side things they get, like staff records or KPI targets. Admins can do everything.'],
+        ['Role', 'Staff, HR, Manager or Admin. Sets the people-side things they get, like staff records or stock approvals. Admins can do everything.'],
         ['Department', 'Sets what everyone in it can reach in Inventory, Production, Sales, Invoices, Expenses, Finance and Reports.'],
         ['Personal access', 'Only when one person needs more or less than their department. Most people won’t need any.'],
       ].map(([t, b], i) => (

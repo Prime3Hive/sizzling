@@ -25,7 +25,7 @@ const getNotificationRoute = (type: string, relatedId?: string | null): string =
   switch (type) {
     case 'message': return '/staff-portal?tab=messages';
     case 'payroll': return '/my-payslip';
-    case 'birthday': return '/birthdays';
+    case 'birthday': return '/calendar';
     case 'leave_request': return '/staff-portal?tab=leave';
     case 'complaint': return '/staff-portal?tab=complaints';
     case 'attendance': return '/staff-portal?tab=attendance';

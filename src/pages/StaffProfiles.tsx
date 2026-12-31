@@ -32,7 +32,6 @@ import {
   Heart, Home, IdCard, UserMinus, UserCheck, Archive, Cake,
 } from "lucide-react";
 import StaffDocuments from "@/components/staff/StaffDocuments";
-import StaffKPIPanel from "@/components/staff-profiles/StaffKPIPanel";
 import { formatNairaCompact } from "@/lib/currency";
 import { ListToolbar, PhoneSummary } from "@/components/shell/phone";
 import { exportStaffProfilePDF, printStaffProfile } from "@/lib/staffProfileExport";
@@ -271,7 +270,6 @@ function ProfileSheet({
   onClose,
   passportUrl,
   isAdmin,
-  canScore,
   canManage,
   onEdit,
   onDelete,
@@ -284,7 +282,6 @@ function ProfileSheet({
   onClose: () => void;
   passportUrl: string | null;
   isAdmin: boolean;
-  canScore: boolean;
   canManage: boolean;
   onEdit: (p: StaffProfile) => void;
   onDelete: (id: string) => void;
@@ -456,16 +453,6 @@ function ProfileSheet({
                 </div>
               </>
             )}
-
-            {/* KPI Performance */}
-            <SectionHeading>KPI Performance</SectionHeading>
-            <div className="pt-1">
-              <StaffKPIPanel
-                staffProfileId={profile.id}
-                staffName={profile.full_name}
-                canScore={canScore}
-              />
-            </div>
 
             {/* Documents */}
             <SectionHeading>Documents</SectionHeading>
@@ -788,7 +775,7 @@ const DEFAULT_FORM = {
 const StaffProfiles = () => {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { isAdmin, isHR, isManager, loading: rolesLoading } = useRoles();
+  const { isAdmin, isHR, loading: rolesLoading } = useRoles();
   const { toast } = useToast();
 
   const [staffProfiles, setStaffProfiles] = useState<StaffProfile[]>([]);
@@ -816,7 +803,6 @@ const StaffProfiles = () => {
   const [formData, setFormData]               = useState(DEFAULT_FORM);
 
   const canAccess = isAdmin || isHR;
-  const canScore  = isAdmin || isManager;
 
   const filteredProfiles = staffProfiles.filter(p => {
     const q = searchQuery.toLowerCase();
@@ -1322,7 +1308,6 @@ const StaffProfiles = () => {
         onClose={() => setSelectedProfile(null)}
         passportUrl={getPassportUrl(selectedProfile?.passport_path ?? null)}
         isAdmin={isAdmin}
-        canScore={canScore}
         canManage={isAdmin || isHR}
         onEdit={p => { setSelectedProfile(null); handleEdit(p); }}
         onDelete={handleDelete}
@@ -1504,7 +1489,7 @@ const StaffProfiles = () => {
         open={pendingDeleteId !== null}
         onOpenChange={(open) => { if (!open) setPendingDeleteId(null); }}
         title="Delete this staff profile?"
-        description="This cannot be undone, and it also removes their attendance, KPI and document history. If the person has left, use “Mark as left” instead to archive them."
+        description="This cannot be undone, and it also removes their attendance and document history. If the person has left, use “Mark as left” instead to archive them."
         confirmLabel="Delete"
         onConfirm={confirmDelete}
       />
@@ -1515,7 +1500,7 @@ const StaffProfiles = () => {
           <DialogHeader>
             <DialogTitle>Mark {exitTarget?.full_name} as left</DialogTitle>
             <DialogDescription>
-              They move to Former staff and drop off attendance, KPI and birthday lists, and out of
+              They move to Former staff and drop off attendance and birthday lists, and out of
               payroll runs for periods after they left. Their records are kept, and you can reinstate them later.
             </DialogDescription>
           </DialogHeader>

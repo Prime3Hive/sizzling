@@ -10,7 +10,7 @@
  * As an inline UI gate (no redirect — renders nothing when denied):
  *   <Can roles={['admin', 'hr']}>...</Can>
  *   <Can module="inventory" action="delete">...</Can>
- *   <Can feature="manage_kpi">...</Can>
+ *   <Can feature="mark_attendance">...</Can>
  */
 
 import React from 'react';

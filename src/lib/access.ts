@@ -66,8 +66,7 @@ const FEATURE_PERMISSIONS: Record<Feature, [string, string, boolean?][] | 'every
   manage_complaints: [['complaint', 'edit']],
   view_payroll: [['payroll', 'view', true]],
   mark_attendance: [['attendance', 'create']],
-  manage_kpi: [['kpi', 'edit']],
-  view_kpi: 'everyone', submit_requests: 'everyone', view_own_payslip: 'everyone', view_own_attendance: 'everyone',
+  submit_requests: 'everyone', view_own_payslip: 'everyone', view_own_attendance: 'everyone',
 };
 
 export function featureFromRoles(access: MyAccess, feature: Feature): boolean {

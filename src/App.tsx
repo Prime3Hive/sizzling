@@ -68,7 +68,6 @@ const Catalogue         = lazy(() => import("./pages/business/Catalogue"));
 const Customers         = lazy(() => import("./pages/business/Customers"));
 const Sms               = lazy(() => import("./pages/business/Sms"));
 const Suppliers         = lazy(() => import("./pages/business/Suppliers"));
-const KPIDashboard      = lazy(() => import("./pages/business/KPIDashboard"));
 const Invoices          = lazy(() => import("./pages/business/Invoices"));
 const SharedInvoice     = lazy(() => import("./pages/SharedInvoice"));
 const Finance           = lazy(() => import("./pages/business/Finance"));
@@ -81,7 +80,7 @@ const Payroll           = lazy(() => import("./pages/Payroll"));
 const Attendance        = lazy(() => import("./pages/Attendance"));
 const MyProfile         = lazy(() => import("./pages/MyProfile"));
 const StaffPortal       = lazy(() => import("./pages/StaffPortal"));
-const BirthdayCalendar  = lazy(() => import("./pages/BirthdayCalendar"));
+const CompanyCalendar   = lazy(() => import("./pages/CompanyCalendar"));
 const MyPayslip         = lazy(() => import("./pages/MyPayslip"));
 const CompanyFiles      = lazy(() => import("./pages/admin/CompanyFiles"));
 const BankAccounts      = lazy(() => import("./pages/admin/BankAccounts"));
@@ -235,11 +234,15 @@ const App = () => (
                     <StaffPortal />
                   </ProtectedRoute>
                 } />
-                <Route path="birthdays" element={
+                <Route path="calendar" element={
                   <ProtectedRoute>
-                    <BirthdayCalendar />
+                    <CompanyCalendar />
                   </ProtectedRoute>
                 } />
+                {/* Birthdays are now one layer of the company calendar. */}
+                <Route path="birthdays" element={<Navigate to="/calendar" replace />} />
+                {/* The KPI module was removed; an old link or bookmark goes home. */}
+                <Route path="business/kpi" element={<Navigate to="/dashboard" replace />} />
                 <Route path="my-payslip" element={
                   <ProtectedRoute>
                     <MyPayslip />
@@ -248,11 +251,6 @@ const App = () => (
                 <Route path="business/inventory-requests" element={
                   <ProtectedRoute>
                     <InventoryRequests />
-                  </ProtectedRoute>
-                } />
-                <Route path="business/kpi" element={
-                  <ProtectedRoute>
-                    <KPIDashboard />
                   </ProtectedRoute>
                 } />
                 {/* Module-permission-gated routes */}

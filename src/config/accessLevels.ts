@@ -151,7 +151,7 @@ export const ROLE_INFO: Record<AppRole, { label: string; summary: string }> = {
   },
   manager: {
     label: 'Manager',
-    summary: 'Everything Staff has, plus KPI targets, stock request approval, procurement, suppliers and item costs.',
+    summary: 'Everything Staff has, plus stock request approval, procurement, suppliers and item costs.',
   },
   admin: {
     label: 'Admin',
@@ -173,8 +173,6 @@ export const FEATURE_LABEL: Record<Feature, string> = {
   manage_complaints: 'Handle complaints',
   view_payroll: 'Payroll',
   mark_attendance: 'Mark attendance',
-  manage_kpi: 'Set KPI targets',
-  view_kpi: 'Their own KPIs',
   submit_requests: 'Leave, complaints and messages',
   view_own_payslip: 'Their own payslips',
   view_own_attendance: 'Their own attendance',

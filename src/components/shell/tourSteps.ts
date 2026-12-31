@@ -122,7 +122,7 @@ export function tourSteps(a: NavAccess, opts: { desktop: boolean; firstName?: st
     body: a.isPending
       ? 'Your profile. Check that your details are right while you wait.'
       : desktop
-        ? 'Everything about you: profile, payslips, leave balance, attendance, reports, performance and documents.'
+        ? 'Everything about you: profile, payslips, leave balance, attendance, reports and documents.'
         : 'Everything about you: profile, payslips, leave, attendance and reports. Dark mode and Sign out are here too.',
     anchors: ['me'],
   });

@@ -33,7 +33,7 @@ import { useRoles } from '@/hooks/useRoles';
 import { useProfitAndLoss, useCashCollected, totalCost } from '@/hooks/useProfitAndLoss';
 import { fetchAll } from '@/lib/fetchAll';
 import { countStock } from '@/lib/stockStatus';
-import { formatNairaCard, formatNairaCompact, formatNairaShort } from '@/lib/currency';
+import { formatNairaCompact, formatNairaShort } from '@/lib/currency';
 import { nextBirthday, countdownLabel, formatBirthdayShort } from '@/lib/birthday';
 import { Banknote, FileText, CreditCard, Activity, PiggyBank } from 'lucide-react';
 import {
@@ -59,7 +59,7 @@ function ExecKpi({ to, label, value, sub, icon: Icon, accent, valueClass }: {
               <Icon className="h-3.5 w-3.5" />
             </div>
           </div>
-          <div className={`text-lg font-bold tracking-tight whitespace-nowrap ${valueClass ?? ''}`} title={formatNairaCompact(value)}>{formatNairaCard(value)}</div>
+          <div className={`text-lg font-bold tracking-tight whitespace-nowrap ${valueClass ?? ''}`}><Money amount={value} /></div>
           {sub && <p className="text-[11px] text-muted-foreground mt-0.5 truncate">{sub}</p>}
         </CardContent>
       </Card>
@@ -654,7 +654,7 @@ const Dashboard = () => {
               </Link>
             )}
             {upcomingBirthdays.length > 0 && (
-              <Link to="/birthdays" className="flex-1 min-w-[200px]">
+              <Link to="/calendar" className="flex-1 min-w-[200px]">
                 <div className="flex items-center gap-3 rounded-lg border border-pink-200 bg-pink-50 dark:bg-pink-900/10 px-4 py-3 hover:shadow-md transition-all cursor-pointer">
                   <div className="p-2 bg-pink-500/10 rounded-lg shrink-0"><Cake className="h-4 w-4 text-pink-600" /></div>
                   <div>
@@ -818,7 +818,7 @@ const Dashboard = () => {
                   <ArrowRight className="h-4 w-4 text-muted-foreground/40 group-hover:text-purple-600 transition-colors mt-1" />
                 </div>
                 <p className="font-semibold text-sm">People</p>
-                <p className="text-xs text-muted-foreground mt-0.5">Staff · Payroll · KPI · Requests</p>
+                <p className="text-xs text-muted-foreground mt-0.5">Staff · Payroll · Calendar · Requests</p>
               </CardContent>
             </Card>
           </Link>
@@ -879,7 +879,7 @@ const Dashboard = () => {
                 <p className="text-[11px] text-muted-foreground">Overdue (30d+)</p>
               </div>
               <div className="rounded-lg bg-muted/50 px-3 py-2 text-center">
-                <p className="text-lg font-bold text-blue-600">{formatNairaShort(mtdCash)}</p>
+                <p className="text-lg font-bold text-blue-600"><Money amount={mtdCash} /></p>
                 <p className="text-[11px] text-muted-foreground">Collected (MTD)</p>
               </div>
             </div>
@@ -968,7 +968,7 @@ const Dashboard = () => {
                 <p className="text-[11px] text-muted-foreground">Pending Leave</p>
               </Link>
               <Link to="/payroll" className="rounded-lg bg-muted/50 px-3 py-3 text-center hover:bg-muted transition-colors">
-                <p className="text-2xl font-bold">{formatNairaShort(totalPaidPay)}</p>
+                <p className="text-2xl font-bold"><Money amount={totalPaidPay} /></p>
                 <p className="text-[11px] text-muted-foreground">Payroll Paid</p>
               </Link>
             </div>
