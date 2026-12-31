@@ -591,9 +591,9 @@ export default function Finance() {
 
       {/* KPI strip. One line on a phone, which opens to the cards. */}
       <PhoneSummary figures={[
-        { label: "Revenue", value: loading ? "…" : formatNairaShort(kpi.totalRevenue) },
-        { label: "Cash", value: loading ? "…" : formatNairaShort(kpi.totalCash) },
-        { label: "Net", value: loading ? "…" : formatNairaShort(kpi.netProfit), alert: !loading && kpi.netProfit < 0 },
+        { label: "Revenue", value: loading ? "…" : formatNairaCompact(kpi.totalRevenue) },
+        { label: "Cash", value: loading ? "…" : formatNairaCompact(kpi.totalCash) },
+        { label: "Net", value: loading ? "…" : formatNairaCompact(kpi.netProfit), alert: !loading && kpi.netProfit < 0 },
       ]}>
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
         <KpiCard

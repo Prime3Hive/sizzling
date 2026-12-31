@@ -15,7 +15,7 @@ import {
 import { ResponsiveTable, type ResponsiveColumn } from "@/components/ui/responsive-table";
 import { useToast } from "@/hooks/use-toast";
 import { Plus, Edit, Trash2, Package, FileSpreadsheet, FileText, Filter, X, Eye, TrendingUp, CheckCircle2, Clock, AlertCircle } from "lucide-react";
-import { formatNairaCompact, formatNairaShort } from "@/lib/currency";
+import { formatNairaCompact } from "@/lib/currency";
 import NJCSupplyDialog, { defaultFormData } from "@/components/njc/NJCSupplyDialog";
 import NJCViewDialog from "@/components/njc/NJCViewDialog";
 import { exportToExcel, exportToWord, type NJCSupplyWithItems, type NJCSupplyItem } from "@/lib/njcExport";
@@ -362,9 +362,9 @@ const NJCSupplies = () => {
       {/* Summary cards. One line on a phone, which opens to the cards. */}
       {supplies && supplies.length > 0 && (
         <PhoneSummary figures={[
-          { label: "Invoiced", value: formatNairaShort(supplies.reduce((s, x) => s + x.total_amount, 0)) },
-          { label: "Paid", value: formatNairaShort(supplies.filter(x => x.payment_status === "paid").reduce((s, x) => s + x.total_amount, 0)) },
-          { label: "Pending", value: formatNairaShort(supplies.filter(x => x.payment_status === "pending").reduce((s, x) => s + x.total_amount, 0)) },
+          { label: "Invoiced", value: formatNairaCompact(supplies.reduce((s, x) => s + x.total_amount, 0)) },
+          { label: "Paid", value: formatNairaCompact(supplies.filter(x => x.payment_status === "paid").reduce((s, x) => s + x.total_amount, 0)) },
+          { label: "Pending", value: formatNairaCompact(supplies.filter(x => x.payment_status === "pending").reduce((s, x) => s + x.total_amount, 0)) },
         ]}>
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           <Card>

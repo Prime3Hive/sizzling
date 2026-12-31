@@ -252,9 +252,9 @@ const Reports = () => {
 
       {/* KPI grid. One line on a phone, which opens to the cards. */}
       <PhoneSummary figures={[
-        { label: "Revenue", value: loading ? "…" : formatNairaShort(r.grossRevenue) },
-        { label: "Net", value: loading ? "…" : `${r.netProfit < 0 ? "−" : ""}${formatNairaShort(Math.abs(r.netProfit))}`, alert: !loading && r.netProfit < 0 },
-        { label: "Cash", value: loading ? "…" : formatNairaShort(r.cashCollected) },
+        { label: "Revenue", value: loading ? "…" : formatNairaCompact(r.grossRevenue) },
+        { label: "Net", value: loading ? "…" : `${r.netProfit < 0 ? "−" : ""}${formatNairaCompact(Math.abs(r.netProfit))}`, alert: !loading && r.netProfit < 0 },
+        { label: "Cash", value: loading ? "…" : formatNairaCompact(r.cashCollected) },
       ]}>
       <div className="grid gap-4 grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
         <Kpi label="Gross Revenue" value={formatNairaCompact(r.grossRevenue)} sub={rangeLabel} icon={DollarSign} accent="bg-green-100 text-green-700" />

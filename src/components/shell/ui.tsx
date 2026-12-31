@@ -3,9 +3,8 @@
 
 import * as React from 'react';
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Skeleton } from '@/components/ui/skeleton';
-import { formatNairaCard, formatNairaCompact, parseNairaFigure } from '@/lib/currency';
+import { formatNairaCompact, parseNairaFigure } from '@/lib/currency';
 import { useMediaQuery } from '@/hooks/use-media-query';
 import { cn } from '@/lib/utils';
 import { Grow } from '@/components/charts/ChartMotion';
@@ -144,39 +143,50 @@ export function InitialsAvatar({ name, size = 36, className, square }: {
   );
 }
 
+/** The smallest a figure is drawn, as a share of the card's own type size. */
+const MONEY_MIN_SCALE = 0.55;
+
 /**
- * Money on a card. Millions are shortened (₦17.4m) so the figure never wraps
- * on a phone; the full figure is the tooltip on a desktop and opens in a small
- * popover on tap. Under a million the full figure is shown and nothing opens.
+ * Money on a card: always the full figure (₦17,372,676.80), on one line. Where
+ * the card is too narrow for it (two cards side by side on a phone) the type
+ * is scaled down until it fits, never shortened to "₦17.4m".
  */
 export function Money({ amount, className }: { amount: number; className?: string }) {
-  const n = Number(amount) || 0;
-  const full = formatNairaCompact(n);
-  const short = formatNairaCard(n);
-  if (short === full) {
-    return <span className={cn('whitespace-nowrap tabular-nums', className)}>{full}</span>;
-  }
-  return (
-    <Popover>
-      <PopoverTrigger asChild>
-        <button
-          type="button"
-          title={full}
-          aria-label={full}
-          onClick={(e) => e.stopPropagation()}
-          className={cn(
-            'cursor-pointer whitespace-nowrap rounded-sm text-left tabular-nums underline decoration-dotted decoration-1 underline-offset-4 decoration-muted-foreground/50',
-            className,
-          )}
-        >
-          {short}
-        </button>
-      </PopoverTrigger>
-      <PopoverContent side="top" align="start" className="w-auto px-3 py-2 text-sm font-semibold tabular-nums whitespace-nowrap">
-        {full}
-      </PopoverContent>
-    </Popover>
-  );
+  const full = formatNairaCompact(Number(amount) || 0);
+  const ref = React.useRef<HTMLSpanElement>(null);
+
+  React.useLayoutEffect(() => {
+    const el = ref.current;
+    // The nearest ancestor that has a width of its own (an inline one reports 0).
+    let box = el?.parentElement ?? null;
+    while (box && box.clientWidth === 0) box = box.parentElement;
+    if (!el || !box || typeof ResizeObserver === 'undefined') return;
+    const frame = box;
+
+    const fit = () => {
+      el.style.fontSize = '';
+      let scale = 1;
+      // A few passes: centred text only reports half of what spills over.
+      for (let i = 0; i < 4; i++) {
+        const over = frame.scrollWidth - frame.clientWidth;
+        const width = el.offsetWidth;
+        if (over <= 0 || width <= 0) break;
+        scale = Math.max(MONEY_MIN_SCALE, (scale * (width - over)) / width);
+        el.style.fontSize = `${scale}em`;
+        if (scale === MONEY_MIN_SCALE) break;
+      }
+    };
+
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(frame);
+    // The display face is wider than its fallback: measure again once it is in.
+    let live = true;
+    document.fonts?.ready.then(() => { if (live) fit(); });
+    return () => { live = false; observer.disconnect(); };
+  }, [full]);
+
+  return <span ref={ref} className={cn('inline-block whitespace-nowrap tabular-nums', className)}>{full}</span>;
 }
 
 /** A value that is a full Naira figure ("₦17,372,676.80") is drawn with Money. */
@@ -199,7 +209,7 @@ export function ValueSkeleton({ className }: { className?: string }) {
   );
 }
 
-/** `loading ? skeleton : value`, with money compacted the same way StatTile does. */
+/** `loading ? skeleton : value`, with money drawn the same way StatTile does. */
 export function StatValue({ loading, value, className }: {
   loading?: boolean; value: React.ReactNode; className?: string;
 }) {
@@ -211,7 +221,7 @@ export function StatValue({ loading, value, className }: {
 
 export function StatTile({ label, value, sub, className, children, loading, money }: {
   label: React.ReactNode;
-  /** Text or a node. A full Naira figure passed as a string is shortened on its own. */
+  /** Text or a node. A full Naira figure passed as a string is fitted to the card on its own. */
   value?: React.ReactNode;
   sub?: React.ReactNode;
   className?: string;

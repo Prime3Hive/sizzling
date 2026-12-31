@@ -421,17 +421,17 @@ function LeadHome() {
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-[120px] rounded-2xl" />)}</div>
           ) : (
             <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-              <StatTile label="Revenue" value={formatNairaShort(fin.thisRevenue)}
+              <StatTile label="Revenue" value={formatNairaCompact(fin.thisRevenue)}
                 sub={sales ? <b className={sales.up ? 'text-emerald-700 dark:text-emerald-400' : 'text-red-700 dark:text-red-400'}>{sales.text}</b> : 'Net of VAT'} />
-              <StatTile label="Expenses" value={formatNairaShort(fin.thisSpend)}
+              <StatTile label="Expenses" value={formatNairaCompact(fin.thisSpend)}
                 sub={spend ? <b className={spend.up ? 'text-red-700 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-400'}>{spend.text}</b> : 'Costs, payroll and commission'} />
               {isAdmin ? (
-                <StatTile label="Payroll awaiting payment" value={formatNairaShort(fin.payrollPending)}
+                <StatTile label="Payroll awaiting payment" value={formatNairaCompact(fin.payrollPending)}
                   sub={`${fin.payrollCount} payslip${fin.payrollCount === 1 ? '' : 's'} pending`} />
               ) : (
-                <StatTile label="Cash collected" value={formatNairaShort(fin.cash)} sub="Payments received this month" />
+                <StatTile label="Cash collected" value={formatNairaCompact(fin.cash)} sub="Payments received this month" />
               )}
-              <StatTile label="Unpaid invoices" value={formatNairaShort(fin.receivables)}
+              <StatTile label="Unpaid invoices" value={formatNairaCompact(fin.receivables)}
                 sub={fin.overdue ? <><b className="text-red-700 dark:text-red-400">{fin.overdue}</b> over 30 days</> : 'None over 30 days'} />
             </div>
           )}
@@ -489,7 +489,7 @@ function StaffHome() {
           <Meter value={(s.leave.casualDaysUsed / CASUAL_LIMIT) * 100} className="mt-1" />
         </StatTile>
         <StatTile label="Latest payslip" loading={s.payslipLoading}
-          value={s.payslip ? formatNairaShort(Number(s.payslip.net_pay)) : '—'}
+          value={s.payslip ? formatNairaCompact(Number(s.payslip.net_pay)) : '—'}
           sub={s.payslip ? `${s.payslip.salary_period ?? format(parseISO(s.payslip.period_start), 'MMMM yyyy')} · ${s.payslip.status}` : 'No payslip yet'}>
           <Button asChild variant="outline" size="sm" className="mt-1 self-start"><Link to="/my-payslip">View payslips</Link></Button>
         </StatTile>

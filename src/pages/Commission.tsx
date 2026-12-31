@@ -409,9 +409,9 @@ export default function Commission() {
 
       {/* The rules and the month's figures. One line on a phone, which opens to both. */}
       <PhoneSummary figures={[
-        { label: 'Sales', value: formatNairaShort(result.totalSales) },
+        { label: 'Sales', value: formatNairaCompact(result.totalSales) },
         { label: 'Of target', value: pct(result.attainment) },
-        { label: 'Pool', value: formatNairaShort(result.totalPool) },
+        { label: 'Pool', value: formatNairaCompact(result.totalPool) },
       ]}>
       {/* The model */}
       <div className="grid overflow-hidden rounded-2xl border bg-card md:grid-cols-3">
@@ -433,13 +433,13 @@ export default function Commission() {
 
       {/* Headline numbers */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-        <StatTile label="Sales counted" value={formatNairaShort(result.totalSales)} sub={`of ${formatNairaShort(result.monthlyTarget)} target · ${weeks.length} weeks`} />
+        <StatTile label="Sales counted" value={formatNairaCompact(result.totalSales)} sub={`of ${formatNairaShort(result.monthlyTarget)} target · ${weeks.length} weeks`} />
         <StatTile label="Attainment" value={pct(result.attainment)} sub="of monthly target">
           <Meter value={result.attainment * 100} className="mt-1" />
         </StatTile>
-        <StatTile label="Target bonuses" value={formatNairaShort(result.flatTotal)} sub={`${result.weeks.filter((w) => w.hit).length} of ${weeks.length} weeks hit`} />
-        <StatTile label="Excess commission" value={formatNairaShort(result.excessTotal)} sub={`${rate(settings.excess_rate)} of sales above target`} />
-        <StatTile label="Commission pool" value={formatNairaShort(result.totalPool)} className="col-span-2 lg:col-span-1"
+        <StatTile label="Target bonuses" value={formatNairaCompact(result.flatTotal)} sub={`${result.weeks.filter((w) => w.hit).length} of ${weeks.length} weeks hit`} />
+        <StatTile label="Excess commission" value={formatNairaCompact(result.excessTotal)} sub={`${rate(settings.excess_rate)} of sales above target`} />
+        <StatTile label="Commission pool" value={formatNairaCompact(result.totalPool)} className="col-span-2 lg:col-span-1"
           sub={result.escalatorHit ? `incl. ${formatNairaShort(result.escalatorBonus)} escalator` : 'before escalator'} />
       </div>
       </PhoneSummary>
@@ -516,7 +516,7 @@ export default function Commission() {
                 : `${N(Math.max(0, result.monthlyTarget - result.totalSales))} more in sales unlocks a ${rate(settings.escalator_rate)} lift on the pool.`}
             </div>
           </div>
-          <div className="font-display text-xl font-bold tabular-nums">+{formatNairaShort(result.escalatorBonus)}</div>
+          <div className="font-display text-xl font-bold tabular-nums">+{formatNairaCompact(result.escalatorBonus)}</div>
         </div>
       </div>
 
@@ -583,8 +583,8 @@ export default function Commission() {
         {openWeek && (
           <div className="flex flex-col gap-4">
             <div className="grid grid-cols-2 gap-3">
-              <StatTile label="Counted sales" value={formatNairaShort(openWeek.sales)} />
-              <StatTile label="Week pool" value={formatNairaShort(openWeek.total)} />
+              <StatTile label="Counted sales" value={formatNairaCompact(openWeek.sales)} />
+              <StatTile label="Week pool" value={formatNairaCompact(openWeek.total)} />
             </div>
             {openWeek.reports.length === 0 ? (
               <EmptyState icon={CircleDollarSign} tone="neutral" title="No sales reports" body="Nobody submitted a sales report for this week." />

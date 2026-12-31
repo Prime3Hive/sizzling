@@ -644,9 +644,9 @@ const ProfitLoss = () => {
       {/* ── KPI Cards ────────────────────────────────────────────────────────── */}
       {/* One line on a phone, which opens to the cards. */}
       <PhoneSummary figures={[
-        { label: 'Revenue', value: formatNairaShort(activeRevenue) },
-        { label: 'Gross', value: formatNairaShort(activeGP), alert: activeGP < 0 },
-        { label: 'Net', value: formatNairaShort(activeNP), alert: activeNP < 0 },
+        { label: 'Revenue', value: formatNairaCompact(activeRevenue) },
+        { label: 'Gross', value: formatNairaCompact(activeGP), alert: activeGP < 0 },
+        { label: 'Net', value: formatNairaCompact(activeNP), alert: activeNP < 0 },
       ]}>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
 
