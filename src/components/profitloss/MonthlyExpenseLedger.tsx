@@ -79,7 +79,7 @@ const MonthlyExpenseLedger = ({ expenses, selectedYear }: MonthlyExpenseLedgerPr
                   <TableHead className="min-w-[80px]">Date</TableHead>
                   <TableHead>Description</TableHead>
                   <TableHead>Category</TableHead>
-                  <TableHead>Cost Centre</TableHead>
+                  <TableHead>Cost centre</TableHead>
                   <TableHead>Payment</TableHead>
                   <TableHead className="text-right">Amount</TableHead>
                 </TableRow>
@@ -87,7 +87,7 @@ const MonthlyExpenseLedger = ({ expenses, selectedYear }: MonthlyExpenseLedgerPr
               <TableBody>
                 {items.map(expense => (
                   <TableRow key={expense.id} className="hover:bg-muted/20">
-                    <TableCell className="text-sm">{format(new Date(expense.date), 'dd MMM')}</TableCell>
+                    <TableCell className="text-sm">{format(new Date(expense.date), 'd MMM')}</TableCell>
                     <TableCell className="text-sm max-w-[200px] truncate">
                       {expense.description || <span className="text-muted-foreground italic">—</span>}
                     </TableCell>
@@ -122,7 +122,7 @@ const MonthlyExpenseLedger = ({ expenses, selectedYear }: MonthlyExpenseLedgerPr
       {/* Controls */}
       <div className="flex flex-wrap items-center gap-3">
         <div>
-          <h3 className="text-lg font-semibold">Expense Ledger</h3>
+          <h3 className="text-lg font-semibold">Expense ledger</h3>
           <p className="text-sm text-muted-foreground">{MONTHS[monthIndex]} {selectedYear}</p>
         </div>
         <div className="ml-auto flex items-center gap-2">
@@ -167,7 +167,7 @@ const MonthlyExpenseLedger = ({ expenses, selectedYear }: MonthlyExpenseLedgerPr
         <CardContent className="py-4">
           <div className="flex items-center justify-between">
             <div>
-              <p className="font-semibold text-base">Grand Total — {MONTHS[monthIndex]}</p>
+              <p className="font-semibold text-base">Grand total — {MONTHS[monthIndex]}</p>
               {search && (
                 <p className="text-xs text-muted-foreground mt-0.5">Filtered ({filtered.length} of {monthExpenses.length} entries)</p>
               )}

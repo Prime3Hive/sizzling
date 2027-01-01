@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNewParam } from '@/hooks/useNewParam';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Card, CardHeader, CardContent } from '@/components/ui/card';
@@ -51,16 +51,9 @@ const Expenses = () => {
   const [receipts, setReceipts] = useState<ReceiptFilter>('all');
 
   // "New expense" from Home or the search palette lands here with ?new=1.
-  const [searchParams, setSearchParams] = useSearchParams();
-  const [openNew] = useState(() => searchParams.get('new') === '1');
-  React.useEffect(() => {
-    if (searchParams.get('new')) {
-      const next = new URLSearchParams(searchParams);
-      next.delete('new');
-      setSearchParams(next, { replace: true });
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  // Each request bumps the counter, so it also works when already on this page.
+  const [newRequests, setNewRequests] = useState(0);
+  const openNew = !!useNewParam(() => setNewRequests((n) => n + 1));
 
   const { data: categories = [] } = useExpenseCategories();
 
@@ -253,7 +246,7 @@ const Expenses = () => {
         actions={<>
           {isAdmin && <ExpenseRulesDialog />}
           <BulkExpenseDialog onDone={refresh} />
-          <ExpenseFormDialog onExpenseAdded={refresh} openOnMount={openNew} />
+          <ExpenseFormDialog onExpenseAdded={refresh} openOnMount={openNew} openRequest={newRequests} />
         </>}
       />
 

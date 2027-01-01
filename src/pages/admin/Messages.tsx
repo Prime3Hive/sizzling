@@ -1,5 +1,6 @@
 import { Paged } from "@/components/ui/paged";
 import { useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
@@ -15,8 +16,9 @@ import {
 } from "@/components/ui/alert-dialog";
 import {
   Inbox, Mail, MailOpen, Reply, Archive, Trash2, Loader2, Users,
-  Download, Phone, CornerUpLeft, BellRing,
+  Download, Phone, CornerUpLeft, BellRing, Star,
 } from "lucide-react";
+import FeedbackInbox from "@/components/feedback/FeedbackInbox";
 import { safeFormat } from "@/lib/safeDate";
 import { todayLagos } from "@/lib/dates";
 import { saveFile } from "@/lib/saveFile";
@@ -56,6 +58,21 @@ export default function Messages() {
   const [statusFilter, setStatusFilter] = useState<"all" | "new" | "read" | "replied" | "archived">("all");
   const [selected, setSelected] = useState<ContactMessage | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<ContactMessage | null>(null);
+  // The tab is in the address, so a notification can open Feedback directly.
+  const [params, setParams] = useSearchParams();
+  const tab = ["feedback", "subscribers"].includes(params.get("tab") ?? "") ? params.get("tab")! : "inbox";
+
+  // New customer feedback, for the tab's badge. Null when the table is not there yet.
+  const { data: newFeedback = 0 } = useQuery({
+    queryKey: ["customer-feedback-new"],
+    retry: false,
+    queryFn: async () => {
+      const { count, error } = await supabase
+        .from("customer_feedback").select("id", { count: "exact", head: true }).eq("status", "new");
+      if (error) return null;
+      return count ?? 0;
+    },
+  });
 
   // ── Queries ──
   const { data: messages = [], isLoading } = useQuery<ContactMessage[]>({
@@ -162,7 +179,7 @@ export default function Messages() {
   const subscriberColumns: ResponsiveColumn<Subscriber>[] = [
     { key: "email", header: "Email", primary: true, cell: (s) => <span className="font-medium">{s.email}</span> },
     { key: "name", header: "Name", cell: (s) => s.name || "—" },
-    { key: "subscribed", header: "Subscribed", cell: (s) => <span className="text-sm text-muted-foreground">{safeFormat(s.subscribed_at, "dd MMM yyyy")}</span> },
+    { key: "subscribed", header: "Subscribed", cell: (s) => <span className="text-sm text-muted-foreground">{safeFormat(s.subscribed_at, "d MMM yyyy")}</span> },
     {
       key: "status", header: "Status",
       cell: (s) => (
@@ -190,16 +207,22 @@ export default function Messages() {
           <Inbox className="h-6 w-6" /> Messages
         </h1>
         <p className="text-sm text-muted-foreground mt-1">
-          Contact form submissions and mailing-list subscribers.
+          Contact form submissions, customer feedback and mailing-list subscribers.
         </p>
       </div>
 
-      <Tabs defaultValue="inbox" className="space-y-4">
+      <Tabs value={tab} onValueChange={(v) => setParams(v === "inbox" ? {} : { tab: v }, { replace: true })} className="space-y-4">
         <TabsList>
           <TabsTrigger value="inbox" className="gap-2">
             <Mail className="h-4 w-4" /> Inbox
             {unreadCount > 0 && (
               <Badge className="ml-1 bg-blue-600 text-white text-[10px] h-5 min-w-5 px-1">{unreadCount}</Badge>
+            )}
+          </TabsTrigger>
+          <TabsTrigger value="feedback" className="gap-2">
+            <Star className="h-4 w-4" /> Feedback
+            {!!newFeedback && (
+              <Badge className="ml-1 bg-primary text-primary-foreground text-[10px] h-5 min-w-5 px-1">{newFeedback}</Badge>
             )}
           </TabsTrigger>
           <TabsTrigger value="subscribers" className="gap-2">
@@ -273,13 +296,18 @@ export default function Messages() {
                       <p className="text-xs text-muted-foreground truncate">{m.message}</p>
                     </div>
                     <span className="text-[11px] text-muted-foreground shrink-0 whitespace-nowrap">
-                      {safeFormat(m.created_at, "MMM d, HH:mm")}
+                      {safeFormat(m.created_at, "d MMM, HH:mm")}
                     </span>
                   </CardContent>
                 </Card>
               ))}
             </div>}</Paged>
           )}
+        </TabsContent>
+
+        {/* ── Customer feedback, from the public /feedback page ── */}
+        <TabsContent value="feedback">
+          <FeedbackInbox />
         </TabsContent>
 
         {/* ── Subscribers ── */}
@@ -334,7 +362,7 @@ export default function Messages() {
                       )}
                     </div>
                     <p className="text-xs text-muted-foreground">
-                      Received {safeFormat(selected.created_at, "MMM d, yyyy 'at' HH:mm")} · via {selected.source}
+                      Received {safeFormat(selected.created_at, "d MMM yyyy 'at' HH:mm")} · via {selected.source}
                     </p>
                     <div className="rounded-lg border bg-muted/30 p-3 text-sm whitespace-pre-wrap text-foreground">
                       {selected.message}

@@ -17,12 +17,14 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Plus, Send, Eye, CalendarDays, User, CheckCircle2, XCircle } from 'lucide-react';
 import { format, differenceInCalendarDays, parseISO } from 'date-fns';
+import { formatRange } from '@/lib/dates';
 import { SICK_LIMIT, CASUAL_LIMIT } from '@/lib/leave';
+import { statusLabel } from '@/components/shell/ui';
 
 const leaveTypes = [
-  { value: 'casual', label: 'Casual Leave' },
-  { value: 'sick', label: 'Sick Leave' },
-  { value: 'unpaid', label: 'Unpaid Leave (Absence)' },
+  { value: 'casual', label: 'Casual leave' },
+  { value: 'sick', label: 'Sick leave' },
+  { value: 'unpaid', label: 'Unpaid leave (Absence)' },
 ];
 
 
@@ -37,7 +39,7 @@ export default function StaffLeaveRequests() {
   const { isAdmin, isHR } = useRoles();
   const { toast } = useToast();
   const queryClient = useQueryClient();
-  const openOnArrival = !!useNewParam();
+  const openOnArrival = !!useNewParam(() => setOpen(true));
   const [open, setOpen] = useState(openOnArrival);
   const [viewRequest, setViewRequest] = useState<any | null>(null);
   const [responseText, setResponseText] = useState('');
@@ -123,7 +125,7 @@ export default function StaffLeaveRequests() {
       for (const r of (notifyRoles || []).filter(r => r.user_id !== user!.id)) {
         await supabase.from('notifications').insert({
           user_id: r.user_id,
-          title: 'New Leave Request',
+          title: 'New leave request',
           message: `${userName} submitted a ${form.leave_type.replace(/_/g, ' ')} leave request.`,
           type: 'leave_request',
         });
@@ -192,20 +194,20 @@ export default function StaffLeaveRequests() {
   return (
     <div className="space-y-4">
       <div className="flex justify-between items-center">
-        <h2 className="text-lg font-semibold">Leave Requests</h2>
+        <h2 className="text-lg font-semibold">Leave requests</h2>
         <Dialog open={open} onOpenChange={setOpen}>
           <DialogTrigger asChild>
-            <Button><Plus className="h-4 w-4 mr-2" />New Request</Button>
+            <Button><Plus className="h-4 w-4 mr-2" />New request</Button>
           </DialogTrigger>
           <DialogContent>
-            <DialogHeader><DialogTitle>Submit Leave Request</DialogTitle></DialogHeader>
+            <DialogHeader><DialogTitle>Submit leave request</DialogTitle></DialogHeader>
             <div className="space-y-4">
               <div className="rounded-md bg-muted/40 border px-3 py-2 text-sm space-y-1">
                 <p>Casual leave: <span className={casualDaysRemaining <= 0 ? 'text-destructive font-medium' : 'text-success font-medium'}>{casualDaysRemaining} of {CASUAL_LIMIT} days remaining</span></p>
                 <p>Sick leave: <span className={sickRemaining <= 0 ? 'text-destructive font-medium' : 'text-success font-medium'}>{sickRemaining} of {SICK_LIMIT} occurrences remaining</span></p>
               </div>
               <div className="space-y-2">
-                <Label>Leave Type</Label>
+                <Label>Leave type</Label>
                 <Select value={form.leave_type} onValueChange={v => setForm({ ...form, leave_type: v })}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>{leaveTypes.map(t => <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>)}</SelectContent>
@@ -213,11 +215,11 @@ export default function StaffLeaveRequests() {
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label>Start Date</Label>
+                  <Label>Start date</Label>
                   <Input type="date" value={form.start_date} onChange={e => setForm({ ...form, start_date: e.target.value })} />
                 </div>
                 <div className="space-y-2">
-                  <Label>End Date</Label>
+                  <Label>End date</Label>
                   <Input type="date" value={form.end_date} onChange={e => setForm({ ...form, end_date: e.target.value })} />
                 </div>
               </div>
@@ -226,7 +228,7 @@ export default function StaffLeaveRequests() {
                 <Textarea value={form.reason} onChange={e => setForm({ ...form, reason: e.target.value })} placeholder="Reason for leave..." rows={3} />
               </div>
               <Button onClick={handleSubmit} disabled={!form.start_date || !form.end_date || createMutation.isPending} className="w-full">
-                <Send className="h-4 w-4 mr-2" />{createMutation.isPending ? 'Submitting...' : 'Submit Request'}
+                <Send className="h-4 w-4 mr-2" />{createMutation.isPending ? 'Submitting...' : 'Submit request'}
               </Button>
             </div>
           </DialogContent>
@@ -237,7 +239,7 @@ export default function StaffLeaveRequests() {
       <Card>
         <CardContent className="p-0">
           <div className="px-4 py-3 border-b bg-muted/30">
-            <p className="text-sm font-medium text-muted-foreground">My Requests</p>
+            <p className="text-sm font-medium text-muted-foreground">My requests</p>
           </div>
           <Paged items={myRequests} inset>{(rows) => <Table>
             <TableHeader>
@@ -255,9 +257,9 @@ export default function StaffLeaveRequests() {
                 <TableRow><TableCell colSpan={6} className="text-center py-6 text-muted-foreground">No requests yet</TableCell></TableRow>
               ) : rows.map(r => (
                 <TableRow key={r.id}>
-                  <TableCell className="font-medium capitalize">{(r.leave_type as string).replace(/_/g, ' ')}</TableCell>
-                  <TableCell>{format(new Date(r.start_date), 'dd MMM yyyy')}</TableCell>
-                  <TableCell>{format(new Date(r.end_date), 'dd MMM yyyy')}</TableCell>
+                  <TableCell className="font-medium">{statusLabel(r.leave_type as string)}</TableCell>
+                  <TableCell>{format(new Date(r.start_date), 'd MMM yyyy')}</TableCell>
+                  <TableCell>{format(new Date(r.end_date), 'd MMM yyyy')}</TableCell>
                   <TableCell className="max-w-[200px] truncate">{r.reason || '—'}</TableCell>
                   <TableCell><Badge variant="outline" className={statusColors[r.status] || ''}>{r.status}</Badge></TableCell>
                   <TableCell className="max-w-[200px] truncate">{r.admin_response || '—'}</TableCell>
@@ -273,7 +275,7 @@ export default function StaffLeaveRequests() {
         <Card>
           <CardContent className="p-0">
             <div className="px-4 py-3 border-b bg-muted/30 flex items-center justify-between">
-              <p className="text-sm font-medium text-muted-foreground">Staff Requests</p>
+              <p className="text-sm font-medium text-muted-foreground">Staff requests</p>
               <p className="text-xs text-muted-foreground">Click a row to view details</p>
             </div>
             <Paged items={otherRequests} inset>{(rows) => <Table>
@@ -299,9 +301,9 @@ export default function StaffLeaveRequests() {
                       <TableCell className="font-medium">
                         {(r.staff_profiles as any)?.full_name ?? 'Unknown'}
                       </TableCell>
-                      <TableCell className="capitalize">{(r.leave_type as string).replace(/_/g, ' ')}</TableCell>
+                      <TableCell>{statusLabel(r.leave_type as string)}</TableCell>
                       <TableCell className="text-sm text-muted-foreground whitespace-nowrap">
-                        {format(parseISO(r.start_date), 'MMM d')} – {format(parseISO(r.end_date), 'dd MMM yyyy')}
+                        {formatRange(r.start_date, r.end_date)}
                       </TableCell>
                       <TableCell className="text-sm">{days} day{days !== 1 ? 's' : ''}</TableCell>
                       <TableCell>
@@ -325,7 +327,7 @@ export default function StaffLeaveRequests() {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <CalendarDays className="h-5 w-5 text-primary" />
-              Leave Request Details
+              Leave request details
             </DialogTitle>
           </DialogHeader>
 
@@ -343,7 +345,7 @@ export default function StaffLeaveRequests() {
                   </div>
                   <div>
                     <p className="font-semibold text-sm">{staffName}</p>
-                    {staffPosition && <p className="text-xs text-muted-foreground capitalize">{staffPosition.replace(/_/g, ' ')}</p>}
+                    {staffPosition && <p className="text-xs text-muted-foreground">{statusLabel(staffPosition)}</p>}
                   </div>
                   <Badge variant="outline" className={`ml-auto ${statusColors[r.status] || ''}`}>{r.status}</Badge>
                 </div>
@@ -351,24 +353,24 @@ export default function StaffLeaveRequests() {
                 {/* Details grid */}
                 <div className="grid grid-cols-2 gap-3 text-sm">
                   <div className="space-y-1">
-                    <p className="text-xs text-muted-foreground uppercase tracking-wide">Leave Type</p>
-                    <p className="font-medium capitalize">{(r.leave_type as string).replace(/_/g, ' ')}</p>
+                    <p className="text-xs text-muted-foreground uppercase tracking-wide">Leave type</p>
+                    <p className="font-medium">{statusLabel(r.leave_type as string)}</p>
                   </div>
                   <div className="space-y-1">
                     <p className="text-xs text-muted-foreground uppercase tracking-wide">Duration</p>
                     <p className="font-medium">{days} day{days !== 1 ? 's' : ''}</p>
                   </div>
                   <div className="space-y-1">
-                    <p className="text-xs text-muted-foreground uppercase tracking-wide">Start Date</p>
-                    <p className="font-medium">{format(parseISO(r.start_date), 'EEEE, dd MMM yyyy')}</p>
+                    <p className="text-xs text-muted-foreground uppercase tracking-wide">Start date</p>
+                    <p className="font-medium">{format(parseISO(r.start_date), 'EEEE, d MMMM yyyy')}</p>
                   </div>
                   <div className="space-y-1">
-                    <p className="text-xs text-muted-foreground uppercase tracking-wide">End Date</p>
-                    <p className="font-medium">{format(parseISO(r.end_date), 'EEEE, dd MMM yyyy')}</p>
+                    <p className="text-xs text-muted-foreground uppercase tracking-wide">End date</p>
+                    <p className="font-medium">{format(parseISO(r.end_date), 'EEEE, d MMMM yyyy')}</p>
                   </div>
                   <div className="space-y-1 col-span-2">
                     <p className="text-xs text-muted-foreground uppercase tracking-wide">Submitted</p>
-                    <p className="font-medium">{format(parseISO(r.created_at), 'dd MMM yyyy, HH:mm')}</p>
+                    <p className="font-medium">{format(parseISO(r.created_at), 'd MMM yyyy, HH:mm')}</p>
                   </div>
                 </div>
 
@@ -383,11 +385,11 @@ export default function StaffLeaveRequests() {
                 {/* Admin response (if already actioned) */}
                 {r.admin_response && (
                   <div className="space-y-1">
-                    <p className="text-xs text-muted-foreground uppercase tracking-wide">Admin Response</p>
+                    <p className="text-xs text-muted-foreground uppercase tracking-wide">Admin response</p>
                     <p className="text-sm rounded-md bg-muted/40 border px-3 py-2 whitespace-pre-wrap">{r.admin_response}</p>
                     {r.responded_at && (
                       <p className="text-xs text-muted-foreground">
-                        Responded {format(parseISO(r.responded_at), 'dd MMM yyyy, HH:mm')}
+                        Responded {format(parseISO(r.responded_at), 'd MMM yyyy, HH:mm')}
                       </p>
                     )}
                   </div>

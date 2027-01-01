@@ -666,7 +666,7 @@ export default function Inventory() {
         return (
           <div className="min-w-0">
             <span className="font-semibold">{m.products?.name ?? "—"}</span>
-            {old && <span className="ml-2 rounded border px-1.5 py-0.5 text-[11px] text-muted-foreground">before unit change</span>}
+            {old && <span className="ml-2 rounded border px-1.5 py-0.5 text-xs text-muted-foreground">before unit change</span>}
           </div>
         );
       },
@@ -792,10 +792,10 @@ export default function Inventory() {
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Tile label="Stock value" value={<Money amount={counts.value} />} sub={`${activeSkus.length} items in stock list`} />
         <Tile label="Running low" value={counts.low} tone={counts.low ? "warn" : "neutral"}
-          sub={counts.low ? "Tap to see them" : "Nothing at its reorder level"}
+          sub={counts.low ? "At or below reorder level" : "Nothing at its reorder level"}
           onClick={counts.low ? () => showList("low") : undefined} />
         <Tile label="Out of stock" value={counts.out} tone={counts.out ? "bad" : "neutral"}
-          sub={counts.negative ? `${counts.negative} below zero` : counts.out ? "Tap to see them" : "Everything has stock"}
+          sub={counts.negative ? `${counts.negative} below zero` : counts.out ? "Nothing left to use" : "Everything has stock"}
           onClick={counts.out ? () => showList("out") : undefined} />
         <Tile label="Stock requests" value={pendingRequests} tone={pendingRequests ? "warn" : "neutral"}
           sub={pendingRequests ? "Waiting for approval" : "None waiting"}
@@ -919,7 +919,7 @@ export default function Inventory() {
             // the kind of movement. The row has no actions; a tap opens the item.
             mobileCompact={(m) => {
               const meta = movementMeta(m.movement_type);
-              return <span className={cn("inline-flex h-5 items-center rounded-md border px-1.5 text-[11px] font-semibold", meta.cls)}>{meta.label}</span>;
+              return <span className={cn("inline-flex h-5 items-center rounded-md border px-1.5 text-xs font-semibold", meta.cls)}>{meta.label}</span>;
             }}
             emptyState={movementQuery.isError
               ? <EmptyState icon={History} tone="neutral" title="Movements could not be loaded" body="Check the connection and try again." />

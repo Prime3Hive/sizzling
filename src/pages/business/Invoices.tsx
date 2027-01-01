@@ -70,7 +70,7 @@ export default function Invoices() {
   const location = useLocation();
 
   // Dialog state
-  const newParam = useNewParam();
+  const newParam = useNewParam((kind) => openCreate(kind === "invoice" ? "invoice" : "quotation"));
   const openOnArrival = !!newParam;
   const [formOpen, setFormOpen] = useState(openOnArrival);
   const [formType, setFormType] = useState<InvoiceType | undefined>(undefined);
@@ -132,7 +132,7 @@ export default function Invoices() {
   };
   useEffect(() => {
     if (routeId && !isLoading && user && !viewingInvoice) {
-      toast({ title: "That invoice was not found", description: "It may have been removed, or you may not have access to it.", variant: "destructive" });
+      toast({ title: "That invoice could not be found", description: "It may have been removed, or you may not have access to it.", variant: "destructive" });
       navigate("/business/invoices", { replace: true });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -250,9 +250,9 @@ export default function Invoices() {
       key: "number", header: "Number", primary: true,
       cell: (inv) => (
         <div>
-          <div className="font-mono text-xs font-semibold">{inv.invoice_number ?? inv.quotation_number}</div>
+          <div className="whitespace-nowrap font-mono text-xs font-semibold">{inv.invoice_number ?? inv.quotation_number}</div>
           {inv.invoice_number && (
-            <div className="font-mono text-[10px] text-muted-foreground mt-0.5">{inv.quotation_number}</div>
+            <div className="whitespace-nowrap font-mono text-xs text-muted-foreground mt-0.5">{inv.quotation_number}</div>
           )}
         </div>
       ),
@@ -267,12 +267,12 @@ export default function Invoices() {
               : <ShoppingCart className="h-3.5 w-3.5 text-blue-500 shrink-0" />}
             <span className="text-xs">{TYPE_LABELS[inv.invoice_type]}</span>
           </div>
-          {inv.event_name && <div className="text-[10px] text-muted-foreground truncate max-w-28 mt-0.5">{inv.event_name}</div>}
+          {inv.event_name && <div className="text-xs text-muted-foreground truncate max-w-28 mt-0.5">{inv.event_name}</div>}
         </div>
       ),
     },
     { key: "customer", header: "Customer", cell: (inv) => <span className="font-medium">{inv.customer_name}</span> },
-    { key: "date", header: "Date", cell: (inv) => <span className="text-sm text-muted-foreground">{formatDate(inv.issue_date)}</span> },
+    { key: "date", header: "Date", cell: (inv) => <span className="whitespace-nowrap text-sm text-muted-foreground">{formatDate(inv.issue_date)}</span> },
     {
       // An invoice is due; a quotation is valid until. They are different dates.
       key: "due", header: "Due", hideOnMobile: true,
@@ -282,7 +282,7 @@ export default function Invoices() {
           return (
             <div>
               <span className={`text-sm ${late > 0 ? "font-medium text-destructive" : "text-muted-foreground"}`}>{formatDate(invoiceDueDate(inv))}</span>
-              {late > 0 && <div className="text-[10px] text-destructive">{late} day{late === 1 ? "" : "s"} overdue</div>}
+              {late > 0 && <div className="text-xs text-destructive">{late} day{late === 1 ? "" : "s"} overdue</div>}
             </div>
           );
         }
@@ -299,7 +299,7 @@ export default function Invoices() {
           <Badge variant="outline" className={`text-xs ${STATUS_BADGE[inv.status]}`}>{STATUS_LABELS[inv.status]}</Badge>
           {isExpiredQuote(inv) && (
             <div className="mt-0.5">
-              <Badge variant="outline" className="text-[10px] border-amber-300 bg-amber-50 text-amber-800 dark:bg-amber-900/20 dark:text-amber-300">
+              <Badge variant="outline" className="text-xs border-amber-300 bg-amber-50 text-amber-800 dark:bg-amber-900/20 dark:text-amber-300">
                 Expired: convert or cancel
               </Badge>
             </div>
@@ -317,7 +317,7 @@ export default function Invoices() {
           <div>
             <Badge variant="outline" className={`text-xs ${PAYMENT_BADGE[inv.payment_status]}`}>{PAYMENT_STATUS_LABELS[inv.payment_status]}</Badge>
             {daysOverdue(inv, today) > 0 && (
-              <div className="mt-0.5"><Badge variant="outline" className="text-[10px] border-red-300 bg-red-50 text-red-700 dark:bg-red-900/20 dark:text-red-300">Overdue</Badge></div>
+              <div className="mt-0.5"><Badge variant="outline" className="text-xs border-red-300 bg-red-50 text-red-700 dark:bg-red-900/20 dark:text-red-300">Overdue</Badge></div>
             )}
           </div>
         )
@@ -329,7 +329,7 @@ export default function Invoices() {
         <div>
           <span className="font-semibold">{formatNairaCompact(inv.total_amount)}</span>
           {inv.status === "invoice" && inv.payment_status === "partial" && balanceDue(inv) > 0 && (
-            <div className="text-[10px] text-muted-foreground">{formatNairaCompact(balanceDue(inv))} due</div>
+            <div className="text-xs text-muted-foreground">{formatNairaCompact(balanceDue(inv))} due</div>
           )}
         </div>
       ),
@@ -342,7 +342,7 @@ export default function Invoices() {
           <InvoiceShareMenu
             invoice={inv}
             trigger={
-              <Button variant="ghost" size="sm" className="h-9 w-9 p-0" aria-label={`Share or download ${inv.invoice_number ?? inv.quotation_number}`}>
+              <Button variant="ghost" size="sm" className="h-10 w-10 p-0 md:h-9 md:w-9" aria-label={`Share or download ${inv.invoice_number ?? inv.quotation_number}`}>
                 <MoreHorizontal className="h-4 w-4" />
               </Button>
             }
@@ -385,7 +385,7 @@ export default function Invoices() {
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-              Open Quotations
+              Open quotations
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -401,7 +401,7 @@ export default function Invoices() {
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-              Active Invoices
+              Active invoices
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -414,7 +414,7 @@ export default function Invoices() {
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-              Total Invoiced
+              Total invoiced
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -436,7 +436,7 @@ export default function Invoices() {
               <span className="text-lg font-bold whitespace-nowrap tabular-nums"><StatValue loading={isPending} value={formatNairaCompact(receivables.data?.total ?? stats.outstanding)} className="h-6 w-20" /></span>
             </div>
             {receivables.data && (receivables.data.salesOutstanding > 0 || receivables.data.njcOutstanding > 0) && (
-              <p className="mt-1 text-[11px] text-muted-foreground">
+              <p className="mt-1 text-xs text-muted-foreground">
                 Invoices {formatNairaCompact(receivables.data.invoicesOutstanding)}
                 {receivables.data.salesOutstanding > 0 && <> · sales {formatNairaCompact(receivables.data.salesOutstanding)}</>}
                 {receivables.data.njcOutstanding > 0 && <> · NJC {formatNairaCompact(receivables.data.njcOutstanding)}</>}
@@ -467,7 +467,7 @@ export default function Invoices() {
                   <p className={`text-sm font-semibold tabular-nums ${b !== "current" && bucket.count > 0 ? "text-destructive" : ""}`}>
                     {formatNairaCompact(bucket.amount)}
                   </p>
-                  <p className="text-[11px] text-muted-foreground">{bucket.count} invoice{bucket.count === 1 ? "" : "s"}</p>
+                  <p className="text-xs text-muted-foreground">{bucket.count} invoice{bucket.count === 1 ? "" : "s"}</p>
                 </div>
               );
             })}
@@ -483,7 +483,7 @@ export default function Invoices() {
             <TabsTrigger value="all">All</TabsTrigger>
             <TabsTrigger value="quotation">Quotations</TabsTrigger>
             <TabsTrigger value="invoice">Invoices</TabsTrigger>
-            <TabsTrigger value="daily_sales">Daily Sales</TabsTrigger>
+            <TabsTrigger value="daily_sales">Daily sales</TabsTrigger>
             <TabsTrigger value="event">Events</TabsTrigger>
             <TabsTrigger value="cancelled">Cancelled</TabsTrigger>
           </TabsList>
@@ -508,7 +508,7 @@ export default function Invoices() {
                     <SelectValue placeholder="Payment" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="all">All Payments</SelectItem>
+                    <SelectItem value="all">All payments</SelectItem>
                     <SelectItem value="unpaid">Unpaid</SelectItem>
                     <SelectItem value="partial">Partial</SelectItem>
                     <SelectItem value="paid">Paid</SelectItem>
@@ -525,7 +525,7 @@ export default function Invoices() {
               onClick={() => setShowArchived((v) => !v)}
             >
               <Archive className="h-4 w-4 mr-1" />
-              {showArchived ? "Hide Archived" : `Show Archived (${archivedCount})`}
+              {showArchived ? "Hide archived" : `Show archived (${archivedCount})`}
             </Button>
           ) : undefined}
           action={
@@ -551,7 +551,7 @@ export default function Invoices() {
             // A phone row is two lines: number and total, then customer, date
             // and the one status that matters most. The rest is on the invoice.
             mobileCompact={(inv) => {
-              const pill = "text-[11px]";
+              const pill = "text-xs";
               if (inv.status === "cancelled") return <Badge variant="outline" className={`${pill} ${STATUS_BADGE.cancelled}`}>{inv.archived ? "Archived" : "Cancelled"}</Badge>;
               if (inv.status === "quotation") {
                 return isExpiredQuote(inv)

@@ -23,6 +23,7 @@ import { ListToolbar, PhoneSummary } from "@/components/shell/phone";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatRange } from "@/lib/dates";
 import type { ExportTableSpec } from "@/lib/exportTable";
+import { statusLabel } from '@/components/shell/ui';
 
 const KIND_LABEL: Record<MoneyReceived["kind"], string> = {
   sale_payment: "Sale payment",
@@ -58,7 +59,7 @@ interface Sale {
 const Payments = () => {
   const { user } = useAuth();
   const { toast } = useToast();
-  const openOnArrival = !!useNewParam();
+  const openOnArrival = !!useNewParam(() => setShowAddPayment(true));
   const [showAddPayment, setShowAddPayment] = useState(openOnArrival);
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -216,11 +217,11 @@ const Payments = () => {
   const receivedTotal = receivedRows.reduce((t, r) => t + Math.round(r.amount * 100), 0) / 100;
 
   const receivedColumns: ResponsiveColumn<MoneyReceived>[] = [
-    { key: "date", header: "Date", cell: (r) => format(new Date(r.received_on), 'dd MMM yyyy') },
+    { key: "date", header: "Date", cell: (r) => format(new Date(r.received_on), 'd MMM yyyy') },
     { key: "doc", header: "Sale / invoice", primary: true, cell: (r) => <span className="font-medium">{r.document ?? '—'}</span> },
     { key: "kind", header: "Type", cell: (r) => <Badge variant="outline">{KIND_LABEL[r.kind]}</Badge> },
     { key: "customer", header: "Customer", cell: (r) => r.customer || '—' },
-    { key: "method", header: "Method", cell: (r) => <span className="capitalize">{r.method.replace(/_/g, ' ')}</span> },
+    { key: "method", header: "Method", cell: (r) => statusLabel(r.method) },
     { key: "ref", header: "Reference", hideOnMobile: true, cell: (r) => r.reference || '—' },
     { key: "amount", header: "Amount", align: "right", cell: (r) => <span className="font-semibold tabular-nums">{formatNairaCompact(r.amount)}</span> },
   ];
@@ -248,13 +249,13 @@ const Payments = () => {
   });
 
   const paymentColumns: ResponsiveColumn<Payment>[] = [
-    { key: "sale", header: "Sale Number", primary: true, cell: (p) => <span className="font-medium">{p.sale.sale_number}</span> },
-    { key: "customer", header: "Customer", cell: (p) => p.sale.customer_name || 'N/A' },
-    { key: "method", header: "Payment Method", cell: (p) => <span className="capitalize">{p.payment_method.replace('_', ' ')}</span> },
-    { key: "total", header: "Sale Total", align: "right", cell: (p) => formatNairaCompact(p.sale.total_amount) },
-    { key: "paid", header: "Amount Paid", align: "right", cell: (p) => formatNairaCompact(p.amount) },
-    { key: "date", header: "Date", cell: (p) => p.payment_date ? format(new Date(p.payment_date), 'dd MMM yyyy') : 'N/A' },
-    { key: "txn", header: "Transaction ID", hideOnMobile: true, cell: (p) => p.transaction_id || 'N/A' },
+    { key: "sale", header: "Sale number", primary: true, cell: (p) => <span className="font-medium">{p.sale.sale_number}</span> },
+    { key: "customer", header: "Customer", cell: (p) => p.sale.customer_name || '—' },
+    { key: "method", header: "Payment method", cell: (p) => statusLabel(p.payment_method) },
+    { key: "total", header: "Sale total", align: "right", cell: (p) => formatNairaCompact(p.sale.total_amount) },
+    { key: "paid", header: "Amount paid", align: "right", cell: (p) => formatNairaCompact(p.amount) },
+    { key: "date", header: "Date", cell: (p) => p.payment_date ? format(new Date(p.payment_date), 'd MMM yyyy') : '—' },
+    { key: "txn", header: "Transaction ID", hideOnMobile: true, cell: (p) => p.transaction_id || '—' },
     {
       key: "status", header: "Status",
       cell: (p) => (
@@ -270,8 +271,8 @@ const Payments = () => {
         <div className="flex gap-2 md:justify-end">
           {p.status === 'pending' && (
             <>
-              <Button size="sm" variant="outline" onClick={() => updatePaymentStatus(p.id, 'completed')}>Mark Completed</Button>
-              <Button size="sm" variant="outline" onClick={() => updatePaymentStatus(p.id, 'failed')}>Mark Failed</Button>
+              <Button size="sm" variant="outline" onClick={() => updatePaymentStatus(p.id, 'completed')}>Mark completed</Button>
+              <Button size="sm" variant="outline" onClick={() => updatePaymentStatus(p.id, 'failed')}>Mark failed</Button>
             </>
           )}
         </div>
@@ -294,7 +295,7 @@ const Payments = () => {
           <DialogTrigger asChild>
             <Button>
               <Plus className="h-4 w-4 mr-2" />
-              Record Payment
+              Record payment
             </Button>
           </DialogTrigger>
           <DialogContent>
@@ -303,7 +304,7 @@ const Payments = () => {
               addPayment(new FormData(e.currentTarget));
             }}>
               <DialogHeader>
-                <DialogTitle>Record New Payment</DialogTitle>
+                <DialogTitle>Record new payment</DialogTitle>
                 <DialogDescription>
                   Record a payment for a sale transaction
                 </DialogDescription>
@@ -326,16 +327,16 @@ const Payments = () => {
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="grid gap-2">
-                    <Label htmlFor="payment_method">Payment Method</Label>
+                    <Label htmlFor="payment_method">Payment method</Label>
                     <Select name="payment_method" required>
                       <SelectTrigger>
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
                         <SelectItem value="cash">Cash</SelectItem>
-                        <SelectItem value="credit_card">Credit Card</SelectItem>
-                        <SelectItem value="debit_card">Debit Card</SelectItem>
-                        <SelectItem value="bank_transfer">Bank Transfer</SelectItem>
+                        <SelectItem value="credit_card">Credit card</SelectItem>
+                        <SelectItem value="debit_card">Debit card</SelectItem>
+                        <SelectItem value="bank_transfer">Bank transfer</SelectItem>
                         <SelectItem value="check">Check</SelectItem>
                         <SelectItem value="other">Other</SelectItem>
                       </SelectContent>
@@ -348,7 +349,7 @@ const Payments = () => {
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="grid gap-2">
-                    <Label htmlFor="payment_date">Payment Date</Label>
+                    <Label htmlFor="payment_date">Payment date</Label>
                     <Input 
                       id="payment_date" 
                       name="payment_date" 
@@ -376,7 +377,7 @@ const Payments = () => {
                     <Input id="transaction_id" name="transaction_id" />
                   </div>
                   <div className="grid gap-2">
-                    <Label htmlFor="bank_reference">Bank Reference</Label>
+                    <Label htmlFor="bank_reference">Bank reference</Label>
                     <Input id="bank_reference" name="bank_reference" />
                   </div>
                 </div>
@@ -386,7 +387,7 @@ const Payments = () => {
                 </div>
               </div>
               <DialogFooter>
-                <Button type="submit" disabled={savingPayment}>{savingPayment ? 'Saving…' : 'Record Payment'}</Button>
+                <Button type="submit" disabled={savingPayment}>{savingPayment ? 'Saving…' : 'Record payment'}</Button>
               </DialogFooter>
             </form>
           </DialogContent>
@@ -461,7 +462,7 @@ const Payments = () => {
                   <SelectValue placeholder="Filter by status" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">All Status</SelectItem>
+                  <SelectItem value="all">All status</SelectItem>
                   <SelectItem value="pending">Pending</SelectItem>
                   <SelectItem value="completed">Completed</SelectItem>
                   <SelectItem value="failed">Failed</SelectItem>
@@ -523,7 +524,7 @@ const Payments = () => {
               rowKey={(r) => `${r.kind}-${r.id}`}
               // A phone row is two lines: document and amount, then who paid,
               // when and how, and the type. Nothing here opens, so nothing is lost.
-              mobileSubtitle={(r) => `${r.customer ? `${r.customer} · ` : ''}${format(new Date(r.received_on), 'dd MMM yyyy')} · ${r.method.replace(/_/g, ' ')}`}
+              mobileSubtitle={(r) => `${r.customer ? `${r.customer} · ` : ''}${format(new Date(r.received_on), 'd MMM yyyy')} · ${r.method.replace(/_/g, ' ')}`}
               // Takings have no document number; name who paid, not a dash.
               mobileTitle={(r) => r.document ?? r.customer ?? KIND_LABEL[r.kind]}
               mobileCompact={(r) => <Badge variant="outline" className="text-[11px]">{KIND_LABEL[r.kind]}</Badge>}
@@ -546,7 +547,7 @@ const Payments = () => {
             columns={paymentColumns}
             data={filteredPayments}
             rowKey={(p) => p.id}
-            mobileSubtitle={(p) => p.sale.customer_name || 'N/A'}
+            mobileSubtitle={(p) => p.sale.customer_name || '—'}
             emptyState={<p className="text-center text-muted-foreground py-8 text-sm">No payments found.</p>}
           />
         </CardContent>

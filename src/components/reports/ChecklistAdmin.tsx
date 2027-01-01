@@ -17,6 +17,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Plus, Trash2, Loader2, ListChecks, ClipboardCheck, CheckCircle2, XCircle, Pencil } from 'lucide-react';
 import { CADENCES, gradeColor, gradeFromScore } from '@/lib/reports';
+import { statusLabel } from '@/components/shell/ui';
 import {
   CHECKLIST_TYPES, CHECKLIST_STATUS_COLOR, checklistTypeLabel, checklistFinalScore,
   newItemId, type ChecklistItem, type ChecklistResult,
@@ -214,9 +215,9 @@ export default function ChecklistAdmin({ profiles, nameOf }: { profiles: Profile
                     <TableRow key={s.id}>
                       <TableCell className="font-medium">{nameOf(s.user_id)}</TableCell>
                       <TableCell>{s.title ?? templateName(s.template_id)}</TableCell>
-                      <TableCell className="text-sm">{format(parseISO(s.checklist_date), 'dd MMM yyyy')}</TableCell>
+                      <TableCell className="text-sm">{format(parseISO(s.checklist_date), 'd MMM yyyy')}</TableCell>
                       <TableCell>{s.completion_score != null ? `${s.completion_score}%` : '—'}</TableCell>
-                      <TableCell><Badge className={`text-xs border capitalize ${CHECKLIST_STATUS_COLOR[s.status as keyof typeof CHECKLIST_STATUS_COLOR] ?? ''}`}>{s.status}</Badge></TableCell>
+                      <TableCell><Badge className={`text-xs border ${CHECKLIST_STATUS_COLOR[s.status as keyof typeof CHECKLIST_STATUS_COLOR] ?? ''}`}>{statusLabel(s.status)}</Badge></TableCell>
                       <TableCell><Badge className={`text-xs border ${gradeColor(s.grade ?? '—')}`}>{s.grade ?? '—'}{s.performance_score != null ? ` · ${s.performance_score}` : ''}</Badge></TableCell>
                       <TableCell className="text-right">
                         <Button size="sm" variant="outline" onClick={() => { setReview(s); setQuality(s.quality_score?.toString() ?? ''); setReviewNote(s.review_note ?? ''); }}>
@@ -386,11 +387,11 @@ export default function ChecklistAdmin({ profiles, nameOf }: { profiles: Profile
             <>
               <DialogHeader>
                 <DialogTitle>{review.title ?? templateName(review.template_id)}</DialogTitle>
-                <DialogDescription>By {nameOf(review.user_id)} · for {format(parseISO(review.checklist_date), 'dd MMM yyyy')} · submitted {format(parseISO(review.submitted_at), 'dd MMM, HH:mm')}</DialogDescription>
+                <DialogDescription>By {nameOf(review.user_id)} · for {format(parseISO(review.checklist_date), 'd MMM yyyy')} · submitted {format(parseISO(review.submitted_at), 'd MMM, HH:mm')}</DialogDescription>
               </DialogHeader>
               <div className="space-y-3 py-1 text-sm">
                 <div className="flex flex-wrap gap-2">
-                  <Badge className={`border capitalize ${CHECKLIST_STATUS_COLOR[review.status as keyof typeof CHECKLIST_STATUS_COLOR] ?? ''}`}>{review.status}</Badge>
+                  <Badge className={`border ${CHECKLIST_STATUS_COLOR[review.status as keyof typeof CHECKLIST_STATUS_COLOR] ?? ''}`}>{statusLabel(review.status)}</Badge>
                   <Badge variant="outline">Completion: {review.completion_score ?? '—'}%</Badge>
                   <Badge variant="outline">Timeliness: {review.timeliness_score ?? '—'}</Badge>
                   {review.grade && <Badge className={`border ${gradeColor(review.grade)}`}>Grade {review.grade}</Badge>}

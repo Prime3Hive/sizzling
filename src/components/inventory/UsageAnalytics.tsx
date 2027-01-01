@@ -59,7 +59,7 @@ export function UsageAnalytics({ movements }: UsageAnalyticsProps) {
                 <TrendingDown className="h-5 w-5 text-destructive" />
               </div>
               <div>
-                <p className="text-sm text-muted-foreground">Total Usage (30d)</p>
+                <p className="text-sm text-muted-foreground">Total usage (30d)</p>
                 <p className="text-2xl font-bold">{totalUsageQuantity.toLocaleString()}</p>
               </div>
             </div>
@@ -73,7 +73,7 @@ export function UsageAnalytics({ movements }: UsageAnalyticsProps) {
                 <DollarSign className="h-5 w-5 text-primary" />
               </div>
               <div>
-                <p className="text-sm text-muted-foreground">Total Cost (30d)</p>
+                <p className="text-sm text-muted-foreground">Total cost (30d)</p>
                 <p className="text-2xl font-bold"><Money amount={totalUsageCost} /></p>
               </div>
             </div>
@@ -87,7 +87,7 @@ export function UsageAnalytics({ movements }: UsageAnalyticsProps) {
                 <Package className="h-5 w-5 text-secondary-foreground" />
               </div>
               <div>
-                <p className="text-sm text-muted-foreground">Avg Daily Usage</p>
+                <p className="text-sm text-muted-foreground">Avg daily usage</p>
                 <p className="text-2xl font-bold">{avgDailyUsage.toFixed(1)}</p>
               </div>
             </div>
@@ -101,7 +101,7 @@ export function UsageAnalytics({ movements }: UsageAnalyticsProps) {
                 <Calendar className="h-5 w-5 text-accent-foreground" />
               </div>
               <div>
-                <p className="text-sm text-muted-foreground">Avg Daily Cost</p>
+                <p className="text-sm text-muted-foreground">Avg daily cost</p>
                 <p className="text-2xl font-bold"><Money amount={avgDailyCost} /></p>
               </div>
             </div>
@@ -114,7 +114,7 @@ export function UsageAnalytics({ movements }: UsageAnalyticsProps) {
         {/* Usage Trend Chart */}
         <Card>
           <CardHeader>
-            <CardTitle className="text-lg">Daily Usage Trend</CardTitle>
+            <CardTitle className="text-lg">Daily usage trend</CardTitle>
           </CardHeader>
           <CardContent>
             <ChartContainer config={chartConfig} className="aspect-auto h-[300px] w-full">
@@ -144,7 +144,7 @@ export function UsageAnalytics({ movements }: UsageAnalyticsProps) {
         {/* Cost by Category */}
         <Card>
           <CardHeader>
-            <CardTitle className="text-lg">Cost by Category</CardTitle>
+            <CardTitle className="text-lg">Cost by category</CardTitle>
           </CardHeader>
           <CardContent>
             <ChartContainer config={chartConfig} className="aspect-auto h-[300px] w-full">
@@ -194,7 +194,7 @@ export function UsageAnalytics({ movements }: UsageAnalyticsProps) {
       {/* Top Consumed Items */}
       <Card>
         <CardHeader>
-          <CardTitle className="text-lg">Top Consumed Items (Last 30 Days)</CardTitle>
+          <CardTitle className="text-lg">Top consumed items (Last 30 days)</CardTitle>
         </CardHeader>
         <CardContent>
           <ChartContainer config={chartConfig} className="aspect-auto h-[300px] w-full">
@@ -236,7 +236,7 @@ export function UsageAnalytics({ movements }: UsageAnalyticsProps) {
       {/* Category Breakdown Table */}
       <Card>
         <CardHeader>
-          <CardTitle className="text-lg">Category Usage Summary</CardTitle>
+          <CardTitle className="text-lg">Category usage summary</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="overflow-x-auto">
@@ -244,9 +244,9 @@ export function UsageAnalytics({ movements }: UsageAnalyticsProps) {
               <thead>
                 <tr className="border-b">
                   <th className="text-left py-3 px-4 font-medium text-muted-foreground">Category</th>
-                  <th className="text-right py-3 px-4 font-medium text-muted-foreground">Total Quantity</th>
-                  <th className="text-right py-3 px-4 font-medium text-muted-foreground">Total Cost</th>
-                  <th className="text-right py-3 px-4 font-medium text-muted-foreground">Avg per Day</th>
+                  <th className="text-right py-3 px-4 font-medium text-muted-foreground">Total quantity</th>
+                  <th className="text-right py-3 px-4 font-medium text-muted-foreground">Total cost</th>
+                  <th className="text-right py-3 px-4 font-medium text-muted-foreground">Avg per day</th>
                   <th className="text-right py-3 px-4 font-medium text-muted-foreground">% of Total</th>
                 </tr>
               </thead>

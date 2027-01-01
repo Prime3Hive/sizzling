@@ -250,10 +250,11 @@ const Auth = () => {
     <button
       type="button"
       onClick={onToggle}
-      className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
-      tabIndex={-1}
+      aria-label="Show password"
+      aria-pressed={show}
+      className="absolute right-0 top-1/2 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
-      {show ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+      {show ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
     </button>
   );
 
@@ -267,10 +268,10 @@ const Auth = () => {
     <div className="min-h-screen grid lg:grid-cols-[1fr_1fr] bg-background">
 
       {/* ── Left brand panel (desktop only) ── */}
-      <div className="hidden lg:flex flex-col justify-between p-12 bg-gradient-to-br from-primary via-primary/85 to-primary/60 text-white">
+      <div className="hidden lg:flex flex-col justify-between p-12 bg-[linear-gradient(135deg,hsl(17_88%_40%),hsl(17_88%_30%))] text-white">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 bg-white/20 rounded-xl p-1.5 backdrop-blur-sm shrink-0">
-            <img src="/favicon.png" alt="Sizzling Spices Logo" className="w-full h-full object-contain" />
+            <img src="/icons/logo-64.png" srcSet="/icons/logo-64.png 1x, /icons/logo-128.png 2x" alt="Sizzling Spices Logo" className="w-full h-full object-contain" />
           </div>
           <span className="text-xl font-bold tracking-tight">Sizzling Spices</span>
         </div>
@@ -280,31 +281,31 @@ const Auth = () => {
             <h1 className="text-4xl font-bold leading-tight">
               Your Staff Portal,<br />All in One Place.
             </h1>
-            <p className="text-white/75 text-lg mt-3 leading-relaxed">
+            <p className="text-white text-lg mt-3 leading-relaxed">
               Manage payroll, expenses, staff records, and business operations from a single unified platform.
             </p>
           </div>
           <ul className="space-y-3">
             {features.map(f => (
-              <li key={f} className="flex items-center gap-3 text-white/85">
-                <CheckCircle2 className="h-5 w-5 text-white/60 shrink-0" />
+              <li key={f} className="flex items-center gap-3 text-white">
+                <CheckCircle2 className="h-5 w-5 text-white/80 shrink-0" aria-hidden="true" />
                 <span className="text-sm">{f}</span>
               </li>
             ))}
           </ul>
         </div>
 
-        <p className="text-white/40 text-xs">© {new Date().getFullYear()} Sizzling Spices. All rights reserved.</p>
+        <p className="text-white text-xs">© {new Date().getFullYear()} Sizzling Spices. All rights reserved.</p>
       </div>
 
       {/* ── Right form panel ── */}
-      <div className="flex items-center justify-center px-6 py-12 sm:px-10 bg-background">
+      <main className="flex items-center justify-center px-6 py-12 sm:px-10 bg-background">
         <div className="w-full max-w-sm">
 
           {/* Mobile logo */}
           <div className="flex items-center gap-3 mb-10 lg:hidden">
             <div className="w-9 h-9 bg-gradient-primary rounded-xl p-1 shrink-0">
-              <img src="/favicon.png" alt="Sizzling Spices Logo" className="w-full h-full object-contain" />
+              <img src="/icons/logo-64.png" srcSet="/icons/logo-64.png 1x, /icons/logo-128.png 2x" alt="Sizzling Spices Logo" className="w-full h-full object-contain" />
             </div>
             <span className="text-lg font-bold font-display text-foreground">
               Sizzling Spices Portal
@@ -326,6 +327,8 @@ const Auth = () => {
                     <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                     <Input
                       id="signin-email"
+                      name="email"
+                      autoComplete="username"
                       type="email"
                       placeholder="you@company.com"
                       value={email}
@@ -342,7 +345,7 @@ const Auth = () => {
                     <button
                       type="button"
                       onClick={() => switchMode('reset')}
-                      className="text-xs text-primary hover:underline"
+                      className="-my-2.5 inline-flex min-h-10 items-center text-xs text-primary hover:underline"
                     >
                       Forgot password?
                     </button>
@@ -351,6 +354,8 @@ const Auth = () => {
                     <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                     <Input
                       id="signin-password"
+                      name="password"
+                      autoComplete="current-password"
                       type={showPassword ? 'text' : 'password'}
                       placeholder="Enter your password"
                       value={password}
@@ -369,7 +374,7 @@ const Auth = () => {
                   className="w-full h-11 bg-gradient-primary hover:shadow-primary transition-all duration-300 font-medium"
                   disabled={isLoading || (BOT_CHECK_ON && !signInToken)}
                 >
-                  {isLoading ? 'Signing in…' : 'Sign In'}
+                  {isLoading ? 'Signing in…' : 'Sign in'}
                 </Button>
               </form>
 
@@ -379,7 +384,7 @@ const Auth = () => {
                   <button
                     type="button"
                     onClick={() => switchMode('signup')}
-                    className="text-primary font-medium hover:underline"
+                    className="inline-flex min-h-10 items-center text-primary font-medium hover:underline"
                   >
                     Create one
                   </button>
@@ -407,6 +412,8 @@ const Auth = () => {
                     <User className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                     <Input
                       id="signup-name"
+                      name="name"
+                      autoComplete="name"
                       type="text"
                       placeholder="John Doe"
                       value={fullName}
@@ -423,6 +430,8 @@ const Auth = () => {
                     <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                     <Input
                       id="signup-email"
+                      name="email"
+                      autoComplete="email"
                       type="email"
                       placeholder="you@company.com"
                       value={email}
@@ -439,6 +448,7 @@ const Auth = () => {
                     <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                     <Input
                       id="signup-password"
+                      name="new-password"
                       type={showPassword ? 'text' : 'password'}
                       placeholder={`At least ${MIN_PASSWORD_LENGTH} characters`}
                       minLength={MIN_PASSWORD_LENGTH}
@@ -458,6 +468,8 @@ const Auth = () => {
                     <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                     <Input
                       id="signup-confirm"
+                      name="confirm-password"
+                      autoComplete="new-password"
                       type={showConfirm ? 'text' : 'password'}
                       placeholder="Repeat your password"
                       value={confirmPassword}
@@ -476,7 +488,7 @@ const Auth = () => {
                   className="w-full h-11 bg-gradient-primary hover:shadow-primary transition-all duration-300 font-medium"
                   disabled={isLoading || (BOT_CHECK_ON && !signUpToken)}
                 >
-                  {isLoading ? 'Creating account…' : 'Create Account'}
+                  {isLoading ? 'Creating account…' : 'Create account'}
                 </Button>
               </form>
 
@@ -485,7 +497,7 @@ const Auth = () => {
                 <button
                   type="button"
                   onClick={() => switchMode('signin')}
-                  className="text-primary font-medium hover:underline"
+                  className="inline-flex min-h-10 items-center text-primary font-medium hover:underline"
                 >
                   Sign in
                 </button>
@@ -530,7 +542,7 @@ const Auth = () => {
                   onClick={() => switchMode('signin')}
                   className="text-sm text-primary font-medium hover:underline"
                 >
-                  Back to Sign In
+                  Back to sign in
                 </button>
               </div>
             </div>
@@ -566,7 +578,7 @@ const Auth = () => {
                     className="w-full"
                     onClick={() => switchMode('signin')}
                   >
-                    Back to Sign In
+                    Back to sign in
                   </Button>
                 </div>
               ) : (
@@ -585,6 +597,8 @@ const Auth = () => {
                         <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                         <Input
                           id="reset-email"
+                          name="email"
+                          autoComplete="username"
                           type="email"
                           placeholder="you@company.com"
                           value={email}
@@ -602,7 +616,7 @@ const Auth = () => {
                       className="w-full h-11 bg-gradient-primary hover:shadow-primary transition-all duration-300 font-medium"
                       disabled={isLoading || (BOT_CHECK_ON && !resetToken)}
                     >
-                      {isLoading ? 'Sending…' : 'Send Reset Link'}
+                      {isLoading ? 'Sending…' : 'Send reset link'}
                     </Button>
                   </form>
                 </>
@@ -611,7 +625,7 @@ const Auth = () => {
           )}
 
         </div>
-      </div>
+      </main>
     </div>
   );
 };

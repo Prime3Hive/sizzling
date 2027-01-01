@@ -1,9 +1,9 @@
-import { useMemo, useState } from 'react';
+import { isValidElement, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { format, formatDistanceToNow, parseISO } from 'date-fns';
 import {
-  CalendarCheck, CalendarDays, ChevronRight, Inbox as InboxIcon, Package, Plus, Receipt, Search, Users,
+  CalendarCheck, CalendarDays, CheckCircle2, ChevronRight, Inbox as InboxIcon, Package, Plus, Receipt, Search, Users,
 } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
@@ -11,12 +11,14 @@ import { useRoles } from '@/hooks/useRoles';
 import { useInbox, type InboxKind } from '@/hooks/useInbox';
 import { useMySummary } from '@/hooks/useMySummary';
 import { useProfitAndLoss, useCashCollected, totalCost, monthChange } from '@/hooks/useProfitAndLoss';
+import { useReceivables } from '@/hooks/useReceivables';
+import { summariseAgeing } from '@/lib/invoiceAgeing';
 import { needsReorder } from '@/lib/stockStatus';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { formatNairaShort, formatNairaCompact } from '@/lib/currency';
 import { USAGE_MOVEMENT_TYPES } from '@/lib/stockUsage';
-import { todayLagos } from '@/lib/dates';
+import { formatLongDate, todayLagos } from '@/lib/dates';
 import { CASUAL_LIMIT } from '@/lib/leave';
 import { weekStartOf } from '@/lib/attendance';
 import { cn } from '@/lib/utils';
@@ -37,7 +39,7 @@ function Greeting({ name, actions }: { name: string; actions?: React.ReactNode }
   return (
     <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
       <div>
-        <div className="text-sm font-medium text-muted-foreground">{format(new Date(), 'EEEE, d MMMM')}</div>
+        <div className="text-sm font-medium text-muted-foreground">{formatLongDate(todayLagos())}</div>
         <h1 className="mt-1 font-display text-[1.75rem] font-bold leading-tight sm:text-[2.125rem]">
           {greeting()}, {name}
         </h1>
@@ -52,9 +54,13 @@ const APPROVAL_NOUN: Record<InboxKind, string> = {
   expense: 'expenses', leave: 'leave', attendance: 'attendance', inventory: 'stock', production: 'production', signup: 'sign-ups',
 };
 
+const isCalm = (c: React.ReactNode) => isValidElement<{ calm?: boolean }>(c) && !!c.props.calm;
+
 function AttentionCard({ to, icon: Icon, title, sub, hot, tone }: {
   to: string; icon: React.ElementType; title: string; sub: string; hot?: boolean;
   tone: 'brand' | 'green' | 'red' | 'blue';
+  /** Nothing to do here. Calm cards are gathered into one line under the others. */
+  calm?: boolean;
 }) {
   const iconTone = {
     brand: 'bg-primary text-primary-foreground',
@@ -198,33 +204,37 @@ function useFinanceSnapshot(enabled: boolean, withPayroll: boolean) {
   const sixAgo = format(new Date(now.getFullYear(), now.getMonth() - 5, 1), 'yyyy-MM-dd');
   const monthStart = format(new Date(now.getFullYear(), now.getMonth(), 1), 'yyyy-MM-dd');
   const today = format(now, 'yyyy-MM-dd');
-  // Revenue, spend and cash come from the ledger, like every finance page.
+  // The same days of last month, so the month so far is compared like with
+  // like. The 31st against a 30-day month stops at that month's last day.
+  const lastStart = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+  const lastDays = new Date(now.getFullYear(), now.getMonth(), 0).getDate();
+  const lastSameDay = format(new Date(lastStart.getFullYear(), lastStart.getMonth(), Math.min(now.getDate(), lastDays)), 'yyyy-MM-dd');
+
+  // Revenue, spend and cash come from the ledger, like every finance page;
+  // what customers owe comes from the one receivables function. Nothing is
+  // downloaded here to be added up in the browser except the two short lists
+  // below.
   const pl = useProfitAndLoss(sixAgo, today, enabled);
+  const plToDate = useProfitAndLoss(monthStart, today, enabled);
+  const plLastToDate = useProfitAndLoss(format(lastStart, 'yyyy-MM-dd'), lastSameDay, enabled);
   const cashIn = useCashCollected(monthStart, today, enabled);
+  const owed = useReceivables(enabled);
 
   const q = useQuery({
-    queryKey: ['home-finance', sixAgo, withPayroll],
+    queryKey: ['home-finance', withPayroll],
     queryFn: async () => {
-      const [sales, invoices, expenses, outstanding, payroll, salePay, invPay] = await Promise.all([
-        supabase.from('sales').select('total_amount, vat_amount, sale_date').gte('sale_date', sixAgo).neq('status', 'cancelled'),
-        db.from('invoices').select('total_amount, tax_amount, issue_date').eq('status', 'invoice').gte('issue_date', sixAgo),
-        db.from('expenses').select('amount, date').eq('status', 'approved').is('cancelled_at', null).gte('date', sixAgo),
-        db.from('invoices').select('total_amount, amount_paid, issue_date').eq('status', 'invoice').in('payment_status', ['unpaid', 'partial']),
+      const [outstanding, payroll] = await Promise.all([
+        db.from('invoices')
+          .select('status, payment_status, total_amount, amount_paid, amount_credited, issue_date, due_date, payment_terms_days')
+          .eq('status', 'invoice').in('payment_status', ['unpaid', 'partial']),
         withPayroll
-          ? supabase.from('payroll_records').select('net_pay, status').eq('status', 'pending')
+          ? supabase.from('payroll_records').select('net_pay, status').eq('status', 'pending').is('cancelled_at', null)
           : Promise.resolve({ data: [] as any[] }),
-        supabase.from('payments').select('amount').eq('status', 'completed').gte('payment_date', monthStart),
-        db.from('invoice_payments').select('amount').gte('payment_date', monthStart),
       ]);
-      for (const r of [sales, invoices, expenses, outstanding]) if ((r as any).error) throw (r as any).error;
+      if ((outstanding as any).error) throw (outstanding as any).error;
       return {
-        sales: (sales.data ?? []) as any[],
-        invoices: (invoices.data ?? []) as any[],
-        expenses: (expenses.data ?? []) as any[],
         outstanding: (outstanding.data ?? []) as any[],
         payroll: ((payroll as any).data ?? []) as any[],
-        cash: [...((salePay.data ?? []) as any[]), ...(((invPay as any).data ?? []) as any[])]
-          .reduce((s, p) => s + Number(p.amount), 0),
       };
     },
     enabled,
@@ -232,40 +242,40 @@ function useFinanceSnapshot(enabled: boolean, withPayroll: boolean) {
 
   return useMemo(() => {
     const d = q.data;
-    if (!d) return null;
-    // Revenue is net of VAT, the same rule the Finance pages use.
+    if (!d || owed.isPending) return null;
     const months = Array.from({ length: 6 }, (_, i) => {
       const m = new Date(now.getFullYear(), now.getMonth() - (5 - i), 1);
       return { y: m.getFullYear(), m: m.getMonth(), label: format(m, 'MMM') };
     });
-    const inMonth = (s: string, y: number, m: number) => { const x = parseISO(s); return x.getFullYear() === y && x.getMonth() === m; };
     const glRow = (y: number, m: number) =>
       pl.rows.find((r) => Number(r.month.slice(0, 4)) === y && Number(r.month.slice(5, 7)) - 1 === m);
     const revenue = months.map(({ y, m, label }) => ({ label, value: glRow(y, m)?.revenue ?? 0 }));
-    const spend = months.map(({ y, m }) => {
-      const r = glRow(y, m);
-      return r ? totalCost(r) : 0;
-    });
-    void inMonth;
-    const receivables = d.outstanding.reduce((s, i) => s + Number(i.total_amount) - Number(i.amount_paid ?? 0), 0);
-    const ageOf = (i: any) => (Date.now() - parseISO(i.issue_date).getTime()) / 86_400_000;
-    const owed = (i: any) => Number(i.total_amount) - Number(i.amount_paid ?? 0);
-    const late = d.outstanding.filter((i) => ageOf(i) > 30);
-    const overdue = late.length;
-    const overdueAmount = late.reduce((s, i) => s + owed(i), 0);
-    const over90 = d.outstanding.filter((i) => ageOf(i) > 90);
-    const over90Amount = over90.reduce((s, i) => s + owed(i), 0);
+    const thisRow = glRow(now.getFullYear(), now.getMonth());
+    // Overdue is counted one way everywhere: past the due date with a balance
+    // still owed (src/lib/invoiceAgeing.ts, and the database function).
+    const ageing = summariseAgeing(d.outstanding, todayLagos());
+    const late = owed.data?.overdue;
+    const b = ageing.buckets;
     return {
       revenue,
-      thisRevenue: revenue[5].value, lastRevenue: revenue[4].value,
-      thisSpend: spend[5], lastSpend: spend[4],
-      receivables, overdue, overdueAmount, over90: over90.length, over90Amount,
+      thisRevenue: thisRow?.revenue ?? 0,
+      thisSpend: thisRow ? totalCost(thisRow) : 0,
+      revenueToDate: plToDate.totals.revenue, lastRevenueToDate: plLastToDate.totals.revenue,
+      spendToDate: totalCost(plToDate.totals), lastSpendToDate: totalCost(plLastToDate.totals),
+      // Invoices, unpaid sales and NJC supplies together: the figure Finance shows.
+      receivables: owed.data?.total ?? ageing.outstanding,
+      overdue: late?.count ?? ageing.overdueCount,
+      overdueAmount: late?.amount ?? ageing.overdueAmount,
+      over30: late?.over30Count ?? b.d31_60.count + b.d61_90.count + b.d90_plus.count,
+      over30Amount: late?.over30Amount ?? b.d31_60.amount + b.d61_90.amount + b.d90_plus.amount,
+      over90: late?.over90Count ?? b.d90_plus.count,
+      over90Amount: late?.over90Amount ?? b.d90_plus.amount,
       payrollPending: d.payroll.reduce((s, r) => s + Number(r.net_pay), 0),
       payrollCount: d.payroll.length,
-      cash: cashIn.data ?? d.cash,
+      cash: cashIn.data ?? 0,
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [q.data, pl.rows, cashIn.data]);
+  }, [q.data, pl.rows, plToDate.rows, plLastToDate.rows, cashIn.data, owed.data, owed.isPending]);
 }
 
 function LeadHome() {
@@ -328,7 +338,7 @@ function LeadHome() {
     const n = waiting.length;
     const kinds = Array.from(new Set(waiting.map((w) => w.kind)));
     cards.push(
-      <AttentionCard key="inbox" to="/inbox" icon={InboxIcon} tone="brand" hot={n > 0}
+      <AttentionCard key="inbox" to="/inbox" icon={InboxIcon} tone="brand" hot={n > 0} calm={n === 0}
         title={n === 0 ? 'No approvals waiting' : `${n} approval${n === 1 ? '' : 's'} waiting`}
         sub={n === 0 ? 'You’re all caught up' : kinds.map((k) => APPROVAL_NOUN[k]).join(', ')} />,
     );
@@ -341,7 +351,7 @@ function LeadHome() {
   }
   if (canFeature('approve_attendance')) {
     cards.push(
-      <AttentionCard key="att" to={attendanceWaiting ? '/inbox?kind=attendance' : '/attendance?tab=weeks'} icon={CalendarCheck} tone="green"
+      <AttentionCard key="att" to={attendanceWaiting ? '/inbox?kind=attendance' : '/attendance?tab=weeks'} icon={CalendarCheck} tone="green" calm={!attendanceWaiting}
         title={attendanceWaiting ? `${attendanceWaiting} attendance week${attendanceWaiting === 1 ? '' : 's'} to publish` : 'Attendance is up to date'}
         sub={attendanceWaiting ? 'Submitted by HR · ready to approve' : 'No submitted weeks waiting'} />,
     );
@@ -355,7 +365,7 @@ function LeadHome() {
   }
   if (canSeeStock) {
     cards.push(
-      <AttentionCard key="stock" to="/business/inventory" icon={Package} tone="red"
+      <AttentionCard key="stock" to="/business/inventory" icon={Package} tone="red" calm={!lowStock.length}
         title={lowStock.length ? `${lowStock.length} item${lowStock.length === 1 ? '' : 's'} below reorder level` : 'Stock levels are healthy'}
         sub={lowStock.length ? lowStock.slice(0, 3).map((s: any) => s.name).join(', ') : 'Nothing below its reorder level'} />,
     );
@@ -377,19 +387,23 @@ function LeadHome() {
     );
   }
 
-  // Money owed for more than 30 days belongs in the list of things to act on.
+  // Invoices past their due date belong in the list of things to act on.
   if (financials && fin && fin.overdue > 0) {
     cards.push(
       <AttentionCard key="overdue" to="/business/invoices" icon={Receipt} tone="red" hot
         title={`${fin.overdue} invoice${fin.overdue === 1 ? '' : 's'} overdue · ${formatNairaShort(fin.overdueAmount)}`}
         sub={fin.over90
           ? `${formatNairaShort(fin.over90Amount)} is more than 90 days old (${fin.over90} invoice${fin.over90 === 1 ? '' : 's'})`
-          : 'Unpaid for more than 30 days'} />,
+          : fin.over30
+            ? `${fin.over30} more than 30 days past due (${formatNairaShort(fin.over30Amount)})`
+            : 'Past their due date'} />,
     );
   }
 
-  const sales = fin ? monthChange(fin.thisRevenue, fin.lastRevenue) : null;
-  const spend = fin ? monthChange(fin.thisSpend, fin.lastSpend) : null;
+  // The month so far against the same days of last month. No badge when
+  // either side is empty, as on the 1st before anything is sold.
+  const sales = fin ? monthChange(fin.revenueToDate, fin.lastRevenueToDate, 'same days last month') : null;
+  const spend = fin ? monthChange(fin.spendToDate, fin.lastSpendToDate, 'same days last month') : null;
 
   return (
     <div className="flex flex-col gap-7">
@@ -408,8 +422,22 @@ function LeadHome() {
       />
 
       <section aria-label="Needs your attention" className="grid grid-cols-1 gap-3 sm:gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {cards}
+        {cards.filter((c) => !isCalm(c))}
       </section>
+      {cards.some(isCalm) && (
+        <p className="-mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted-foreground">
+          <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" aria-hidden />
+          {cards.filter(isCalm).map((c, i) => {
+            const p = (c as React.ReactElement<{ to: string; title: string }>).props;
+            return (
+              <span key={p.to + p.title} className="inline-flex items-center gap-2">
+                {i > 0 && <span aria-hidden>·</span>}
+                <Link to={p.to} className="underline-offset-2 hover:text-foreground hover:underline">{p.title}</Link>
+              </span>
+            );
+          })}
+        </p>
+      )}
 
       {financials && (
         <section className="flex flex-col gap-3.5">
@@ -431,8 +459,10 @@ function LeadHome() {
               ) : (
                 <StatTile label="Cash collected" value={formatNairaCompact(fin.cash)} sub="Payments received this month" />
               )}
-              <StatTile label="Unpaid invoices" value={formatNairaCompact(fin.receivables)}
-                sub={fin.overdue ? <><b className="text-red-700 dark:text-red-400">{fin.overdue}</b> over 30 days</> : 'None over 30 days'} />
+              <StatTile label="Receivables" value={formatNairaCompact(fin.receivables)}
+                sub={fin.overdue
+                  ? <><b className="text-red-700 dark:text-red-400">{fin.overdue}</b> invoice{fin.overdue === 1 ? '' : 's'} overdue{fin.over30 ? `, ${fin.over30} over 30 days` : ''}</>
+                  : 'No invoice overdue'} />
             </div>
           )}
         </section>

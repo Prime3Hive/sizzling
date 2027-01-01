@@ -79,17 +79,20 @@ export const toPLRow = (r: any): PLRow => {
 };
 
 /**
- * Month-on-month change for a tile. Returns null when a percentage would
- * mislead: nothing to compare against, or a negative base. Very large swings
- * are capped so a tile never reads "+4,812.3%".
+ * Change against an earlier period, for a tile. Returns null when a percentage
+ * would mislead: nothing on either side to compare (the first day of a month
+ * used to read "-100.0%"), or a negative figure. Very large swings are capped
+ * so a tile never reads "+4,812.3%".
+ *
+ * `against` names the earlier period. Home compares the month so far with the
+ * same days of last month, so a part month is never set against a whole one.
  */
-export function monthChange(now: number, before: number): { text: string; up: boolean } | null {
-  if (!(before > 0) || now < 0) return null;
+export function monthChange(now: number, before: number, against = 'last month'): { text: string; up: boolean } | null {
+  if (!(before > 0) || !(now > 0)) return null;
   const pct = ((now - before) / before) * 100;
   const up = pct >= 0;
   if (Math.abs(pct) >= 300) {
-    return { text: up ? `${(now / before).toFixed(1)}× last month` : 'far below last month', up };
+    return { text: up ? `${(now / before).toFixed(1)}× ${against}` : `far below ${against}`, up };
   }
-  return { text: `${up ? '+' : ''}${pct.toFixed(1)}% vs last month`, up };
+  return { text: `${up ? '+' : ''}${pct.toFixed(1)}% vs ${against}`, up };
 }
-

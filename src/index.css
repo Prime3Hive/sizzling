@@ -281,7 +281,7 @@ All colors MUST be HSL.
   }
   .table-stack td::before {
     content: attr(data-label);
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 600;
     letter-spacing: 0.04em;
     text-transform: uppercase;

@@ -230,7 +230,7 @@ export const WORKSPACES: Workspace[] = [
       { label: 'Bank accounts', to: '/bank-accounts', show: (a) => can(a, 'bank_account', 'view', a.isAdmin) },
       { label: 'Company files', to: '/company-files', keywords: 'documents policies',
         show: (a) => can(a, 'company_settings', 'configure', a.isAdmin) || can(a, 'everything', 'view', a.isAdmin) },
-      { label: 'Messages', to: '/messages', keywords: 'contact form enquiries',
+      { label: 'Messages', to: '/messages', keywords: 'contact form enquiries customer feedback reviews ratings',
         show: (a) => can(a, 'company_settings', 'configure', a.isAdmin) },
     ],
   },

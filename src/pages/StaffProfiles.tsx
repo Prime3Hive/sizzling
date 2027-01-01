@@ -86,10 +86,10 @@ type StatusFilter = "active" | "inactive" | "all";
 // ─── Constants ────────────────────────────────────────────────────────────────
 
 const positionOptions = [
-  { value: "managing_director", label: "Managing Director" },
-  { value: "general_manager",   label: "General Manager"   },
-  { value: "kitchen_manager",   label: "Kitchen Manager"   },
-  { value: "event_manager",     label: "Event Manager"     },
+  { value: "managing_director", label: "Managing director" },
+  { value: "general_manager",   label: "General manager"   },
+  { value: "kitchen_manager",   label: "Kitchen manager"   },
+  { value: "event_manager",     label: "Event manager"     },
   { value: "supervisor",        label: "Supervisor"        },
   { value: "staff",             label: "Staff"             },
 ];
@@ -107,8 +107,8 @@ const maritalStatusOptions = [
 ];
 
 const employmentTypeOptions = [
-  { value: "full_time",   label: "Full Time"   },
-  { value: "part_time",   label: "Part Time"   },
+  { value: "full_time",   label: "Full-time"   },
+  { value: "part_time",   label: "Part-time"   },
   { value: "contract",    label: "Contract"    },
   { value: "internship",  label: "Internship"  },
 ];
@@ -123,14 +123,14 @@ const exitReasonOptions = [
 ];
 
 const educationOptions = [
-  { value: "primary",       label: "Primary School"              },
-  { value: "secondary",     label: "Secondary School (SSCE/WAEC)"},
+  { value: "primary",       label: "Primary school"              },
+  { value: "secondary",     label: "Secondary school (SSCE/WAEC)"},
   { value: "ond",           label: "OND/NCE"                     },
   { value: "hnd",           label: "HND"                         },
-  { value: "bsc",           label: "Bachelor's Degree"           },
-  { value: "msc",           label: "Master's Degree"             },
+  { value: "bsc",           label: "Bachelor's degree"           },
+  { value: "msc",           label: "Master's degree"             },
   { value: "phd",           label: "Doctorate (PhD)"             },
-  { value: "professional",  label: "Professional Certification"  },
+  { value: "professional",  label: "Professional certification"  },
 ];
 
 const nigerianStates = [
@@ -308,24 +308,24 @@ function ProfileSheet({
             <div className="flex gap-1">
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <Button variant="ghost" size="icon" className="h-9 w-9 md:h-8 md:w-8 text-white hover:bg-white/20" onClick={() => onEdit(profile)}>
-                    <Pencil className="h-4 w-4" />
+                  <Button variant="ghost" size="icon" className="h-9 w-9 md:h-8 md:w-8 text-white hover:bg-white/20" onClick={() => onEdit(profile)} aria-label={`Edit ${profile.full_name}`}>
+                    <Pencil className="h-4 w-4" aria-hidden="true" />
                   </Button>
                 </TooltipTrigger>
                 <TooltipContent>Edit</TooltipContent>
               </Tooltip>
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <Button variant="ghost" size="icon" className="h-9 w-9 md:h-8 md:w-8 text-white hover:bg-white/20" onClick={() => onExport(profile)}>
-                    <Download className="h-4 w-4" />
+                  <Button variant="ghost" size="icon" className="h-9 w-9 md:h-8 md:w-8 text-white hover:bg-white/20" onClick={() => onExport(profile)} aria-label={`Download profile of ${profile.full_name}`}>
+                    <Download className="h-4 w-4" aria-hidden="true" />
                   </Button>
                 </TooltipTrigger>
                 <TooltipContent>Export PDF</TooltipContent>
               </Tooltip>
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <Button variant="ghost" size="icon" className="h-9 w-9 md:h-8 md:w-8 text-white hover:bg-white/20" onClick={() => onPrint(profile)}>
-                    <Printer className="h-4 w-4" />
+                  <Button variant="ghost" size="icon" className="h-9 w-9 md:h-8 md:w-8 text-white hover:bg-white/20" onClick={() => onPrint(profile)} aria-label={`Print profile of ${profile.full_name}`}>
+                    <Printer className="h-4 w-4" aria-hidden="true" />
                   </Button>
                 </TooltipTrigger>
                 <TooltipContent>Print</TooltipContent>
@@ -399,12 +399,12 @@ function ProfileSheet({
             </div>
 
             {/* Personal */}
-            <SectionHeading>Personal Information</SectionHeading>
+            <SectionHeading>Personal information</SectionHeading>
             <div className="space-y-3">
-              <DetailRow icon={Cake}     label="Date of Birth"    value={dobLine(profile)} />
+              <DetailRow icon={Cake}     label="Date of birth"    value={dobLine(profile)} />
               <DetailRow icon={User}     label="Gender"           value={genderOptions.find(g => g.value === profile.gender)?.label} />
-              <DetailRow icon={Heart}    label="Marital Status"   value={maritalStatusOptions.find(m => m.value === profile.marital_status)?.label} />
-              <DetailRow icon={MapPin}   label="State of Origin"  value={profile.state_of_origin} />
+              <DetailRow icon={Heart}    label="Marital status"   value={maritalStatusOptions.find(m => m.value === profile.marital_status)?.label} />
+              <DetailRow icon={MapPin}   label="State of origin"  value={profile.state_of_origin} />
               <DetailRow icon={MapPin}   label="LGA"              value={profile.lga} />
               <DetailRow icon={Home}     label="Address"          value={profile.residential_address} />
               <DetailRow icon={IdCard}   label="NIN"              value={profile.nin} />
@@ -416,9 +416,9 @@ function ProfileSheet({
             <div className="space-y-3">
               <DetailRow icon={Briefcase} label="Position"        value={posLabel(profile.position)} />
               <DetailRow icon={Building2} label="Department"      value={profile.departments?.name} />
-              <DetailRow icon={Briefcase} label="Employment Type" value={empTypeLabel(profile.employment_type)} />
-              <DetailRow icon={Calendar}  label="Employment Date" value={formatDate(profile.employment_date)} />
-              <DetailRow icon={Calendar}  label="Year of Joining" value={profile.year_of_joining?.toString()} />
+              <DetailRow icon={Briefcase} label="Employment type" value={empTypeLabel(profile.employment_type)} />
+              <DetailRow icon={Calendar}  label="Employment date" value={formatDate(profile.employment_date)} />
+              <DetailRow icon={Calendar}  label="Year of joining" value={profile.year_of_joining?.toString()} />
               {profile.skills_experience && (
                 <div className="space-y-1">
                   <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">Skills &amp; Experience</p>
@@ -432,11 +432,11 @@ function ProfileSheet({
               <>
                 <SectionHeading>Banking</SectionHeading>
                 <div className="space-y-3">
-                  <DetailRow icon={Banknote}  label="Bank Name"       value={profile.bank_name} />
-                  <DetailRow icon={CreditCard} label="Account Number" value={profile.account_number} />
-                  <DetailRow icon={User}       label="Account Name"   value={profile.account_name} />
+                  <DetailRow icon={Banknote}  label="Bank name"       value={profile.bank_name} />
+                  <DetailRow icon={CreditCard} label="Account number" value={profile.account_number} />
+                  <DetailRow icon={User}       label="Account name"   value={profile.account_name} />
                   {isAdmin && profile.salary && (
-                    <DetailRow icon={Banknote} label="Monthly Salary" value={formatNairaCompact(profile.salary)} />
+                    <DetailRow icon={Banknote} label="Monthly salary" value={formatNairaCompact(profile.salary)} />
                   )}
                 </div>
               </>
@@ -445,7 +445,7 @@ function ProfileSheet({
             {/* Emergency */}
             {profile.emergency_contact_name && (
               <>
-                <SectionHeading>Emergency Contact</SectionHeading>
+                <SectionHeading>Emergency contact</SectionHeading>
                 <div className="space-y-3">
                   <DetailRow icon={User}  label="Name"         value={profile.emergency_contact_name} />
                   <DetailRow icon={Phone} label="Phone"        value={profile.emergency_contact_phone} />
@@ -593,15 +593,15 @@ function StaffCard({
         <StaffDocuments staffProfileId={profile.id} staffName={profile.full_name} />
 
         {(isAdmin || isHR) && (
-          <Button variant="ghost" size="icon" className="h-9 w-9 md:h-7 md:w-7" onClick={() => onEdit(profile)} title="Edit">
-            <Pencil className="h-3.5 w-3.5" />
+          <Button variant="ghost" size="icon" className="h-9 w-9 md:h-7 md:w-7" onClick={() => onEdit(profile)} title="Edit" aria-label={`Edit ${profile.full_name}`}>
+            <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
           </Button>
         )}
 
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon" className="h-9 w-9 md:h-7 md:w-7">
-              <MoreHorizontal className="h-3.5 w-3.5" />
+            <Button variant="ghost" size="icon" className="h-9 w-9 md:h-7 md:w-7" aria-label={`More actions for ${profile.full_name}`}>
+              <MoreHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
@@ -690,14 +690,14 @@ function StaffListRow({
         onClick={e => e.stopPropagation()}
       >
         {(isAdmin || isHR) && (
-          <Button variant="ghost" size="icon" className="h-9 w-9 md:h-7 md:w-7" onClick={() => onEdit(profile)}>
-            <Pencil className="h-3.5 w-3.5" />
+          <Button variant="ghost" size="icon" className="h-9 w-9 md:h-7 md:w-7" onClick={() => onEdit(profile)} aria-label={`Edit ${profile.full_name}`}>
+            <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
           </Button>
         )}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon" className="h-9 w-9 md:h-7 md:w-7">
-              <MoreHorizontal className="h-3.5 w-3.5" />
+            <Button variant="ghost" size="icon" className="h-9 w-9 md:h-7 md:w-7" aria-label={`More actions for ${profile.full_name}`}>
+              <MoreHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
@@ -829,7 +829,7 @@ const StaffProfiles = () => {
 
   useEffect(() => {
     if (!rolesLoading && !canAccess) {
-      toast({ title: "Access Denied", description: "You don't have permission to view this page.", variant: "destructive" });
+      toast({ title: "Access denied", description: "You don't have permission to view this page.", variant: "destructive" });
       navigate("/");
     }
   }, [canAccess, rolesLoading, navigate, toast]);
@@ -1021,7 +1021,7 @@ const StaffProfiles = () => {
   const resetForm = () => { setEditingProfile(null); setPassportFile(null); setFormData(DEFAULT_FORM); };
 
   // Deep links from People and the search palette: ?view=<id> opens that
-  // profile, ?new=1 opens the add form. Consumed once, then cleared.
+  // profile, ?new=1 opens the add form. Consumed, then cleared, each time one arrives.
   useEffect(() => {
     if (loading) return;
     const viewId = searchParams.get("view");
@@ -1039,7 +1039,7 @@ const StaffProfiles = () => {
     next.delete("new");
     setSearchParams(next, { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loading, staffProfiles]);
+  }, [loading, staffProfiles, searchParams]);
 
   const getPassportUrl = (path: string | null) => {
     if (!path) return null;
@@ -1108,7 +1108,7 @@ const StaffProfiles = () => {
           Add Staff sits in the search row below, so this gives its space back. */}
       <div className="flex items-center justify-between gap-4 max-lg:justify-end max-md:hidden">
         <div className="max-lg:hidden">
-          <h1 className="text-2xl font-bold tracking-tight">Staff Profiles</h1>
+          <h1 className="text-2xl font-bold tracking-tight">Staff profiles</h1>
           <p className="text-sm text-muted-foreground mt-0.5">
             Sizzling Spices &middot; {activeProfiles.length} active{formerCount > 0 ? ` · ${formerCount} former` : ""}
           </p>
@@ -1127,9 +1127,9 @@ const StaffProfiles = () => {
         { label: "Linked", value: String(linkedCount) },
       ]}>
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard icon={Users}     label="Active Staff"     value={activeProfiles.length} accent="bg-primary/10 text-primary" />
+        <StatCard icon={Users}     label="Active staff"     value={activeProfiles.length} accent="bg-primary/10 text-primary" />
         <StatCard icon={Building2} label="Departments"      value={uniqueDepts}           accent="bg-blue-100 text-blue-600 dark:bg-blue-950 dark:text-blue-400" />
-        <StatCard icon={Link2}     label="Portal Linked"    value={linkedCount}           accent="bg-emerald-100 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-400" />
+        <StatCard icon={Link2}     label="Portal linked"    value={linkedCount}           accent="bg-emerald-100 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-400" />
         <StatCard icon={Briefcase} label="Full-time"        value={fullTimeCount}         accent="bg-violet-100 text-violet-600 dark:bg-violet-950 dark:text-violet-400" />
       </div>
       </PhoneSummary>
@@ -1169,10 +1169,10 @@ const StaffProfiles = () => {
               node: (
                 <Select value={filterDepartment} onValueChange={setFilterDepartment}>
                   <SelectTrigger className="w-[180px]" aria-label="Department">
-                    <SelectValue placeholder="All Departments" />
+                    <SelectValue placeholder="All departments" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="all">All Departments</SelectItem>
+                    <SelectItem value="all">All departments</SelectItem>
                     {departments.map(d => <SelectItem key={d.id} value={d.id}>{d.name}</SelectItem>)}
                   </SelectContent>
                 </Select>
@@ -1183,10 +1183,10 @@ const StaffProfiles = () => {
               node: (
                 <Select value={filterPosition} onValueChange={setFilterPosition}>
                   <SelectTrigger className="w-[160px]" aria-label="Position">
-                    <SelectValue placeholder="All Positions" />
+                    <SelectValue placeholder="All positions" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="all">All Positions</SelectItem>
+                    <SelectItem value="all">All positions</SelectItem>
                     {positionOptions.map(p => <SelectItem key={p.value} value={p.value}>{p.label}</SelectItem>)}
                   </SelectContent>
                 </Select>
@@ -1321,7 +1321,7 @@ const StaffProfiles = () => {
         <DialogContent className="max-w-3xl max-h-[92svh] flex flex-col p-0 sm:p-0 gap-0 overflow-hidden">
           <DialogHeader className="px-6 pt-6 pb-4 border-b shrink-0">
             <DialogTitle className="text-xl">
-              {editingProfile ? `Edit — ${editingProfile.full_name}` : "New Staff Profile"}
+              {editingProfile ? `Edit — ${editingProfile.full_name}` : "New staff profile"}
             </DialogTitle>
             <DialogDescription className="text-sm">
               {editingProfile ? "Update the staff member's information below." : "Fill in the details to create a new staff profile."}
@@ -1341,18 +1341,18 @@ const StaffProfiles = () => {
                 {/* ── Personal ── */}
                 <TabsContent value="personal" className="space-y-4 pb-6">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <FormField id="full_name" label="Full Name" required>
+                    <FormField id="full_name" label="Full name" required>
                       <Input id="full_name" value={formData.full_name} onChange={e => f("full_name", e.target.value)} required />
                     </FormField>
-                    <FormField id="email_address" label="Email Address">
+                    <FormField id="email_address" label="Email address">
                       <Input id="email_address" type="email" value={formData.email_address} onChange={e => f("email_address", e.target.value)} />
                     </FormField>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                    <FormField id="phone_number" label="Phone Number">
+                    <FormField id="phone_number" label="Phone number">
                       <Input id="phone_number" type="tel" value={formData.phone_number} onChange={e => f("phone_number", e.target.value)} />
                     </FormField>
-                    <FormField id="date_of_birth" label="Date of Birth">
+                    <FormField id="date_of_birth" label="Date of birth">
                       <Input id="date_of_birth" type="date" value={formData.date_of_birth} onChange={e => f("date_of_birth", e.target.value)} />
                     </FormField>
                     <FormField label="Gender">
@@ -1363,13 +1363,13 @@ const StaffProfiles = () => {
                     </FormField>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                    <FormField label="Marital Status">
+                    <FormField label="Marital status">
                       <Select value={formData.marital_status} onValueChange={v => f("marital_status", v)}>
                         <SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger>
                         <SelectContent>{maritalStatusOptions.map(o => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}</SelectContent>
                       </Select>
                     </FormField>
-                    <FormField label="State of Origin">
+                    <FormField label="State of origin">
                       <Select value={formData.state_of_origin} onValueChange={v => f("state_of_origin", v)}>
                         <SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger>
                         <SelectContent>{nigerianStates.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent>
@@ -1380,14 +1380,14 @@ const StaffProfiles = () => {
                     </FormField>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <FormField id="residential_address" label="Residential Address">
+                    <FormField id="residential_address" label="Residential address">
                       <Textarea id="residential_address" value={formData.residential_address} onChange={e => f("residential_address", e.target.value)} rows={2} />
                     </FormField>
                     <FormField id="nin" label="NIN">
                       <Input id="nin" value={formData.nin} onChange={e => f("nin", e.target.value)} maxLength={11} placeholder="11 digits" />
                     </FormField>
                   </div>
-                  <FormField id="passport" label="Passport Photograph">
+                  <FormField id="passport" label="Passport photograph">
                     <Input id="passport" type="file" accept="image/*,.pdf" onChange={e => setPassportFile(e.target.files?.[0] || null)} />
                   </FormField>
                 </TabsContent>
@@ -1407,7 +1407,7 @@ const StaffProfiles = () => {
                         <SelectContent>{departments.map(d => <SelectItem key={d.id} value={d.id}>{d.name}</SelectItem>)}</SelectContent>
                       </Select>
                     </FormField>
-                    <FormField label="Employment Type">
+                    <FormField label="Employment type">
                       <Select value={formData.employment_type} onValueChange={v => f("employment_type", v)}>
                         <SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger>
                         <SelectContent>{employmentTypeOptions.map(o => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}</SelectContent>
@@ -1415,20 +1415,20 @@ const StaffProfiles = () => {
                     </FormField>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                    <FormField id="employment_date" label="Employment Date">
+                    <FormField id="employment_date" label="Employment date">
                       <Input id="employment_date" type="date" value={formData.employment_date} onChange={e => f("employment_date", e.target.value)} />
                     </FormField>
-                    <FormField id="year_of_joining" label="Year of Joining">
+                    <FormField id="year_of_joining" label="Year of joining">
                       <Input id="year_of_joining" type="number" value={formData.year_of_joining} onChange={e => f("year_of_joining", parseInt(e.target.value))} />
                     </FormField>
-                    <FormField label="Level of Education">
+                    <FormField label="Level of education">
                       <Select value={formData.level_of_education} onValueChange={v => f("level_of_education", v)}>
                         <SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger>
                         <SelectContent>{educationOptions.map(o => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}</SelectContent>
                       </Select>
                     </FormField>
                   </div>
-                  <FormField id="skills_experience" label="Skills & Experience">
+                  <FormField id="skills_experience" label="Skills & experience">
                     <Textarea id="skills_experience" value={formData.skills_experience} onChange={e => f("skills_experience", e.target.value)} rows={4} placeholder="List key skills, qualifications, and relevant experience…" />
                   </FormField>
                 </TabsContent>
@@ -1436,19 +1436,19 @@ const StaffProfiles = () => {
                 {/* ── Banking ── */}
                 <TabsContent value="banking" className="space-y-4 pb-6">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <FormField id="bank_name" label="Bank Name">
+                    <FormField id="bank_name" label="Bank name">
                       <Input id="bank_name" value={formData.bank_name} onChange={e => f("bank_name", e.target.value)} placeholder="e.g. First Bank" />
                     </FormField>
-                    <FormField id="account_number" label="Account Number">
+                    <FormField id="account_number" label="Account number">
                       <Input id="account_number" value={formData.account_number} onChange={e => f("account_number", e.target.value)} maxLength={10} placeholder="10 digits" />
                     </FormField>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <FormField id="account_name" label="Account Name">
+                    <FormField id="account_name" label="Account name">
                       <Input id="account_name" value={formData.account_name} onChange={e => f("account_name", e.target.value)} />
                     </FormField>
                     {isAdmin && (
-                      <FormField id="salary" label="Monthly Salary (₦)">
+                      <FormField id="salary" label="Monthly salary (₦)">
                         <Input id="salary" type="number" step="0.01" value={formData.salary} onChange={e => f("salary", e.target.value)} placeholder="0.00" />
                       </FormField>
                     )}
@@ -1458,10 +1458,10 @@ const StaffProfiles = () => {
                 {/* ── Emergency ── */}
                 <TabsContent value="emergency" className="space-y-4 pb-6">
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                    <FormField id="ec_name" label="Contact Name">
+                    <FormField id="ec_name" label="Contact name">
                       <Input id="ec_name" value={formData.emergency_contact_name} onChange={e => f("emergency_contact_name", e.target.value)} />
                     </FormField>
-                    <FormField id="ec_phone" label="Contact Phone">
+                    <FormField id="ec_phone" label="Contact phone">
                       <Input id="ec_phone" type="tel" value={formData.emergency_contact_phone} onChange={e => f("emergency_contact_phone", e.target.value)} />
                     </FormField>
                     <FormField id="ec_rel" label="Relationship">
@@ -1478,7 +1478,7 @@ const StaffProfiles = () => {
                 Cancel
               </Button>
               <Button type="submit" disabled={loading} className="min-w-[100px]">
-                {loading ? "Saving…" : editingProfile ? "Save Changes" : "Create Profile"}
+                {loading ? "Saving…" : editingProfile ? "Save changes" : "Create profile"}
               </Button>
             </div>
           </form>

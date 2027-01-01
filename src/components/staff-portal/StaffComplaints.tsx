@@ -96,7 +96,7 @@ export default function StaffComplaints() {
       for (const admin of (adminRoles || []).filter(a => a.user_id !== user!.id)) {
         await supabase.from('notifications').insert({
           user_id: admin.user_id,
-          title: 'New Staff Complaint',
+          title: 'New staff complaint',
           message: `${userName} logged a ${form.priority} priority complaint: ${form.subject}`,
           type: 'complaint',
         });
@@ -162,7 +162,7 @@ export default function StaffComplaints() {
             <TableCell className="font-medium">{c.subject}</TableCell>
             <TableCell><Badge variant="outline" className={priorityColors[c.priority] || ''}>{c.priority}</Badge></TableCell>
             <TableCell><Badge variant="outline" className={statusColors[c.status] || ''}>{c.status.replace('_', ' ')}</Badge></TableCell>
-            <TableCell>{format(new Date(c.created_at), 'dd MMM yyyy')}</TableCell>
+            <TableCell>{format(new Date(c.created_at), 'd MMM yyyy')}</TableCell>
             <TableCell className="max-w-[200px] truncate">{c.admin_response || '—'}</TableCell>
             {showActions && (
               <TableCell>
@@ -172,7 +172,7 @@ export default function StaffComplaints() {
                       <Button size="sm" variant="outline">Respond</Button>
                     </DialogTrigger>
                     <DialogContent>
-                      <DialogHeader><DialogTitle>Respond to Complaint</DialogTitle></DialogHeader>
+                      <DialogHeader><DialogTitle>Respond to complaint</DialogTitle></DialogHeader>
                       <div className="space-y-4">
                         <div className="p-3 bg-muted rounded-lg text-sm">
                           <p className="font-medium">{c.subject}</p>
@@ -183,7 +183,7 @@ export default function StaffComplaints() {
                           <Select value={responseStatus} onValueChange={setResponseStatus}>
                             <SelectTrigger><SelectValue /></SelectTrigger>
                             <SelectContent>
-                              <SelectItem value="in_progress">In Progress</SelectItem>
+                              <SelectItem value="in_progress">In progress</SelectItem>
                               <SelectItem value="resolved">Resolved</SelectItem>
                               <SelectItem value="closed">Closed</SelectItem>
                             </SelectContent>
@@ -194,7 +194,7 @@ export default function StaffComplaints() {
                           <Textarea value={responseText} onChange={e => setResponseText(e.target.value)} placeholder="Your response..." rows={3} />
                         </div>
                         <Button onClick={() => respondMutation.mutate({ id: c.id, status: responseStatus, response: responseText })} disabled={respondMutation.isPending} className="w-full">
-                          {respondMutation.isPending ? 'Sending...' : 'Send Response'}
+                          {respondMutation.isPending ? 'Sending...' : 'Send response'}
                         </Button>
                       </div>
                     </DialogContent>
@@ -214,10 +214,10 @@ export default function StaffComplaints() {
         <h2 className="text-lg font-semibold">Complaints</h2>
         <Dialog open={open} onOpenChange={setOpen}>
           <DialogTrigger asChild>
-            <Button><Plus className="h-4 w-4 mr-2" />Log Complaint</Button>
+            <Button><Plus className="h-4 w-4 mr-2" />Log complaint</Button>
           </DialogTrigger>
           <DialogContent>
-            <DialogHeader><DialogTitle>Log a Complaint</DialogTitle></DialogHeader>
+            <DialogHeader><DialogTitle>Log a complaint</DialogTitle></DialogHeader>
             <div className="space-y-4">
               <div className="space-y-2">
                 <Label>Subject</Label>
@@ -235,7 +235,7 @@ export default function StaffComplaints() {
                 <Textarea value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} placeholder="Describe the issue in detail..." rows={4} />
               </div>
               <Button onClick={() => createMutation.mutate()} disabled={!form.subject || !form.description || createMutation.isPending} className="w-full">
-                <Send className="h-4 w-4 mr-2" />{createMutation.isPending ? 'Submitting...' : 'Submit Complaint'}
+                <Send className="h-4 w-4 mr-2" />{createMutation.isPending ? 'Submitting...' : 'Submit complaint'}
               </Button>
             </div>
           </DialogContent>
@@ -245,7 +245,7 @@ export default function StaffComplaints() {
       <Card>
         <CardContent className="p-0">
           <div className="px-4 py-3 border-b bg-muted/30">
-            <p className="text-sm font-medium text-muted-foreground">My Complaints</p>
+            <p className="text-sm font-medium text-muted-foreground">My complaints</p>
           </div>
           {renderComplaintTable(myComplaints, false)}
         </CardContent>
@@ -255,7 +255,7 @@ export default function StaffComplaints() {
         <Card>
           <CardContent className="p-0">
             <div className="px-4 py-3 border-b bg-muted/30">
-              <p className="text-sm font-medium text-muted-foreground">Staff Complaints</p>
+              <p className="text-sm font-medium text-muted-foreground">Staff complaints</p>
             </div>
             {renderComplaintTable(otherComplaints, true)}
           </CardContent>

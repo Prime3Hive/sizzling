@@ -1,4 +1,6 @@
 import React from 'react';
+import { useReceivables } from '@/hooks/useReceivables';
+import { summariseAgeing } from '@/lib/invoiceAgeing';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -40,7 +42,7 @@ import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RTooltip,
   Legend, ResponsiveContainer,
 } from 'recharts';
-import { formatDate } from "@/lib/dates";
+import { formatDate, formatLongDate, todayLagos } from "@/lib/dates";
 import { Money } from "@/components/shell/ui";
 import { useChartMotion } from '@/hooks/useChartMotion';
 import { ChartInView, Grow } from '@/components/charts/ChartMotion';
@@ -54,13 +56,13 @@ function ExecKpi({ to, label, value, sub, icon: Icon, accent, valueClass }: {
       <Card className="h-full hover:shadow-primary transition-all duration-300 bg-gradient-card border-border/50 cursor-pointer hover:scale-[1.02]">
         <CardContent className="pt-4 pb-3">
           <div className="flex items-center justify-between mb-1.5">
-            <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{label}</span>
+            <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</span>
             <div className={`h-7 w-7 rounded-lg flex items-center justify-center shrink-0 ${accent}`}>
               <Icon className="h-3.5 w-3.5" />
             </div>
           </div>
           <div className={`text-lg font-bold tracking-tight whitespace-nowrap ${valueClass ?? ''}`}><Money amount={value} /></div>
-          {sub && <p className="text-[11px] text-muted-foreground mt-0.5 truncate">{sub}</p>}
+          {sub && <p className="text-xs text-muted-foreground mt-0.5 truncate">{sub}</p>}
         </CardContent>
       </Card>
     </Link>
@@ -84,7 +86,7 @@ const Dashboard = () => {
 
   const hour = now.getHours();
   const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
-  const currentDate = now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+  const currentDate = formatLongDate(now);
 
   // Monthly expenses
   const { data: monthlyExpenses = [], isLoading: expLoading } = useQuery({
@@ -227,13 +229,14 @@ const Dashboard = () => {
 
   // ── Executive financial data (admin) ──────────────────────────────────────────
 
+  const owed = useReceivables(!!user && canViewFinancials);
   // Outstanding invoices (receivables)
   const { data: dashOutstanding = [] } = useQuery({
     queryKey: ['dash-outstanding'],
     queryFn: async () => {
       const { data, error } = await supabase
         .from('invoices')
-        .select('total_amount, amount_paid, issue_date')
+        .select('status, payment_status, total_amount, amount_paid, amount_credited, issue_date, due_date, payment_terms_days')
         .eq('status', 'invoice').in('payment_status', ['unpaid', 'partial']);
       if (error) throw error;
       return data || [];
@@ -360,12 +363,14 @@ const Dashboard = () => {
   // Cash actually received this month (Cash + Bank, from sales and receipts).
   const mtdCash = cashIn.data ?? 0;
 
-  // Receivables (outstanding invoices)
-  const receivablesTotal = dashOutstanding.reduce((s, i) => s + (Number(i.total_amount) - Number(i.amount_paid)), 0);
-  const overdueReceivables = dashOutstanding.filter(i => {
-    const days = (now.getTime() - new Date(i.issue_date).getTime()) / 86400000;
-    return days > 30;
-  }).length;
+  // Receivables: the one figure (invoices, unpaid sales and NJC supplies) and
+  // the one meaning of overdue, shared with Home, Invoices, Ledger and Reports.
+  const ageing = summariseAgeing(dashOutstanding as any[], todayLagos());
+  const receivablesTotal = owed.data?.total ?? ageing.outstanding;
+  const openInvoices = owed.data?.overdue?.openInvoices ?? dashOutstanding.length;
+  const overdueReceivables = owed.data?.overdue?.count ?? ageing.overdueCount;
+  const over30Receivables = owed.data?.overdue?.over30Count
+    ?? ageing.buckets.d31_60.count + ageing.buckets.d61_90.count + ageing.buckets.d90_plus.count;
 
   // 6-month trend chart data
   const monthsBack = Array.from({ length: 6 }, (_, i) => {
@@ -413,17 +418,17 @@ const Dashboard = () => {
         <div className="p-4 rounded-full bg-warning/10 border border-warning/20">
           <Users className="h-12 w-12 text-warning" />
         </div>
-        <h2 className="text-2xl font-bold">Role Pending Approval</h2>
+        <h2 className="text-2xl font-bold">Role pending approval</h2>
         <p className="text-muted-foreground max-w-md">
           Your <span className="font-semibold capitalize">{userRole?.role}</span> role has been assigned but is awaiting administrator approval.
           You'll gain full access once it's approved.
         </p>
         <div className="flex gap-3 mt-4">
           <Link to="/my-profile">
-            <Button variant="outline"><User className="h-4 w-4 mr-2" />My Profile</Button>
+            <Button variant="outline"><User className="h-4 w-4 mr-2" />My profile</Button>
           </Link>
           <Link to="/staff-portal">
-            <Button variant="outline"><Mail className="h-4 w-4 mr-2" />My Requests</Button>
+            <Button variant="outline"><Mail className="h-4 w-4 mr-2" />My requests</Button>
           </Link>
         </div>
       </div>
@@ -439,7 +444,7 @@ const Dashboard = () => {
     return (
       <div className="space-y-8">
         <div>
-          <p className="text-xs text-muted-foreground uppercase tracking-widest font-medium mb-1">{currentDate}</p>
+          <p className="text-xs text-muted-foreground font-medium mb-1">{currentDate}</p>
           <h1 className="text-2xl sm:text-4xl font-bold font-display text-foreground">
             {greeting}{staffProfile?.full_name ? `, ${staffProfile.full_name.split(' ')[0]}` : ''}!
           </h1>
@@ -450,7 +455,7 @@ const Dashboard = () => {
           <Link to="/my-profile">
             <Card className="hover:shadow-primary transition-all duration-300 bg-gradient-card border-border/50 cursor-pointer hover:scale-105">
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">My Profile</CardTitle>
+                <CardTitle className="text-sm font-medium">My profile</CardTitle>
                 <div className="p-2 rounded-full bg-gradient-primary"><User className="h-4 w-4 text-white" /></div>
               </CardHeader>
               <CardContent>
@@ -469,7 +474,7 @@ const Dashboard = () => {
           <Link to="/my-profile?tab=leave">
             <Card className="hover:shadow-secondary transition-all duration-300 bg-gradient-card border-border/50 cursor-pointer hover:scale-105">
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Leave Requests</CardTitle>
+                <CardTitle className="text-sm font-medium">Leave requests</CardTitle>
                 <div className="p-2 rounded-full bg-gradient-primary"><CalendarDays className="h-4 w-4 text-white" /></div>
               </CardHeader>
               <CardContent>
@@ -494,7 +499,7 @@ const Dashboard = () => {
 
         <Card className="shadow-elegant border-border/50 bg-gradient-card">
           <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">Send a Request</CardTitle>
+            <CardTitle className="flex items-center gap-2 text-base">Send a request</CardTitle>
             <CardDescription>Submit requests or reports to management</CardDescription>
           </CardHeader>
           <CardContent>
@@ -503,7 +508,7 @@ const Dashboard = () => {
                 <Button variant="outline" className="w-full justify-start h-auto py-4">
                   <CalendarDays className="h-5 w-5 mr-3 text-primary" />
                   <div className="text-left">
-                    <p className="font-medium">Leave Request</p>
+                    <p className="font-medium">Leave request</p>
                     <p className="text-xs text-muted-foreground">Annual, sick, casual & more</p>
                   </div>
                 </Button>
@@ -512,7 +517,7 @@ const Dashboard = () => {
                 <Button variant="outline" className="w-full justify-start h-auto py-4">
                   <AlertTriangle className="h-5 w-5 mr-3 text-warning" />
                   <div className="text-left">
-                    <p className="font-medium">Log a Complaint</p>
+                    <p className="font-medium">Log a complaint</p>
                     <p className="text-xs text-muted-foreground">Report issues or concerns</p>
                   </div>
                 </Button>
@@ -521,7 +526,7 @@ const Dashboard = () => {
                 <Button variant="outline" className="w-full justify-start h-auto py-4">
                   <Mail className="h-5 w-5 mr-3 text-secondary" />
                   <div className="text-left">
-                    <p className="font-medium">Send a Message</p>
+                    <p className="font-medium">Send a message</p>
                     <p className="text-xs text-muted-foreground">Ideas, suggestions, observations</p>
                   </div>
                 </Button>
@@ -538,7 +543,7 @@ const Dashboard = () => {
     return (
       <div className="space-y-8">
         <div>
-          <p className="text-xs text-muted-foreground uppercase tracking-widest font-medium mb-1">{currentDate}</p>
+          <p className="text-xs text-muted-foreground font-medium mb-1">{currentDate}</p>
           <h1 className="text-2xl sm:text-4xl font-bold font-display text-foreground">HR Dashboard</h1>
           <p className="text-muted-foreground sm:text-lg mt-1">Manage staff profiles and personnel records.</p>
         </div>
@@ -546,7 +551,7 @@ const Dashboard = () => {
           <Link to="/staff-profiles">
             <Card className="hover:shadow-primary transition-all duration-300 bg-gradient-card border-border/50 cursor-pointer hover:scale-105">
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Staff Profiles</CardTitle>
+                <CardTitle className="text-sm font-medium">Staff profiles</CardTitle>
                 <div className="p-2 rounded-full bg-gradient-primary"><Users className="h-4 w-4 text-white" /></div>
               </CardHeader>
               <CardContent>
@@ -557,7 +562,7 @@ const Dashboard = () => {
           <Link to="/my-profile">
             <Card className="hover:shadow-secondary transition-all duration-300 bg-gradient-card border-border/50 cursor-pointer hover:scale-105">
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">My Profile</CardTitle>
+                <CardTitle className="text-sm font-medium">My profile</CardTitle>
                 <div className="p-2 rounded-full bg-gradient-primary"><User className="h-4 w-4 text-white" /></div>
               </CardHeader>
               <CardContent>
@@ -580,19 +585,19 @@ const Dashboard = () => {
           heading gives its space back and the two shortcuts stay. */}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="max-lg:hidden">
-          <p className="text-xs text-muted-foreground uppercase tracking-widest font-medium mb-1">{currentDate}</p>
+          <p className="text-xs text-muted-foreground font-medium mb-1">{currentDate}</p>
           <h1 className="font-display text-2xl sm:text-[2rem] font-bold">Finance overview</h1>
           <p className="text-muted-foreground mt-1">Profit, cash, receivables and spend, year to date.</p>
         </div>
         <div className="flex flex-wrap gap-2 max-sm:-mx-4 max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:px-4 max-sm:scrollbar-none max-sm:[&>*]:shrink-0">
           <Link to="/business/invoices">
             <Button variant="outline" className="transition-all duration-300">
-              <FileText className="h-4 w-4 mr-2" />New Invoice
+              <FileText className="h-4 w-4 mr-2" />New invoice
             </Button>
           </Link>
           <Link to="/expenses">
             <Button className="bg-gradient-primary hover:shadow-primary transition-all duration-300">
-              <PlusCircle className="h-4 w-4 mr-2" />Add Expense
+              <PlusCircle className="h-4 w-4 mr-2" />Add expense
             </Button>
           </Link>
         </div>
@@ -607,7 +612,7 @@ const Dashboard = () => {
       {/* Action Alerts */}
       {hasAlerts && (
         <div>
-          <p className="text-xs font-semibold text-muted-foreground uppercase tracking-widest mb-3">Action Required</p>
+          <p className="text-xs font-semibold text-muted-foreground uppercase tracking-widest mb-3">Action required</p>
           <div className="flex flex-wrap gap-3">
             {allPendingLeave > 0 && (
               <Link to="/staff-portal?tab=leave" className="flex-1 min-w-[200px]">
@@ -675,7 +680,7 @@ const Dashboard = () => {
 
       {/* Executive KPI strip */}
       <div>
-        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-widest mb-3">Financial Pulse — {now.getFullYear()}</p>
+        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-widest mb-3">Financial pulse — {now.getFullYear()}</p>
         <div className="grid gap-3 grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
           <ExecKpi
             to="/business/finance" label="Revenue (YTD)" value={ytdRevenue}
@@ -683,7 +688,7 @@ const Dashboard = () => {
             icon={DollarSign} accent="bg-green-100 text-green-700"
           />
           <ExecKpi
-            to="/profit-loss" label="Net Profit (YTD)"
+            to="/profit-loss" label="Net profit (YTD)"
             value={ytdNetProfit}
             sub={`${profitMargin.toFixed(1)}% margin`}
             icon={ytdNetProfit >= 0 ? TrendingUp : TrendingDown}
@@ -691,13 +696,13 @@ const Dashboard = () => {
             valueClass={ytdNetProfit >= 0 ? 'text-success' : 'text-destructive'}
           />
           <ExecKpi
-            to="/business/finance" label="Cash In (MTD)" value={mtdCash}
+            to="/business/finance" label="Cash in (MTD)" value={mtdCash}
             sub="Collected this month"
             icon={Banknote} accent="bg-blue-100 text-blue-700"
           />
           <ExecKpi
             to="/business/finance" label="Receivables" value={receivablesTotal}
-            sub={`${dashOutstanding.length} open · ${overdueReceivables} overdue`}
+            sub={`${openInvoices} open invoice${openInvoices === 1 ? '' : 's'} · ${overdueReceivables} overdue`}
             icon={CreditCard} accent={overdueReceivables > 0 ? 'bg-amber-100 text-amber-700' : 'bg-muted text-muted-foreground'}
           />
           <ExecKpi
@@ -714,7 +719,7 @@ const Dashboard = () => {
             icon={Receipt} accent="bg-red-100 text-red-700"
           />
           <ExecKpi
-            to="/payroll" label="Payroll Due" value={totalPendingPay}
+            to="/payroll" label="Payroll due" value={totalPendingPay}
             sub={`${pendingPayroll.length} pending · ${paidPayroll.length} paid`}
             icon={Wallet} accent="bg-orange-100 text-orange-700"
             valueClass={totalPendingPay > 0 ? 'text-warning' : ''}
@@ -726,7 +731,7 @@ const Dashboard = () => {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2 shadow-elegant border-border/50">
           <CardHeader className="pb-2">
-            <CardTitle className="flex items-center gap-2 text-base"><BarChart3 className="h-4 w-4 text-primary" />Revenue vs Expenses</CardTitle>
+            <CardTitle className="flex items-center gap-2 text-base"><BarChart3 className="h-4 w-4 text-primary" />Revenue vs expenses</CardTitle>
             <CardDescription>Last 6 months — revenue (invoices + sales) against total expenses</CardDescription>
           </CardHeader>
           <CardContent>
@@ -746,7 +751,7 @@ const Dashboard = () => {
 
         <Card className="shadow-elegant border-border/50">
           <CardHeader className="pb-2">
-            <CardTitle className="flex items-center gap-2 text-base"><PiggyBank className="h-4 w-4 text-primary" />Top Expenses</CardTitle>
+            <CardTitle className="flex items-center gap-2 text-base"><PiggyBank className="h-4 w-4 text-primary" />Top expenses</CardTitle>
             <CardDescription>This month · {formatNairaCompact(monthlySpent)}</CardDescription>
           </CardHeader>
           <CardContent>
@@ -833,7 +838,7 @@ const Dashboard = () => {
                   <ArrowRight className="h-4 w-4 text-muted-foreground/40 group-hover:text-foreground transition-colors mt-1" />
                 </div>
                 <p className="font-semibold text-sm">Administration</p>
-                <p className="text-xs text-muted-foreground mt-0.5">Users · Access Control · Files</p>
+                <p className="text-xs text-muted-foreground mt-0.5">Users · Access control · Files</p>
               </CardContent>
             </Card>
           </Link>
@@ -851,14 +856,14 @@ const Dashboard = () => {
             <div className="space-y-2.5">
               <div className="flex justify-between text-sm"><span className="text-muted-foreground">Revenue</span><span className="font-medium">{formatNairaCompact(ytdRevenue)}</span></div>
               <div className="flex justify-between text-sm"><span className="text-muted-foreground">COGS</span><span className="font-medium text-destructive">−{formatNairaCompact(ytdCOGS)}</span></div>
-              <div className="border-t pt-2 flex justify-between text-sm"><span className="font-medium">Gross Profit</span><span className={ytdGrossProfit >= 0 ? 'text-success font-semibold' : 'text-destructive font-semibold'}>{formatNairaCompact(ytdGrossProfit)}</span></div>
+              <div className="border-t pt-2 flex justify-between text-sm"><span className="font-medium">Gross profit</span><span className={ytdGrossProfit >= 0 ? 'text-success font-semibold' : 'text-destructive font-semibold'}>{formatNairaCompact(ytdGrossProfit)}</span></div>
               <div className="flex justify-between text-sm"><span className="text-muted-foreground">OpEX</span><span className="font-medium text-destructive">−{formatNairaCompact(ytdOpEX)}</span></div>
               <div className="flex justify-between text-sm"><span className="text-muted-foreground">Payroll</span><span className="font-medium text-destructive">−{formatNairaCompact(ytdPayroll)}</span></div>
               <div className="flex justify-between text-sm"><span className="text-muted-foreground">Commission</span><span className="font-medium text-destructive">−{formatNairaCompact(ytdCommission)}</span></div>
-              <div className="border-t pt-2 flex justify-between text-sm"><span className="font-semibold">Net Profit</span><span className={`font-bold ${ytdNetProfit >= 0 ? 'text-success' : 'text-destructive'}`}>{ytdNetProfit < 0 ? '−' : ''}{formatNairaCompact(Math.abs(ytdNetProfit))}</span></div>
+              <div className="border-t pt-2 flex justify-between text-sm"><span className="font-semibold">Net profit</span><span className={`font-bold ${ytdNetProfit >= 0 ? 'text-success' : 'text-destructive'}`}>{ytdNetProfit < 0 ? '−' : ''}{formatNairaCompact(Math.abs(ytdNetProfit))}</span></div>
             </div>
             <Link to="/profit-loss">
-              <Button variant="outline" size="sm" className="w-full mt-4">View Full P&L Report</Button>
+              <Button variant="outline" size="sm" className="w-full mt-4">View full P&L report</Button>
             </Link>
           </CardContent>
         </Card>
@@ -871,27 +876,30 @@ const Dashboard = () => {
           <CardContent>
             <div className="text-center py-2">
               <p className="text-3xl font-bold"><Money amount={receivablesTotal} /></p>
-              <p className="text-xs text-muted-foreground mt-1">{dashOutstanding.length} open invoice{dashOutstanding.length !== 1 ? 's' : ''}</p>
+              <p className="text-xs text-muted-foreground mt-1">
+                {openInvoices} open invoice{openInvoices !== 1 ? 's' : ''}
+                {owed.data && (owed.data.salesOutstanding > 0 || owed.data.njcOutstanding > 0) ? ', plus unpaid sales and NJC supplies' : ''}
+              </p>
             </div>
             <div className="grid grid-cols-2 gap-2 mt-3">
               <div className="rounded-lg bg-muted/50 px-3 py-2 text-center">
                 <p className="text-lg font-bold text-amber-600">{overdueReceivables}</p>
-                <p className="text-[11px] text-muted-foreground">Overdue (30d+)</p>
+                <p className="text-xs text-muted-foreground">Overdue{over30Receivables ? ` (${over30Receivables} over 30 days)` : ''}</p>
               </div>
               <div className="rounded-lg bg-muted/50 px-3 py-2 text-center">
                 <p className="text-lg font-bold text-blue-600"><Money amount={mtdCash} /></p>
-                <p className="text-[11px] text-muted-foreground">Collected (MTD)</p>
+                <p className="text-xs text-muted-foreground">Collected (MTD)</p>
               </div>
             </div>
             <Link to="/business/finance">
-              <Button variant="outline" size="sm" className="w-full mt-4">Open Finance</Button>
+              <Button variant="outline" size="sm" className="w-full mt-4">Open finance</Button>
             </Link>
           </CardContent>
         </Card>
 
         <Card className="shadow-elegant border-border/50 bg-gradient-card">
           <CardHeader className="pb-3">
-            <CardTitle className="flex items-center gap-2 text-base"><Activity className="h-4 w-4 text-primary" />Recent Activity</CardTitle>
+            <CardTitle className="flex items-center gap-2 text-base"><Activity className="h-4 w-4 text-primary" />Recent activity</CardTitle>
             <CardDescription>Latest finance ledger entries</CardDescription>
           </CardHeader>
           <CardContent>
@@ -905,7 +913,7 @@ const Dashboard = () => {
                       <span className={`h-2 w-2 rounded-full shrink-0 ${e.entry_type === 'payment_received' ? 'bg-blue-500' : 'bg-green-500'}`} />
                       <div className="min-w-0">
                         <p className="text-sm truncate">{e.description}</p>
-                        <p className="text-[11px] text-muted-foreground">{formatDate(e.entry_date)}</p>
+                        <p className="text-xs text-muted-foreground">{formatDate(e.entry_date)}</p>
                       </div>
                     </div>
                     <span className="text-sm font-semibold shrink-0">{formatNairaShort(Number(e.amount))}</span>
@@ -921,7 +929,7 @@ const Dashboard = () => {
       <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
         <Card className="shadow-elegant border-border/50 bg-gradient-card">
           <CardHeader className="pb-3">
-            <CardTitle className="flex items-center gap-2 text-base"><Receipt className="h-4 w-4 text-primary" />Recent Expenses</CardTitle>
+            <CardTitle className="flex items-center gap-2 text-base"><Receipt className="h-4 w-4 text-primary" />Recent expenses</CardTitle>
             <CardDescription>Latest recorded transactions</CardDescription>
           </CardHeader>
           <CardContent>
@@ -942,7 +950,7 @@ const Dashboard = () => {
                     <p className="font-semibold text-sm ml-3 shrink-0">{formatNairaCompact(Number(expense.amount))}</p>
                   </div>
                 ))}
-                <Link to="/expenses"><Button variant="outline" size="sm" className="w-full mt-1">View All Expenses</Button></Link>
+                <Link to="/expenses"><Button variant="outline" size="sm" className="w-full mt-1">View all expenses</Button></Link>
               </div>
             )}
           </CardContent>
@@ -957,19 +965,19 @@ const Dashboard = () => {
             <div className="grid grid-cols-2 gap-3">
               <Link to="/staff-profiles" className="rounded-lg bg-muted/50 px-3 py-3 text-center hover:bg-muted transition-colors">
                 <p className="text-2xl font-bold">{totalStaff}</p>
-                <p className="text-[11px] text-muted-foreground">Total Staff</p>
+                <p className="text-xs text-muted-foreground">Total staff</p>
               </Link>
               <div className="rounded-lg bg-muted/50 px-3 py-3 text-center">
                 <p className="text-2xl font-bold">{deptCount}</p>
-                <p className="text-[11px] text-muted-foreground">Departments</p>
+                <p className="text-xs text-muted-foreground">Departments</p>
               </div>
               <Link to="/staff-portal?tab=leave" className="rounded-lg bg-muted/50 px-3 py-3 text-center hover:bg-muted transition-colors">
                 <p className="text-2xl font-bold text-amber-600">{allPendingLeave}</p>
-                <p className="text-[11px] text-muted-foreground">Pending Leave</p>
+                <p className="text-xs text-muted-foreground">Pending leave</p>
               </Link>
               <Link to="/payroll" className="rounded-lg bg-muted/50 px-3 py-3 text-center hover:bg-muted transition-colors">
                 <p className="text-2xl font-bold"><Money amount={totalPaidPay} /></p>
-                <p className="text-[11px] text-muted-foreground">Payroll Paid</p>
+                <p className="text-xs text-muted-foreground">Payroll paid</p>
               </Link>
             </div>
           </CardContent>

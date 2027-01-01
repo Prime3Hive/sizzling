@@ -46,6 +46,20 @@ export default function AdminHub() {
     },
   });
 
+  // New responses from the public /feedback page. Null when not deployed.
+  const { data: newFeedback = 0 } = useQuery({
+    queryKey: ['customer-feedback-new'],
+    retry: false,
+    queryFn: async () => {
+      const { count, error } = await supabase
+        .from('customer_feedback').select('id', { count: 'exact', head: true }).eq('status', 'new');
+      if (error) return null;
+      return count ?? 0;
+    },
+  });
+  const inboxStat = [unread ? `${unread} new ${unread === 1 ? 'message' : 'messages'}` : null, newFeedback ? `${newFeedback} new feedback` : null]
+    .filter(Boolean).join(' · ') || null;
+
   return (
     <div className="flex flex-col gap-6">
       <PageHeader title="Admin" description="Who can get in, what they can see, and the company’s records." />
@@ -63,9 +77,9 @@ export default function AdminHub() {
           tone="bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300" />
         <Card to="/company-files" icon={HardDrive} title="Company files" sub="Policies, contracts and templates"
           tone="bg-orange-100 text-orange-800 dark:bg-orange-500/15 dark:text-orange-300" />
-        <Card to="/messages" icon={Mail} title="Messages" sub="Enquiries from the public contact form"
+        <Card to="/messages" icon={Mail} title="Messages" sub="Enquiries from the contact form and customer feedback"
           tone="bg-violet-100 text-violet-800 dark:bg-violet-500/15 dark:text-violet-300"
-          stat={unread ? `${unread} new` : null} />
+          stat={inboxStat} />
       </div>
     </div>
   );

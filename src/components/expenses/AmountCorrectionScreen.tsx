@@ -14,6 +14,7 @@ import { useToast } from '@/hooks/use-toast';
 import { formatMinor, parseMoney, isMoneyError } from '@/lib/money';
 import { extractNumericTokens } from '@/lib/expenseValidation';
 import { useExpenseCategories, categoryOptions } from '@/hooks/useExpenseReference';
+import { statusLabel } from '@/components/shell/ui';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Migration M-03 — re-capture the corrupted amounts.
@@ -262,7 +263,7 @@ export default function AmountCorrectionScreen() {
             <div key={row.id} className="rounded-lg border p-3 sm:p-4 space-y-3">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <span className="text-sm text-muted-foreground">
-                  {format(new Date(row.date), 'dd MMM yyyy')}
+                  {format(new Date(row.date), 'd MMM yyyy')}
                   {row.category && ` · ${row.category}`}
                 </span>
                 <div className="flex items-center gap-2">
@@ -282,7 +283,7 @@ export default function AmountCorrectionScreen() {
                       No linked report — captured directly
                     </span>
                   )}
-                  <Badge variant="outline" className="capitalize">{row.status}</Badge>
+                  <Badge variant="outline" >{statusLabel(row.status)}</Badge>
                 </div>
               </div>
 
@@ -293,7 +294,7 @@ export default function AmountCorrectionScreen() {
                 >
                   <Copy className="h-4 w-4 mt-0.5 shrink-0" aria-hidden />
                   <span>
-                    {siblings.length} other row{siblings.length === 1 ? '' : 's'} on {format(new Date(row.date), 'dd MMM yyyy')}{' '}
+                    {siblings.length} other row{siblings.length === 1 ? '' : 's'} on {format(new Date(row.date), 'd MMM yyyy')}{' '}
                     hold{siblings.length === 1 ? 's' : ''} the same {formatMinor(BigInt(row.amount_minor ?? 0))}. Correct{' '}
                     <strong>one</strong> of them to the true figure and cancel the rest, or the week is counted twice.
                   </span>

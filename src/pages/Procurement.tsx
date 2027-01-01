@@ -54,12 +54,12 @@ function CompanyDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
-        <DialogHeader><DialogTitle>Company Details for PDF</DialogTitle></DialogHeader>
+        <DialogHeader><DialogTitle>Company details for PDF</DialogTitle></DialogHeader>
         <div className="space-y-3 py-2 text-sm">
           <p className="text-muted-foreground text-xs">Saved locally and printed on every exported LPO.</p>
           {([
-            ['name', 'Company Name'], ['tagline', 'Tagline / Slogan'],
-            ['address', 'Street Address'], ['city', 'City / State'],
+            ['name', 'Company name'], ['tagline', 'Tagline / slogan'],
+            ['address', 'Street address'], ['city', 'City / state'],
             ['phone', 'Phone'], ['email', 'Email'], ['taxId', 'Tax ID / RC Number'],
           ] as [keyof CompanyDetails, string][]).map(([k, label]) => (
             <div key={k} className="space-y-1">
@@ -266,19 +266,19 @@ export default function Procurement() {
       ),
     },
     {
-      key: 'order_date', header: 'Order Date',
-      cell: (lpo) => <span className="text-sm text-muted-foreground">{format(new Date(lpo.order_date), 'dd MMM yyyy')}</span>,
+      key: 'order_date', header: 'Order date',
+      cell: (lpo) => <span className="text-sm text-muted-foreground">{format(new Date(lpo.order_date), 'd MMM yyyy')}</span>,
     },
     {
-      key: 'expected', header: 'Expected Delivery',
+      key: 'expected', header: 'Expected delivery',
       cell: (lpo) => (
         <span className="text-sm text-muted-foreground">
-          {lpo.expected_delivery ? format(new Date(lpo.expected_delivery), 'dd MMM yyyy') : <span className="text-muted-foreground/40">—</span>}
+          {lpo.expected_delivery ? format(new Date(lpo.expected_delivery), 'd MMM yyyy') : <span className="text-muted-foreground/40">—</span>}
         </span>
       ),
     },
     {
-      key: 'cost_center', header: 'Cost Centre',
+      key: 'cost_center', header: 'Cost centre',
       cell: (lpo) => <span className="text-sm text-muted-foreground">{lpo.cost_center ?? '—'}</span>,
     },
     {
@@ -292,7 +292,7 @@ export default function Procurement() {
           <div>
             <Badge variant="outline" className={`border text-xs ${sc.cls}`}>{sc.label}</Badge>
             {age > 7 && (
-              <div className="mt-0.5 text-[11px] font-medium text-amber-700 dark:text-amber-400">
+              <div className="mt-0.5 text-xs font-medium text-amber-700 dark:text-amber-400">
                 Draft for {age} days: send or cancel
               </div>
             )}
@@ -313,7 +313,7 @@ export default function Procurement() {
       cell: (lpo) => (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon" className="h-9 w-9 md:h-8 md:w-8 max-md:w-full max-md:border max-md:rounded-md">
+            <Button variant="ghost" size="icon" className="h-10 w-10 md:h-8 md:w-8 max-md:w-full max-md:border max-md:rounded-md">
               <MoreHorizontal className="h-4 w-4" />
               <span className="md:hidden ml-2">Actions</span>
             </Button>
@@ -328,18 +328,18 @@ export default function Procurement() {
                   <Pencil className="h-3.5 w-3.5 mr-2" />Edit
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => markSent(lpo)}>
-                  <Send className="h-3.5 w-3.5 mr-2" />Mark Sent
+                  <Send className="h-3.5 w-3.5 mr-2" />Mark sent
                 </DropdownMenuItem>
               </>
             )}
             {(lpo.status === 'sent' || lpo.status === 'partially_received') && (
               <DropdownMenuItem onClick={() => openReceive(lpo)} className="text-emerald-700 focus:text-emerald-700">
-                <PackageCheck className="h-3.5 w-3.5 mr-2" />Receive Goods
+                <PackageCheck className="h-3.5 w-3.5 mr-2" />Receive goods
               </DropdownMenuItem>
             )}
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={() => openRepeat(lpo)}>
-              <Copy className="h-3.5 w-3.5 mr-2" />Repeat Order
+              <Copy className="h-3.5 w-3.5 mr-2" />Repeat order
             </DropdownMenuItem>
             <DropdownMenuItem onClick={() => triggerExport(lpo)}>
               <Download className="h-3.5 w-3.5 mr-2" />Export PDF
@@ -362,7 +362,7 @@ export default function Procurement() {
     { key: 'grn', header: 'GRN Number', primary: true, cell: (g) => <span className="font-mono font-medium text-sm">{g.receipt_number}</span> },
     { key: 'lpo', header: 'LPO', cell: (g) => <span className="font-mono text-sm text-muted-foreground">{g.lpos?.lpo_number ?? '—'}</span> },
     { key: 'supplier', header: 'Supplier', cell: (g) => <span className="text-sm">{g.lpos?.supplier_name ?? '—'}</span> },
-    { key: 'date', header: 'Received Date', cell: (g) => <span className="text-sm text-muted-foreground">{format(new Date(g.received_date), 'dd MMM yyyy')}</span> },
+    { key: 'date', header: 'Received date', cell: (g) => <span className="text-sm text-muted-foreground">{format(new Date(g.received_date), 'd MMM yyyy')}</span> },
     {
       key: 'amount', header: 'Amount (₦)', align: 'right',
       cell: (g) => <span className="font-semibold tabular-nums">{Number(g.total_received_amount).toLocaleString('en-NG', { minimumFractionDigits: 2 })}</span>,
@@ -393,7 +393,7 @@ export default function Procurement() {
         <div className="flex items-center gap-2 max-sm:-mx-4 max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:px-4 max-sm:scrollbar-none max-sm:[&>*]:shrink-0">
           <Button variant="outline" onClick={() => setBlankDlgOpen(true)} className="gap-2">
             <FileText className="h-4 w-4" />
-            Blank Template
+            Blank template
           </Button>
           <Button onClick={openCreate} className="gap-2">
             <Plus className="h-4 w-4" />
@@ -415,17 +415,17 @@ export default function Procurement() {
           icon={FileText} color="bg-indigo-500"
         />
         <StatCard
-          label="Pending Delivery" value={stats.pending}
+          label="Pending delivery" value={stats.pending}
           sub="Sent or partially received"
           icon={Clock} color="bg-amber-500"
         />
         <StatCard
-          label="Total Order Value" value={formatNairaCompact(stats.totalValue)}
+          label="Total order value" value={formatNairaCompact(stats.totalValue)}
           sub={`${stats.committed} sent or received. Drafts and cancelled left out`}
           icon={TrendingUp} color="bg-violet-500"
         />
         <StatCard
-          label="Fully Received" value={stats.received}
+          label="Fully received" value={stats.received}
           icon={CheckCircle2} color="bg-emerald-500"
         />
       </div>
@@ -439,7 +439,7 @@ export default function Procurement() {
               <ShoppingCart className="h-3.5 w-3.5" />LPOs
             </TabsTrigger>
             <TabsTrigger value="grn" className="gap-2">
-              <PackageCheck className="h-3.5 w-3.5" />Goods Received
+              <PackageCheck className="h-3.5 w-3.5" />Goods received
             </TabsTrigger>
           </TabsList>
 
@@ -459,11 +459,11 @@ export default function Procurement() {
               label: 'Status',
               node: (
                 <Select value={statusFilter} onValueChange={setStatusFilter}>
-                  <SelectTrigger className="h-9 w-36 sm:w-44 shrink-0" aria-label="Status">
+                  <SelectTrigger className="h-10 md:h-9 w-36 sm:w-44 shrink-0" aria-label="Status">
                     <SelectValue placeholder="All statuses" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="all">All Statuses</SelectItem>
+                    <SelectItem value="all">All statuses</SelectItem>
                     {Object.entries(STATUS_CFG).map(([k, v]) => (
                       <SelectItem key={k} value={k}>{v.label}</SelectItem>
                     ))}
@@ -519,7 +519,7 @@ export default function Procurement() {
         <TabsContent value="grn">
           <Card className="border-border/50">
             <CardHeader className="pb-3">
-              <CardTitle className="text-base">Goods Received Notes</CardTitle>
+              <CardTitle className="text-base">Goods received notes</CardTitle>
             </CardHeader>
             <CardContent className="p-0">
               {grnsLoading ? (
@@ -537,13 +537,13 @@ export default function Procurement() {
                     columns={grnColumns}
                     data={grns}
                     rowKey={(g) => g.id}
-                    mobileSubtitle={(g) => <>{format(new Date(g.received_date), 'dd MMM yyyy')} · {g.lpos?.lpo_number ?? '—'}{g.lpos?.supplier_name ? ` · ${g.lpos.supplier_name}` : ''}</>}
+                    mobileSubtitle={(g) => <>{format(new Date(g.received_date), 'd MMM yyyy')} · {g.lpos?.lpo_number ?? '—'}{g.lpos?.supplier_name ? ` · ${g.lpos.supplier_name}` : ''}</>}
                     // A phone row is two lines: number and amount, then date,
                     // LPO, supplier and whether an expense is linked. A receipt
                     // has no actions and nothing to open, so nothing is lost.
                     mobileCompact={(g) => g.expense_id
-                      ? <Badge variant="outline" className="text-[11px] text-emerald-700 border-emerald-200 bg-emerald-50">Expense linked</Badge>
-                      : <Badge variant="outline" className="text-[11px] text-muted-foreground">No expense</Badge>}
+                      ? <Badge variant="outline" className="text-xs text-emerald-700 border-emerald-200 bg-emerald-50">Expense linked</Badge>
+                      : <Badge variant="outline" className="text-xs text-muted-foreground">No expense</Badge>}
                   />
                 </div>
               )}

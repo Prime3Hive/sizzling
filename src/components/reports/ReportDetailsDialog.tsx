@@ -13,6 +13,7 @@ import {
   type ReportType, type ReportStatus,
 } from '@/lib/reports';
 import { formatNairaCompact } from '@/lib/currency';
+import { statusLabel } from '@/components/shell/ui';
 
 export interface StaffReportRecord {
   id: string;
@@ -163,7 +164,7 @@ export default function ReportDetailsDialog({ report, open, onOpenChange, staffN
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 flex-wrap">
             {REPORT_TYPES[report.report_type]?.label ?? report.report_type}
-            <Badge className={`text-xs border capitalize ${REPORT_STATUS_COLOR[report.status as ReportStatus] ?? ''}`}>{report.status}</Badge>
+            <Badge className={`text-xs border ${REPORT_STATUS_COLOR[report.status as ReportStatus] ?? ''}`}>{statusLabel(report.status)}</Badge>
           </DialogTitle>
         </DialogHeader>
 
@@ -171,16 +172,16 @@ export default function ReportDetailsDialog({ report, open, onOpenChange, staffN
           {/* People & dates */}
           <div className="grid grid-cols-2 gap-x-4 gap-y-3">
             {staffName && <DetailField label="Submitted by">{staffName}</DetailField>}
-            <DetailField label="For date">{format(parseISO(report.report_date), 'dd MMM yyyy')}</DetailField>
+            <DetailField label="For date">{format(parseISO(report.report_date), 'd MMM yyyy')}</DetailField>
             <DetailField label="Submitted">
-              {format(parseISO(report.submitted_at), 'dd MMM yyyy, HH:mm')}
+              {format(parseISO(report.submitted_at), 'd MMM yyyy, HH:mm')}
               {late && <span className="ml-1.5 text-xs text-amber-600 font-medium">late</span>}
             </DetailField>
-            {report.reviewed_at && <DetailField label="Reviewed">{format(parseISO(report.reviewed_at), 'dd MMM yyyy, HH:mm')}</DetailField>}
+            {report.reviewed_at && <DetailField label="Reviewed">{format(parseISO(report.reviewed_at), 'd MMM yyyy, HH:mm')}</DetailField>}
             {report.amount != null && (
               <DetailField label="Amount">
                 <span className="font-semibold">{formatNairaCompact(report.amount)}</span>
-                {report.payment_method && <span className="text-muted-foreground capitalize"> · {report.payment_method}</span>}
+                {report.payment_method && <span className="text-muted-foreground"> · {statusLabel(report.payment_method)}</span>}
               </DetailField>
             )}
             {report.report_type === 'sales' && details.sale_type && (
@@ -193,7 +194,7 @@ export default function ReportDetailsDialog({ report, open, onOpenChange, staffN
               </DetailField>
             )}
             {report.report_type === 'credit' && details.due_date && (
-              <DetailField label="Payment due">{format(parseISO(details.due_date), 'dd MMM yyyy')}</DetailField>
+              <DetailField label="Payment due">{format(parseISO(details.due_date), 'd MMM yyyy')}</DetailField>
             )}
           </div>
 

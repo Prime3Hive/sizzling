@@ -42,7 +42,7 @@ export function CategoryBreakdown({ skus }: CategoryBreakdownProps) {
   return (
     <Card>
       <CardHeader className="pb-3">
-        <CardTitle className="text-base">Inventory by Category</CardTitle>
+        <CardTitle className="text-base">Inventory by category</CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
         {categoryStats.map(cat => {

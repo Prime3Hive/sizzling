@@ -93,6 +93,46 @@ type ExtraTables = {
     };
     Relationships: [];
   };
+  // supabase/migrations/20270101100000_customer_feedback.sql
+  customer_feedback: {
+    Row: {
+      id: string;
+      rating: number;
+      aspects: string[];
+      recommend: 'yes' | 'not_sure' | 'no' | null;
+      comment: string | null;
+      contact: string | null;
+      source: string;
+      status: 'new' | 'read' | 'archived';
+      created_at: string;
+      updated_at: string;
+    };
+    Insert: {
+      id?: string;
+      rating: number;
+      aspects?: string[];
+      recommend?: 'yes' | 'not_sure' | 'no' | null;
+      comment?: string | null;
+      contact?: string | null;
+      source?: string;
+      status?: 'new' | 'read' | 'archived';
+      created_at?: string;
+      updated_at?: string;
+    };
+    Update: {
+      id?: string;
+      rating?: number;
+      aspects?: string[];
+      recommend?: 'yes' | 'not_sure' | 'no' | null;
+      comment?: string | null;
+      contact?: string | null;
+      source?: string;
+      status?: 'new' | 'read' | 'archived';
+      created_at?: string;
+      updated_at?: string;
+    };
+    Relationships: [];
+  };
 };
 
 /** The generated schema plus the tables above. This is what the client uses. */

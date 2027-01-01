@@ -1,3 +1,4 @@
+import { ProfileNotLinked } from '@/components/staff/ProfileNotLinked';
 import { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
@@ -73,7 +74,6 @@ const MyProfile = () => {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState<Record<string, string>>({});
-  const [requesting, setRequesting] = useState(false);
 
   useEffect(() => {
     if (user) fetchProfile();
@@ -138,37 +138,6 @@ const MyProfile = () => {
     }
   };
 
-  const handleRequestProfile = async () => {
-    if (!user) return;
-    setRequesting(true);
-    try {
-      // Send notification to all admins
-      const { data: adminRoles } = await supabase
-        .from('user_roles')
-        .select('user_id')
-        .eq('role', 'admin')
-        .eq('role_status', 'approved');
-
-      const profileName = user.user_metadata?.full_name || user.email || 'A user';
-
-      for (const admin of (adminRoles || [])) {
-        await supabase.from('notifications').insert({
-          user_id: admin.user_id,
-          title: 'Profile Assignment Request',
-          message: `${profileName} has requested to be linked to a staff profile.`,
-          type: 'info',
-          related_id: user.id,
-        });
-      }
-
-      toast({ title: 'Request Sent', description: 'Your profile assignment request has been sent to the administrator.' });
-    } catch (error: any) {
-      toast({ title: 'Error', description: error.message, variant: 'destructive' });
-    } finally {
-      setRequesting(false);
-    }
-  };
-
   if (loading) {
     return (
       <div className="space-y-6">
@@ -178,20 +147,7 @@ const MyProfile = () => {
     );
   }
 
-  if (!profile) {
-    return (
-      <div className="flex flex-col items-center justify-center py-16 text-center space-y-4">
-        <User className="h-16 w-16 text-muted-foreground mb-4" />
-        <h2 className="text-2xl font-bold mb-2">No Profile Found</h2>
-        <p className="text-muted-foreground max-w-md">
-          Your account has not been linked to a staff profile yet. You can request a profile assignment below, or contact your administrator.
-        </p>
-        <Button onClick={handleRequestProfile} disabled={requesting}>
-          {requesting ? 'Requesting...' : 'Request Profile Assignment'}
-        </Button>
-      </div>
-    );
-  }
+  if (!profile) return <ProfileNotLinked heading="My profile" />;
 
   const positionLabel = profile.position.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
 
@@ -208,10 +164,10 @@ const MyProfile = () => {
       <Tabs value={activeTab} onValueChange={handleTabChange} className="space-y-6">
         <TabsList className="bg-muted/50 p-1">
           <TabsTrigger value="profile" className="data-[state=active]:bg-background data-[state=active]:shadow-card">
-            <User className="h-4 w-4 mr-2" />My Profile
+            <User className="h-4 w-4 mr-2" />My profile
           </TabsTrigger>
           <TabsTrigger value="leave" className="data-[state=active]:bg-background data-[state=active]:shadow-card">
-            <CalendarDays className="h-4 w-4 mr-2" />Leave Requests
+            <CalendarDays className="h-4 w-4 mr-2" />Leave requests
           </TabsTrigger>
           <TabsTrigger value="complaints" className="data-[state=active]:bg-background data-[state=active]:shadow-card">
             <AlertTriangle className="h-4 w-4 mr-2" />Complaints
@@ -225,27 +181,27 @@ const MyProfile = () => {
 
       {/* Read-only info */}
       <Card>
-        <CardHeader><CardTitle>Employment Details</CardTitle></CardHeader>
+        <CardHeader><CardTitle>Employment details</CardTitle></CardHeader>
         <CardContent>
           <div className="grid grid-cols-2 md:grid-cols-3 gap-4 text-sm">
             <div><span className="text-muted-foreground">Name</span><p className="font-medium">{profile.full_name}</p></div>
             <div><span className="text-muted-foreground">Position</span><p className="font-medium">{positionLabel}</p></div>
-            <div><span className="text-muted-foreground">Department</span><p className="font-medium">{profile.departments?.name || 'N/A'}</p></div>
+            <div><span className="text-muted-foreground">Department</span><p className="font-medium">{profile.departments?.name || '—'}</p></div>
           </div>
         </CardContent>
       </Card>
 
       {/* Editable fields */}
       <Card>
-        <CardHeader><CardTitle>Personal Information</CardTitle></CardHeader>
+        <CardHeader><CardTitle>Personal information</CardTitle></CardHeader>
         <CardContent className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-2">
-              <Label>Phone Number</Label>
+              <Label>Phone number</Label>
               <Input value={form.phone_number} onChange={e => setForm({ ...form, phone_number: e.target.value })} />
             </div>
             <div className="space-y-2">
-              <Label>Email Address</Label>
+              <Label>Email address</Label>
               <Input type="email" value={form.email_address} onChange={e => setForm({ ...form, email_address: e.target.value })} />
             </div>
             <div className="space-y-2">
@@ -256,14 +212,14 @@ const MyProfile = () => {
               </Select>
             </div>
             <div className="space-y-2">
-              <Label>Marital Status</Label>
+              <Label>Marital status</Label>
               <Select value={form.marital_status} onValueChange={v => setForm({ ...form, marital_status: v })}>
                 <SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger>
                 <SelectContent>{maritalStatusOptions.map(o => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}</SelectContent>
               </Select>
             </div>
             <div className="space-y-2">
-              <Label>State of Origin</Label>
+              <Label>State of origin</Label>
               <Select value={form.state_of_origin} onValueChange={v => setForm({ ...form, state_of_origin: v })}>
                 <SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger>
                 <SelectContent>{nigerianStates.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent>
@@ -275,22 +231,22 @@ const MyProfile = () => {
             </div>
           </div>
           <div className="space-y-2">
-            <Label>Residential Address</Label>
+            <Label>Residential address</Label>
             <Textarea value={form.residential_address} onChange={e => setForm({ ...form, residential_address: e.target.value })} rows={2} />
           </div>
         </CardContent>
       </Card>
 
       <Card>
-        <CardHeader><CardTitle>Emergency Contact</CardTitle></CardHeader>
+        <CardHeader><CardTitle>Emergency contact</CardTitle></CardHeader>
         <CardContent>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="space-y-2">
-              <Label>Contact Name</Label>
+              <Label>Contact name</Label>
               <Input value={form.emergency_contact_name} onChange={e => setForm({ ...form, emergency_contact_name: e.target.value })} />
             </div>
             <div className="space-y-2">
-              <Label>Contact Phone</Label>
+              <Label>Contact phone</Label>
               <Input value={form.emergency_contact_phone} onChange={e => setForm({ ...form, emergency_contact_phone: e.target.value })} />
             </div>
             <div className="space-y-2">
@@ -306,7 +262,7 @@ const MyProfile = () => {
       <div className="flex justify-end">
         <Button onClick={handleSave} disabled={saving}>
           <Save className="h-4 w-4 mr-2" />
-          {saving ? 'Saving...' : 'Save Changes'}
+          {saving ? 'Saving...' : 'Save changes'}
         </Button>
       </div>
 

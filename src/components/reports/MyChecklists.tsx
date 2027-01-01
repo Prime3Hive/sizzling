@@ -20,7 +20,8 @@ import {
   CHECKLIST_STATUS_COLOR, checklistTypeLabel, checklistAutoScore, completionScore,
   type ChecklistItem, type ChecklistResult,
 } from '@/lib/checklists';
-import { todayLagos } from "@/lib/dates";
+import { todayLagos } from "@/lib/dates";
+import { statusLabel } from '@/components/shell/ui';
 
 interface Template { id: string; name: string; checklist_type: string; description: string | null; items: ChecklistItem[]; }
 interface Assignment { id: string; template_id: string; cadence: string; due_time: string | null; active: boolean; }
@@ -132,7 +133,7 @@ export default function MyChecklists() {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-xl font-semibold">My Checklists</h2>
+        <h2 className="text-xl font-semibold">My checklists</h2>
         <p className="text-sm text-muted-foreground">Complete the checklists assigned to you — completion and timeliness are graded.</p>
       </div>
 
@@ -182,10 +183,10 @@ export default function MyChecklists() {
                 {rows.map(s => (
                   <TableRow key={s.id}>
                     <TableCell className="font-medium">{s.title ?? '—'}</TableCell>
-                    <TableCell className="text-sm">{format(parseISO(s.checklist_date), 'dd MMM yyyy')}</TableCell>
-                    <TableCell className="text-sm text-muted-foreground">{format(parseISO(s.submitted_at), 'dd MMM, HH:mm')}</TableCell>
+                    <TableCell className="text-sm">{format(parseISO(s.checklist_date), 'd MMM yyyy')}</TableCell>
+                    <TableCell className="text-sm text-muted-foreground">{format(parseISO(s.submitted_at), 'd MMM, HH:mm')}</TableCell>
                     <TableCell>{s.completion_score != null ? `${s.completion_score}%` : '—'}</TableCell>
-                    <TableCell><Badge className={`text-xs border capitalize ${CHECKLIST_STATUS_COLOR[s.status as keyof typeof CHECKLIST_STATUS_COLOR] ?? ''}`}>{s.status}</Badge></TableCell>
+                    <TableCell><Badge className={`text-xs border ${CHECKLIST_STATUS_COLOR[s.status as keyof typeof CHECKLIST_STATUS_COLOR] ?? ''}`}>{statusLabel(s.status)}</Badge></TableCell>
                     <TableCell><Badge className={`text-xs border ${gradeColor(s.grade ?? '—')}`}>{s.grade ?? '—'}{s.performance_score != null ? ` · ${s.performance_score}` : ''}</Badge></TableCell>
                   </TableRow>
                 ))}

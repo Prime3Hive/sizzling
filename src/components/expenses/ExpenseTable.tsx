@@ -15,7 +15,7 @@ import { useToast } from '@/hooks/use-toast';
 import { formatMinor, sumMinor } from '@/lib/money';
 import { cn } from '@/lib/utils';
 import { useMediaQuery } from '@/hooks/use-media-query';
-import { Money } from "@/components/shell/ui";
+import { Money, statusLabel } from '@/components/shell/ui';
 import { openUrl, saveFile } from '@/lib/saveFile';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -287,7 +287,7 @@ export default function ExpenseTable({
   }
 
   return (
-    <Card>
+    <Card className="min-w-0">
       <CardHeader className="flex-row items-start justify-between gap-4 flex-wrap space-y-0">
         <div>
           <CardTitle>All expenses</CardTitle>
@@ -304,7 +304,7 @@ export default function ExpenseTable({
         </div>
       </CardHeader>
 
-      <CardContent>
+      <CardContent className="min-w-0">
         <Paged items={sorted} resetKey={`${sort.key}|${sort.dir}|${resetKey ?? ''}`}>{(rows) => {
         const onPage = new Set(rows);
         // A day split across two pages keeps its whole-day total.
@@ -312,8 +312,13 @@ export default function ExpenseTable({
           .map((g) => ({ ...g, rows: g.rows.filter((e) => onPage.has(e)) }))
           .filter((g) => g.rows.length > 0);
         return (<>
-        {/* ── Desktop: sortable table ── */}
-        {wide && <div className="overflow-x-auto">
+        {/* ── Desktop: sortable table ──
+            Eleven columns did not fit a 1280 or 1440 px screen: Status was cut
+            and Approver and Actions could not be reached. Below 1536 px
+            Account, Budget and Approver move under the description, and
+            Actions stays pinned to the right edge if the table still has to
+            scroll sideways. */}
+        {wide && <div className="min-w-0 overflow-x-auto">
           <Table>
             <TableHeader>
               <TableRow>
@@ -321,30 +326,39 @@ export default function ExpenseTable({
                 <TableHead className="min-w-[130px]"><SortButton label="Payee" k="payee" /></TableHead>
                 <TableHead className="min-w-[180px]"><SortButton label="Description" k="description" /></TableHead>
                 <TableHead className="w-[130px]"><SortButton label="Category" k="category" /></TableHead>
-                <TableHead className="w-[100px]"><SortButton label="Account" k="account" /></TableHead>
-                <TableHead className="w-[120px]"><SortButton label="Budget" k="budget" /></TableHead>
+                <TableHead className="hidden w-[100px] 2xl:table-cell"><SortButton label="Account" k="account" /></TableHead>
+                <TableHead className="hidden w-[120px] 2xl:table-cell"><SortButton label="Budget" k="budget" /></TableHead>
                 <TableHead className="w-[130px] text-right"><SortButton label="Amount" k="amount" align="right" /></TableHead>
                 <TableHead className="w-[100px] text-center"><SortButton label="Receipt" k="receipt" /></TableHead>
                 <TableHead className="w-[120px] text-center"><SortButton label="Status" k="status" /></TableHead>
-                <TableHead className="w-[120px]"><SortButton label="Approver" k="approver" /></TableHead>
-                <TableHead className="w-[100px] text-center">Actions</TableHead>
+                <TableHead className="hidden w-[120px] 2xl:table-cell"><SortButton label="Approver" k="approver" /></TableHead>
+                <TableHead className="sticky right-0 w-[100px] bg-card text-center">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {rows.map((e) => (
                 <TableRow key={e.id}>
                   <TableCell className="whitespace-nowrap font-medium">
-                    {format(new Date(e.date), 'dd MMM yyyy')}
+                    {format(new Date(e.date), 'd MMM yyyy')}
                   </TableCell>
                   <TableCell><TruncatedText text={payeeOf(e)} max={22} className="text-sm" /></TableCell>
-                  <TableCell><TruncatedText text={e.description ?? ''} max={48} className="text-sm" /></TableCell>
+                  <TableCell>
+                    <TruncatedText text={e.description ?? ''} max={48} className="text-sm" />
+                    <p className="mt-0.5 text-xs text-muted-foreground 2xl:hidden">
+                      {[
+                        e.expense_account_code && `Account ${e.expense_account_code}`,
+                        e.budgets?.title && `Budget: ${e.budgets.title}`,
+                        e.approved_by && `Approved by ${nameOf?.(e.approved_by) ?? 'an approver'}`,
+                      ].filter(Boolean).join(' · ')}
+                    </p>
+                  </TableCell>
                   <TableCell>
                     {e.category ? <Badge variant="outline" className="font-normal">{e.category}</Badge> : '—'}
                   </TableCell>
-                  <TableCell className="text-sm tabular-nums text-muted-foreground">
+                  <TableCell className="hidden text-sm tabular-nums text-muted-foreground 2xl:table-cell">
                     {e.expense_account_code ?? '—'}
                   </TableCell>
-                  <TableCell><TruncatedText text={e.budgets?.title ?? '—'} max={18} className="text-sm" /></TableCell>
+                  <TableCell className="hidden 2xl:table-cell"><TruncatedText text={e.budgets?.title ?? '—'} max={18} className="text-sm" /></TableCell>
                   <TableCell className="text-right font-semibold tabular-nums whitespace-nowrap">
                     {formatMinor(minorOf(e))}
                     {e.amount_suspect && (
@@ -363,42 +377,42 @@ export default function ExpenseTable({
                   <TableCell><ReceiptCell e={e} /></TableCell>
                   <TableCell>
                     <div className="flex items-center justify-center gap-1">
-                      <Badge variant="outline" className={cn('capitalize', STATUS_BADGE[e.status ?? 'approved'])}>
-                        {e.status ?? 'approved'}
+                      <Badge variant="outline" className={cn(STATUS_BADGE[e.status ?? 'approved'])}>
+                        {statusLabel(e.status ?? 'approved')}
                       </Badge>
                       {onSetStatus && (e.status ?? 'approved') === 'pending' && (
                         <>
-                          <Button variant="ghost" className="h-9 w-9 p-0 text-emerald-600" aria-label="Approve" onClick={() => onSetStatus(e.id, 'approved')}>
+                          <Button variant="ghost" className="h-10 w-10 md:h-9 md:w-9 p-0 text-emerald-600" aria-label="Approve" onClick={() => onSetStatus(e.id, 'approved')}>
                             <Check className="h-4 w-4" aria-hidden />
                           </Button>
-                          <Button variant="ghost" className="h-9 w-9 p-0 text-destructive" aria-label="Reject" onClick={() => onSetStatus(e.id, 'rejected')}>
+                          <Button variant="ghost" className="h-10 w-10 md:h-9 md:w-9 p-0 text-destructive" aria-label="Reject" onClick={() => onSetStatus(e.id, 'rejected')}>
                             <X className="h-4 w-4" aria-hidden />
                           </Button>
                         </>
                       )}
                     </div>
                   </TableCell>
-                  <TableCell className="text-sm text-muted-foreground">
+                  <TableCell className="hidden text-sm text-muted-foreground 2xl:table-cell">
                     {e.approved_by ? (nameOf?.(e.approved_by) ?? '—') : '—'}
                   </TableCell>
-                  <TableCell>
+                  <TableCell className="sticky right-0 bg-card">
                     <div className="flex gap-1 justify-center">
                       {onReceiveStock && isStockPurchase?.(e) && (stockReceived?.has(e.id) ? (
                         <span className="inline-flex h-9 w-9 items-center justify-center text-emerald-600" title="Received into stock">
                           <PackageCheck className="h-4 w-4" aria-label="Received into stock" />
                         </span>
                       ) : (
-                        <Button variant="ghost" className="h-9 w-9 p-0" aria-label="Receive into stock" title="Receive into stock" onClick={() => onReceiveStock(e)}>
+                        <Button variant="ghost" className="h-10 w-10 md:h-9 md:w-9 p-0" aria-label="Receive into stock" title="Receive into stock" onClick={() => onReceiveStock(e)}>
                           <PackagePlus className="h-4 w-4" aria-hidden />
                         </Button>
                       ))}
                       {onEdit && (
-                        <Button variant="ghost" className="h-9 w-9 p-0" aria-label="Edit expense" onClick={() => onEdit(e)}>
+                        <Button variant="ghost" className="h-10 w-10 md:h-9 md:w-9 p-0" aria-label="Edit expense" onClick={() => onEdit(e)}>
                           <Pencil className="h-3.5 w-3.5" aria-hidden />
                         </Button>
                       )}
                       {onDelete && (
-                        <Button variant="ghost" className="h-9 w-9 p-0 hover:text-destructive" aria-label="Cancel expense" onClick={() => onDelete(e.id)}>
+                        <Button variant="ghost" className="h-10 w-10 md:h-9 md:w-9 p-0 hover:text-destructive" aria-label="Cancel expense" onClick={() => onDelete(e.id)}>
                           <Trash2 className="h-3.5 w-3.5" aria-hidden />
                         </Button>
                       )}
@@ -420,10 +434,10 @@ export default function ExpenseTable({
           {groups.map((g) => (
             <section key={g.key} aria-label={g.label ?? undefined}>
               {g.label && (
-                <h3 className="flex justify-between px-2 pb-1.5 pt-4 text-xs font-extrabold uppercase tracking-[0.08em] text-muted-foreground first:pt-1">
+                <h2 className="flex justify-between px-2 pb-1.5 pt-4 text-xs font-extrabold uppercase tracking-[0.08em] text-muted-foreground first:pt-1">
                   <span>{g.label}</span>
                   <span className="tabular-nums">{formatMinor(g.total)}</span>
-                </h3>
+                </h2>
               )}
               <div className="divide-y divide-border">
                 {g.rows.map((e) => {
@@ -448,7 +462,7 @@ export default function ExpenseTable({
                         </span>
                         <span className="flex shrink-0 flex-col items-end gap-1">
                           <span className="font-bold tabular-nums">{formatMinor(minorOf(e))}</span>
-                          <Badge variant="outline" className={cn('capitalize text-[11px]', STATUS_BADGE[st])}>{st}</Badge>
+                          <Badge variant="outline" className={cn('text-xs', STATUS_BADGE[st])}>{statusLabel(st)}</Badge>
                         </span>
                       </button>
 

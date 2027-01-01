@@ -439,7 +439,7 @@ export default function BulkExpenseDialog({ onDone }: Props) {
     <>
       <Button variant="outline" className="h-11" onClick={() => { reset(); setOpen(true); }}>
         <Layers className="mr-2 h-4 w-4" aria-hidden />
-        Add Multiple
+        Add multiple
       </Button>
 
       <FormSheet

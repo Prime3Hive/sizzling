@@ -47,16 +47,16 @@ export default function NJCViewDialog({ supply, open, onOpenChange, onEdit }: NJ
       </style>
       <h1>${supply.invoice_title || "PROVISION OF SNACKS"}</h1>
       <div class="meta">
-        Date: ${format(new Date(supply.supply_date), "dd MMM yyyy")} &nbsp;|&nbsp;
+        Date: ${format(new Date(supply.supply_date), "d MMM yyyy")} &nbsp;|&nbsp;
         Status: ${status.label} &nbsp;|&nbsp;
         SC: ${scPct}% &nbsp;|&nbsp; VAT: ${vatPct}%
       </div>
       <table>
-        <thead><tr><th>Date</th><th>Description</th><th>Per Head (₦)</th><th>Persons</th><th>Total (₦)</th></tr></thead>
+        <thead><tr><th>Date</th><th>Description</th><th>Per head (₦)</th><th>Persons</th><th>Total (₦)</th></tr></thead>
         <tbody>
           ${supply.items.map(i => `
             <tr>
-              <td>${format(new Date(i.item_date), "dd MMM yyyy")}</td>
+              <td>${format(new Date(i.item_date), "d MMM yyyy")}</td>
               <td>${i.description}</td>
               <td>${i.per_head_price.toLocaleString("en-NG", { minimumFractionDigits: 2 })}</td>
               <td>${i.number_of_persons}</td>
@@ -68,7 +68,7 @@ export default function NJCViewDialog({ supply, open, onOpenChange, onEdit }: NJ
         <tr><td>Subtotal:</td><td align="right">₦${(supply.subtotal ?? 0).toLocaleString("en-NG", { minimumFractionDigits: 2 })}</td></tr>
         <tr><td>Service Charge (${scPct}%):</td><td align="right">₦${sc.toLocaleString("en-NG", { minimumFractionDigits: 2 })}</td></tr>
         <tr><td>VAT (${vatPct}%):</td><td align="right">₦${vat.toLocaleString("en-NG", { minimumFractionDigits: 2 })}</td></tr>
-        <tr class="grand"><td>Grand Total:</td><td align="right">₦${supply.total_amount.toLocaleString("en-NG", { minimumFractionDigits: 2 })}</td></tr>
+        <tr class="grand"><td>Grand total:</td><td align="right">₦${supply.total_amount.toLocaleString("en-NG", { minimumFractionDigits: 2 })}</td></tr>
       </table>
       ${supply.supply_details ? `<div class="notes"><strong>Notes:</strong><br>${supply.supply_details}</div>` : ""}
     `, { title: supply.invoice_title || "NJC Invoice" });
@@ -82,7 +82,7 @@ export default function NJCViewDialog({ supply, open, onOpenChange, onEdit }: NJ
             <div>
               <DialogTitle className="text-xl">{supply.invoice_title || "PROVISION OF SNACKS"}</DialogTitle>
               <p className="text-sm text-muted-foreground mt-1">
-                {format(new Date(supply.supply_date), "dd MMM yyyy")}
+                {format(new Date(supply.supply_date), "d MMM yyyy")}
               </p>
             </div>
             <div className="flex items-center gap-2">
@@ -96,15 +96,15 @@ export default function NJCViewDialog({ supply, open, onOpenChange, onEdit }: NJ
         {/* Invoice meta */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 bg-muted/40 rounded-lg p-4 text-sm">
           <div>
-            <p className="text-muted-foreground text-xs uppercase tracking-wide">Invoice Date</p>
-            <p className="font-medium mt-0.5">{format(new Date(supply.supply_date), "dd MMM yyyy")}</p>
+            <p className="text-muted-foreground text-xs uppercase tracking-wide">Invoice date</p>
+            <p className="font-medium mt-0.5">{format(new Date(supply.supply_date), "d MMM yyyy")}</p>
           </div>
           <div>
-            <p className="text-muted-foreground text-xs uppercase tracking-wide">Line Items</p>
+            <p className="text-muted-foreground text-xs uppercase tracking-wide">Line items</p>
             <p className="font-medium mt-0.5">{supply.items.length} item{supply.items.length !== 1 ? "s" : ""}</p>
           </div>
           <div>
-            <p className="text-muted-foreground text-xs uppercase tracking-wide">Service Charge</p>
+            <p className="text-muted-foreground text-xs uppercase tracking-wide">Service charge</p>
             <p className="font-medium mt-0.5">{scPct}%</p>
           </div>
           <div>
@@ -115,7 +115,7 @@ export default function NJCViewDialog({ supply, open, onOpenChange, onEdit }: NJ
 
         {/* Line items table */}
         <div>
-          <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide mb-2">Line Items</h3>
+          <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide mb-2">Line items</h3>
           {supply.items.length > 0 ? (
             <div className="border rounded-md overflow-auto">
               <Table>
@@ -123,7 +123,7 @@ export default function NJCViewDialog({ supply, open, onOpenChange, onEdit }: NJ
                   <TableRow className="bg-muted/30">
                     <TableHead className="w-[120px]">Date</TableHead>
                     <TableHead>Description</TableHead>
-                    <TableHead className="text-right w-[130px]">Per Head (₦)</TableHead>
+                    <TableHead className="text-right w-[130px]">Per head (₦)</TableHead>
                     <TableHead className="text-right w-[100px]">Persons</TableHead>
                     <TableHead className="text-right w-[130px]">Total (₦)</TableHead>
                   </TableRow>
@@ -131,7 +131,7 @@ export default function NJCViewDialog({ supply, open, onOpenChange, onEdit }: NJ
                 <TableBody>
                   {supply.items.map((item, idx) => (
                     <TableRow key={item.id ?? idx}>
-                      <TableCell className="text-sm">{format(new Date(item.item_date), "dd MMM yyyy")}</TableCell>
+                      <TableCell className="text-sm">{format(new Date(item.item_date), "d MMM yyyy")}</TableCell>
                       <TableCell className="font-medium">{item.description}</TableCell>
                       <TableCell className="text-right text-sm">{formatNairaCompact(item.per_head_price)}</TableCell>
                       <TableCell className="text-right text-sm">{item.number_of_persons.toLocaleString()}</TableCell>
@@ -154,7 +154,7 @@ export default function NJCViewDialog({ supply, open, onOpenChange, onEdit }: NJ
               <span className="font-medium">{formatNairaCompact(supply.subtotal ?? 0)}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-muted-foreground">Service Charge ({scPct}%)</span>
+              <span className="text-muted-foreground">Service charge ({scPct}%)</span>
               <span>{formatNairaCompact(sc)}</span>
             </div>
             <div className="flex justify-between">
@@ -163,7 +163,7 @@ export default function NJCViewDialog({ supply, open, onOpenChange, onEdit }: NJ
             </div>
             <Separator className="my-1" />
             <div className="flex justify-between font-bold text-base">
-              <span>Grand Total</span>
+              <span>Grand total</span>
               <span className="text-primary">{formatNairaCompact(supply.total_amount)}</span>
             </div>
           </div>

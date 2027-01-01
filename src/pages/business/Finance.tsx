@@ -1,4 +1,6 @@
 import { useState, useMemo } from "react";
+import { todayLagos } from '@/lib/dates';
+import { invoiceDueDate, summariseAgeing } from '@/lib/invoiceAgeing';
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { formatNairaCompact, formatNairaShort } from "@/lib/currency";
@@ -36,6 +38,7 @@ import { useChartMotion } from "@/hooks/useChartMotion";
 import { ChartInView } from "@/components/charts/ChartMotion";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TablePagination } from "@/components/ui/table-pagination";
+import { statusLabel } from '@/components/shell/ui';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -115,9 +118,10 @@ const agingBucket = (refDate: string) => {
   if (days <= 90) return "61–90 days";
   return "90+ days";
 };
-// Due date for AR aging: prefer the invoice's valid_until, else fall back to issue date.
-const dueDateOf = (inv: { valid_until?: string | null; issue_date: string }) =>
-  inv.valid_until || inv.issue_date;
+// Ageing runs from the invoice's due date, the same rule as Invoices and Home
+// (src/lib/invoiceAgeing.ts). It used to run from "valid until", which is how
+// long a quotation stands, not when payment is due.
+const dueDateOf = (inv: any) => invoiceDueDate(inv);
 const agingColor: Record<string, string> = {
   "0–30 days":  "bg-green-100 text-green-700 border-green-200",
   "31–60 days": "bg-amber-100 text-amber-700 border-amber-200",
@@ -177,16 +181,16 @@ function LedgerEntryDialog({ entry, onClose }: { entry: LedgerRow | null; onClos
         <DialogHeader>
           <DialogTitle>{entry?.description ?? "Ledger entry"}</DialogTitle>
           <DialogDescription>
-            {entry && `${entry.entry_type === "payment_received" ? "Payment" : "Revenue"} · ${format(parseISO(entry.entry_date), "dd MMM yyyy")}`}
+            {entry && `${entry.entry_type === "payment_received" ? "Payment" : "Revenue"} · ${format(parseISO(entry.entry_date), "d MMM yyyy")}`}
           </DialogDescription>
         </DialogHeader>
 
         {/* Ledger entry summary (always available) */}
         <div className="rounded-lg border p-3">
           <Row label="Amount" value={entry ? formatNairaCompact(Number(entry.amount)) : "—"} />
-          <Row label="Source" value={<span className="capitalize">{entry?.source_type ?? "—"}</span>} />
+          <Row label="Source" value={statusLabel(entry?.source_type)} />
           <Row label="Reference" value={entry?.reference_number ?? "—"} />
-          <Row label="Cost Centre" value={entry?.cost_center ?? "—"} />
+          <Row label="Cost centre" value={entry?.cost_center ?? "—"} />
         </div>
 
         {/* Linked source record */}
@@ -196,11 +200,11 @@ function LedgerEntryDialog({ entry, onClose }: { entry: LedgerRow | null; onClos
           <div className="rounded-lg border p-3">
             <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">Sale record</p>
             <Row label="Sale #" value={(source as any).sale_number} />
-            <Row label="Type" value={<span className="capitalize">{(source as any).sale_type ?? "daily"}</span>} />
+            <Row label="Type" value={statusLabel((source as any).sale_type ?? "daily")} />
             <Row label="Customer" value={(source as any).customer_name ?? "—"} />
-            <Row label="Date" value={format(parseISO((source as any).sale_date), "dd MMM yyyy")} />
+            <Row label="Date" value={format(parseISO((source as any).sale_date), "d MMM yyyy")} />
             <Row label="Total" value={formatNairaCompact(Number((source as any).total_amount))} />
-            <Row label="Status" value={<span className="capitalize">{(source as any).status}</span>} />
+            <Row label="Status" value={statusLabel((source as any).status)} />
             {(source as any).notes && (
               <p className="text-xs text-muted-foreground mt-2">{(source as any).notes}</p>
             )}
@@ -209,12 +213,12 @@ function LedgerEntryDialog({ entry, onClose }: { entry: LedgerRow | null; onClos
           <div className="rounded-lg border p-3">
             <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">Invoice record</p>
             <Row label="Invoice #" value={(source as any).invoice_number ?? (source as any).quotation_number} />
-            <Row label="Type" value={<span className="capitalize">{((source as any).invoice_type ?? "").replace("_", " ")}</span>} />
+            <Row label="Type" value={statusLabel((source as any).invoice_type)} />
             <Row label="Customer" value={(source as any).customer_name ?? "—"} />
-            <Row label="Issued" value={format(parseISO((source as any).issue_date), "dd MMM yyyy")} />
+            <Row label="Issued" value={format(parseISO((source as any).issue_date), "d MMM yyyy")} />
             <Row label="Billed" value={formatNairaCompact(Number((source as any).total_amount))} />
             <Row label="Paid" value={formatNairaCompact(Number((source as any).amount_paid ?? 0))} />
-            <Row label="Status" value={<span className="capitalize">{(source as any).payment_status}</span>} />
+            <Row label="Status" value={statusLabel((source as any).payment_status)} />
           </div>
         ) : (
           <p className="text-sm text-muted-foreground text-center py-4">
@@ -301,7 +305,7 @@ export default function Finance() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("invoices")
-        .select("id, invoice_number, quotation_number, customer_name, invoice_type, total_amount, amount_paid, payment_status, issue_date, valid_until")
+        .select("*")
         .eq("status", "invoice")
         .in("payment_status", ["unpaid", "partial"])
         .order("issue_date", { ascending: true });
@@ -429,9 +433,11 @@ export default function Finance() {
       .reduce((s, inv) => s + (Number(inv.total_amount) - Number(inv.amount_paid)), 0);
     const salesOutstanding = salesReceivables.reduce((s, r) => s + r.outstanding, 0);
     const totalOutstanding = invoiceOutstanding + salesOutstanding;
-    const overdueCount =
-      outstandingInvoices.filter(inv => differenceInDays(new Date(), parseISO(dueDateOf(inv))) > 30).length +
-      salesReceivables.filter(r => differenceInDays(new Date(), parseISO(r.date)) > 30).length;
+    // Overdue means one thing everywhere: an invoice past its due date with a
+    // balance still owed. (Unpaid sales carry no due date, so they are owed
+    // but never counted as overdue.)
+    const overdueCount = receivables.data?.overdue?.count
+      ?? summariseAgeing(outstandingInvoices as any[], todayLagos()).overdueCount;
     const receivableCount = outstandingInvoices.length + salesReceivables.length;
 
     // Budget utilization — scoped to the SELECTED period and its active budgets only.
@@ -453,7 +459,7 @@ export default function Finance() {
       totalOutstanding, overdueCount, receivableCount, salesOutstanding,
       totalBudgeted, totalSpent, budgetPct, activeBudgetCount: activeBudgets.length,
     };
-  }, [received.rows, periodExpenses, outstandingInvoices, salesReceivables, allBudgets, periodStart, periodEnd, gl.rows]);
+  }, [received.rows, periodExpenses, outstandingInvoices, salesReceivables, allBudgets, periodStart, periodEnd, gl.rows, receivables.data]);
 
   // ── 6-month Chart Data ───────────────────────────────────────────────────────
 
@@ -570,21 +576,21 @@ export default function Finance() {
           the page, so only the period picker stays. */}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="max-lg:hidden">
-          <h1 className="text-2xl font-bold tracking-tight">Finance Overview</h1>
+          <h1 className="text-2xl font-bold tracking-tight">Finance overview</h1>
           <p className="text-sm text-muted-foreground mt-0.5">
             Unified view of revenue, cash, expenses, budgets and receivables
           </p>
         </div>
         <div className="flex items-center gap-1 rounded-lg border bg-muted/30 p-1">
-          <Button variant="ghost" size="icon" className="h-9 w-9 md:h-7 md:w-7" onClick={prevPeriod}>
-            <ChevronLeft className="h-4 w-4" />
+          <Button variant="ghost" size="icon" className="h-9 w-9 md:h-7 md:w-7" onClick={prevPeriod} aria-label="Previous month">
+            <ChevronLeft className="h-4 w-4" aria-hidden="true" />
           </Button>
           <span className="px-3 text-sm font-medium min-w-32 text-center">{periodLabel}</span>
           <Button
-            variant="ghost" size="icon" className="h-9 w-9 md:h-7 md:w-7" onClick={nextPeriod}
+            variant="ghost" size="icon" className="h-9 w-9 md:h-7 md:w-7" onClick={nextPeriod} aria-label="Next month"
             disabled={format(subMonths(periodDate, -1), "yyyy-MM") > format(today, "yyyy-MM")}
           >
-            <ChevronRight className="h-4 w-4" />
+            <ChevronRight className="h-4 w-4" aria-hidden="true" />
           </Button>
         </div>
       </div>
@@ -597,7 +603,7 @@ export default function Finance() {
       ]}>
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
         <KpiCard
-          title="Gross Revenue"
+          title="Gross revenue"
           value={formatNairaCompact(kpi.totalRevenue)}
           sub={`Inv ${formatNairaShort(kpi.invoiceRevenue)} · Sales ${formatNairaShort(kpi.salesRevenue)}`}
           icon={TrendingUp}
@@ -605,7 +611,7 @@ export default function Finance() {
           trend="up"
         />
         <KpiCard
-          title="Cash Collected"
+          title="Cash collected"
           value={formatNairaCompact(kpi.totalCash)}
           sub={`Inv ${formatNairaShort(kpi.cashFromInvoices)} · Sales ${formatNairaShort(kpi.cashFromSales)}`}
           icon={Banknote}
@@ -613,7 +619,7 @@ export default function Finance() {
           trend="up"
         />
         <KpiCard
-          title="Total Costs"
+          title="Total costs"
           value={formatNairaCompact(kpi.totalExpenses)}
           sub={`Expenses ${formatNairaShort(kpi.expenseTotal)} · Payroll ${formatNairaShort(kpi.payrollCost)}`}
           icon={TrendingDown}
@@ -621,7 +627,7 @@ export default function Finance() {
           trend="down"
         />
         <KpiCard
-          title="Net Profit"
+          title="Net profit"
           value={formatNairaCompact(kpi.netProfit)}
           sub={kpi.totalRevenue > 0 ? `${kpi.margin.toFixed(1)}% margin · incl. payroll` : "No revenue yet"}
           icon={kpi.netProfit >= 0 ? DollarSign : AlertCircle}
@@ -638,7 +644,7 @@ export default function Finance() {
           trend={kpi.overdueCount > 0 ? "down" : "neutral"}
         />
         <KpiCard
-          title="Budget Used"
+          title="Budget used"
           value={kpi.activeBudgetCount > 0 ? `${kpi.budgetPct.toFixed(0)}%` : "—"}
           sub={kpi.activeBudgetCount > 0
             ? `${formatNairaShort(kpi.totalSpent)} of ${formatNairaShort(kpi.totalBudgeted)} this period`
@@ -665,7 +671,7 @@ export default function Finance() {
             )}
           </TabsTrigger>
           <TabsTrigger value="expenses">
-            <Receipt className="h-3.5 w-3.5 mr-1.5" />Expenses & Budgets
+            <Receipt className="h-3.5 w-3.5 mr-1.5" />Expenses & budgets
           </TabsTrigger>
           <TabsTrigger value="receivables">
             <FileText className="h-3.5 w-3.5 mr-1.5" />Receivables
@@ -676,7 +682,7 @@ export default function Finance() {
             )}
           </TabsTrigger>
           <TabsTrigger value="feed">
-            <BookOpen className="h-3.5 w-3.5 mr-1.5" />Finance Feed
+            <BookOpen className="h-3.5 w-3.5 mr-1.5" />Finance feed
           </TabsTrigger>
         </TabsList>
 
@@ -686,7 +692,7 @@ export default function Finance() {
           {/* 6-month chart */}
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Revenue vs Expenses — Last 6 Months</CardTitle>
+              <CardTitle className="text-base">Revenue vs expenses — Last 6 months</CardTitle>
               <CardDescription>Monthly revenue (invoices + sales) against total expenses</CardDescription>
             </CardHeader>
             <CardContent>
@@ -711,7 +717,7 @@ export default function Finance() {
             <Card>
               <CardHeader className="pb-3">
                 <CardTitle className="text-sm flex items-center gap-2">
-                  <TrendingUp className="h-4 w-4 text-green-600" />Revenue Split — {periodLabel}
+                  <TrendingUp className="h-4 w-4 text-green-600" />Revenue split — {periodLabel}
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-2 text-sm">
@@ -744,19 +750,19 @@ export default function Finance() {
             <Card>
               <CardHeader className="pb-3">
                 <CardTitle className="text-sm flex items-center gap-2">
-                  <Banknote className="h-4 w-4 text-blue-600" />Cash Collected — {periodLabel}
+                  <Banknote className="h-4 w-4 text-blue-600" />Cash collected — {periodLabel}
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-2 text-sm">
                 <div className="flex justify-between">
                   <span className="text-muted-foreground flex items-center gap-1.5">
-                    <ShoppingCart className="h-3.5 w-3.5" />From Sales ({kpi.salesReceiptCount} payment{kpi.salesReceiptCount === 1 ? "" : "s"})
+                    <ShoppingCart className="h-3.5 w-3.5" />From sales ({kpi.salesReceiptCount} payment{kpi.salesReceiptCount === 1 ? "" : "s"})
                   </span>
                   <span className="font-semibold">{formatNairaCompact(kpi.cashFromSales)}</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-muted-foreground flex items-center gap-1.5">
-                    <FileText className="h-3.5 w-3.5" />From Invoices
+                    <FileText className="h-3.5 w-3.5" />From invoices
                   </span>
                   <span className="font-semibold">{formatNairaCompact(kpi.cashFromInvoices)}</span>
                 </div>
@@ -771,7 +777,7 @@ export default function Finance() {
             <Card>
               <CardHeader className="pb-3">
                 <CardTitle className="text-sm flex items-center gap-2">
-                  <AlertCircle className="h-4 w-4 text-amber-600" />Receivables Aging
+                  <AlertCircle className="h-4 w-4 text-amber-600" />Receivables aging
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-2 text-sm">
@@ -794,7 +800,7 @@ export default function Finance() {
           {/* Expense categories */}
           <Card>
             <CardHeader className="pb-3">
-              <CardTitle className="text-sm">Top Expense Categories — {periodLabel}</CardTitle>
+              <CardTitle className="text-sm">Top expense categories — {periodLabel}</CardTitle>
               <CardDescription>
                 {periodExpenses.length} approved expense record{periodExpenses.length === 1 ? "" : "s"}, plus payroll and commission, totalling {formatNairaCompact(expenseBreakdownTotal)}
                 {Math.abs(expenseBreakdownTotal - kpi.totalExpenses) >= 1 && (
@@ -834,8 +840,8 @@ export default function Finance() {
               {paymentsByMethod.map(([method, total]) => (
                 <Card key={method}>
                   <CardContent className="pt-4 pb-3">
-                    <Badge className={`text-xs capitalize mb-2 ${payMethodColor[method] ?? "bg-muted text-muted-foreground"}`}>
-                      {method}
+                    <Badge className={`text-xs mb-2 ${payMethodColor[method] ?? "bg-muted text-muted-foreground"}`}>
+                      {statusLabel(method)}
                     </Badge>
                     <p className="text-lg font-bold">{formatNairaCompact(total)}</p>
                     <p className="text-xs text-muted-foreground">
@@ -849,7 +855,7 @@ export default function Finance() {
 
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">All Payments — {periodLabel}</CardTitle>
+              <CardTitle className="text-base">All payments — {periodLabel}</CardTitle>
               <CardDescription>
                 {received.rows.length} payment{received.rows.length !== 1 ? "s" : ""} · Total: {formatNairaCompact(kpi.totalCash)} ·
                 sale payments, invoice payments and takings paid on the spot
@@ -880,7 +886,7 @@ export default function Finance() {
                       {received.rows.map(p => (
                         <TableRow key={`${p.kind}-${p.id}`}>
                           <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
-                            {p.received_on ? format(parseISO(p.received_on), "dd MMM yyyy") : "—"}
+                            {p.received_on ? format(parseISO(p.received_on), "d MMM yyyy") : "—"}
                           </TableCell>
                           <TableCell className="font-medium max-w-24 truncate">{p.customer ?? "—"}</TableCell>
                           <TableCell className="font-mono text-xs">{p.document ?? "—"}</TableCell>
@@ -890,8 +896,8 @@ export default function Finance() {
                             </span>
                           </TableCell>
                           <TableCell>
-                            <Badge className={`text-xs capitalize ${payMethodColor[p.method] ?? "bg-muted text-muted-foreground"}`}>
-                              {p.method.replace(/_/g, " ")}
+                            <Badge className={`text-xs ${payMethodColor[p.method] ?? "bg-muted text-muted-foreground"}`}>
+                              {statusLabel(p.method)}
                             </Badge>
                           </TableCell>
                           <TableCell className="font-mono text-xs text-muted-foreground">{p.reference ?? "—"}</TableCell>
@@ -913,7 +919,7 @@ export default function Finance() {
           <Card>
             <CardHeader>
               <CardTitle className="text-base flex items-center gap-2">
-                <Target className="h-4 w-4" />Budget Utilization
+                <Target className="h-4 w-4" />Budget utilization
               </CardTitle>
               <CardDescription>
                 {allBudgets.length} budget{allBudgets.length !== 1 ? "s" : ""} · lifetime{" "}
@@ -932,7 +938,7 @@ export default function Finance() {
                         <div className="flex items-center gap-2">
                           <Wallet className="h-3.5 w-3.5 text-muted-foreground" />
                           <span className="font-medium">{b.title}</span>
-                          <Badge variant="outline" className="text-[10px] px-1.5 py-0 capitalize">{b.type}</Badge>
+                          <Badge variant="outline" className="text-[10px] px-1.5 py-0">{statusLabel(b.type)}</Badge>
                         </div>
                         <span className="text-xs text-muted-foreground">
                           {formatNairaCompact(b.spent)} / {formatNairaCompact(Number(b.total_budget))}
@@ -959,7 +965,7 @@ export default function Finance() {
           <Card>
             <CardHeader>
               <CardTitle className="text-base flex items-center gap-2">
-                <Receipt className="h-4 w-4" />Expense Records — {periodLabel}
+                <Receipt className="h-4 w-4" />Expense records — {periodLabel}
               </CardTitle>
               <CardDescription>
                 {periodExpenses.length} expense{periodExpenses.length !== 1 ? "s" : ""} · Total: {formatNairaCompact(kpi.totalExpenses)}
@@ -976,8 +982,8 @@ export default function Finance() {
                         <TableHead>Date</TableHead>
                         <TableHead>Description</TableHead>
                         <TableHead>Category</TableHead>
-                        <TableHead className="hidden md:table-cell">Account Type</TableHead>
-                        <TableHead className="hidden lg:table-cell">Cost Centre</TableHead>
+                        <TableHead className="hidden md:table-cell">Account type</TableHead>
+                        <TableHead className="hidden lg:table-cell">Cost centre</TableHead>
                         <TableHead className="text-right">Amount</TableHead>
                       </TableRow>
                     </TableHeader>
@@ -985,7 +991,7 @@ export default function Finance() {
                       {periodExpenses.map(e => (
                         <TableRow key={e.id}>
                           <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
-                            {format(parseISO(e.date), "dd MMM yyyy")}
+                            {format(parseISO(e.date), "d MMM yyyy")}
                           </TableCell>
                           <TableCell className="max-w-40 truncate text-sm">{e.description}</TableCell>
                           <TableCell>
@@ -1014,9 +1020,9 @@ export default function Finance() {
         <TabsContent value="receivables" className="mt-4">
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Accounts Receivable</CardTitle>
+              <CardTitle className="text-base">Accounts receivable</CardTitle>
               <CardDescription>
-                {kpi.receivableCount} outstanding item{kpi.receivableCount !== 1 ? "s" : ""} · Total owed: {formatNairaCompact(kpi.totalOutstanding)}
+                {kpi.receivableCount} outstanding item{kpi.receivableCount !== 1 ? "s" : ""} · Total owed: {formatNairaCompact(receivables.data?.total ?? kpi.totalOutstanding)}
                 {kpi.salesOutstanding > 0 && ` (incl. ${formatNairaCompact(kpi.salesOutstanding)} from unpaid sales)`}
               </CardDescription>
             </CardHeader>
@@ -1057,7 +1063,7 @@ export default function Finance() {
                               </div>
                             </TableCell>
                             <TableCell className="hidden md:table-cell text-xs text-muted-foreground">
-                              {format(parseISO(inv.issue_date), "dd MMM yyyy")}
+                              {format(parseISO(inv.issue_date), "d MMM yyyy")}
                             </TableCell>
                             <TableCell className="text-sm">{formatNairaCompact(Number(inv.total_amount))}</TableCell>
                             <TableCell className="text-sm text-green-700">
@@ -1084,7 +1090,7 @@ export default function Finance() {
                               </div>
                             </TableCell>
                             <TableCell className="hidden md:table-cell text-xs text-muted-foreground">
-                              {format(parseISO(r.date), "dd MMM yyyy")}
+                              {format(parseISO(r.date), "d MMM yyyy")}
                             </TableCell>
                             <TableCell className="text-sm">{formatNairaCompact(r.total)}</TableCell>
                             <TableCell className="text-sm text-green-700">
@@ -1109,7 +1115,7 @@ export default function Finance() {
         <TabsContent value="feed" className="mt-4">
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Finance Ledger — {periodLabel}</CardTitle>
+              <CardTitle className="text-base">Finance ledger — {periodLabel}</CardTitle>
               <CardDescription>
                 Append-only audit trail of all recognised revenue and payment receipts for this period
               </CardDescription>
@@ -1129,7 +1135,7 @@ export default function Finance() {
                         <TableHead>Source</TableHead>
                         <TableHead>Description</TableHead>
                         <TableHead className="hidden md:table-cell">Ref</TableHead>
-                        <TableHead className="hidden lg:table-cell">Cost Centre</TableHead>
+                        <TableHead className="hidden lg:table-cell">Cost centre</TableHead>
                         <TableHead className="text-right">Amount</TableHead>
                       </TableRow>
                     </TableHeader>
@@ -1141,14 +1147,14 @@ export default function Finance() {
                           onClick={() => setSelectedEntry(entry)}
                         >
                           <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
-                            {format(parseISO(entry.entry_date), "dd MMM yyyy")}
+                            {format(parseISO(entry.entry_date), "d MMM yyyy")}
                           </TableCell>
                           <TableCell>
                             <Badge variant="outline" className={`text-xs ${entry.entry_type === "payment_received" ? "bg-blue-100 text-blue-700" : "bg-green-100 text-green-700"}`}>
                               {entry.entry_type === "payment_received" ? "Payment" : "Revenue"}
                             </Badge>
                           </TableCell>
-                          <TableCell className="text-xs text-muted-foreground capitalize">{entry.source_type}</TableCell>
+                          <TableCell className="text-xs text-muted-foreground">{statusLabel(entry.source_type)}</TableCell>
                           <TableCell className="max-w-48 truncate text-sm">{entry.description}</TableCell>
                           <TableCell className="hidden md:table-cell font-mono text-xs text-muted-foreground">
                             {entry.reference_number ?? "—"}

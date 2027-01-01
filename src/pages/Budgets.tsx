@@ -7,7 +7,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
-import { Plus, Edit, Trash2, DollarSign, Eye, Search, X } from 'lucide-react';
+import { Plus, Edit, Trash2, DollarSign, Search, X } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { useToast } from '@/hooks/use-toast';
@@ -306,12 +306,12 @@ const Budgets = () => {
           <DialogTrigger asChild>
             <Button onClick={() => { resetForm(); setEditingBudget(null); }}>
               <Plus className="h-4 w-4 mr-2" />
-              Create Budget
+              Create budget
             </Button>
           </DialogTrigger>
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>{editingBudget ? 'Edit Budget' : 'Create New Budget'}</DialogTitle>
+              <DialogTitle>{editingBudget ? 'Edit budget' : 'Create new budget'}</DialogTitle>
               <DialogDescription>
                 Set up a budget to track your spending against your financial goals.
               </DialogDescription>
@@ -319,7 +319,7 @@ const Budgets = () => {
             
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="space-y-2">
-                <Label htmlFor="title">Budget Title</Label>
+                <Label htmlFor="title">Budget title</Label>
                 <Input
                   id="title"
                   placeholder="e.g., Monthly Expenses"
@@ -330,7 +330,7 @@ const Budgets = () => {
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="details">Budget Details</Label>
+                <Label htmlFor="details">Budget details</Label>
                 <Textarea
                   id="details"
                   placeholder="Describe what this budget covers..."
@@ -341,7 +341,7 @@ const Budgets = () => {
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="totalBudget">Total Budget (₦)</Label>
+                <Label htmlFor="totalBudget">Total budget (₦)</Label>
                 <Input
                   id="totalBudget"
                   type="number"
@@ -355,7 +355,7 @@ const Budgets = () => {
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="type">Budget Type</Label>
+                <Label htmlFor="type">Budget type</Label>
                 <Select
                   value={formData.type}
                   onValueChange={(value) => setFormData(prev => ({ ...prev, type: value }))}
@@ -375,7 +375,7 @@ const Budgets = () => {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label htmlFor="startDate">Start Date</Label>
+                  <Label htmlFor="startDate">Start date</Label>
                   <Input
                     id="startDate"
                     type="date"
@@ -386,7 +386,7 @@ const Budgets = () => {
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="endDate">End Date</Label>
+                  <Label htmlFor="endDate">End date</Label>
                   <Input
                     id="endDate"
                     type="date"
@@ -402,7 +402,7 @@ const Budgets = () => {
                   Cancel
                 </Button>
                 <Button type="submit" className="flex-1">
-                  {editingBudget ? 'Update Budget' : 'Create Budget'}
+                  {editingBudget ? 'Update budget' : 'Create budget'}
                 </Button>
               </div>
             </form>
@@ -424,11 +424,11 @@ const Budgets = () => {
               label: 'Type',
               node: (
                 <Select value={filterType} onValueChange={setFilterType}>
-                  <SelectTrigger className="w-36 h-9" aria-label="Type">
+                  <SelectTrigger className="w-36 h-10 md:h-9" aria-label="Type">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="all">All Types</SelectItem>
+                    <SelectItem value="all">All types</SelectItem>
                     {budgetTypes.map(t => (
                       <SelectItem key={t} value={t}>{t.charAt(0).toUpperCase() + t.slice(1)}</SelectItem>
                     ))}
@@ -456,20 +456,21 @@ const Budgets = () => {
                 <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
                 <Input
                   placeholder="Search budgets..."
+                  aria-label="Search budgets"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="pl-8 h-9"
+                  className="pl-8 h-10 md:h-9"
                 />
               </div>
             </div>
             <div className="space-y-1">
               <Label className="text-xs text-muted-foreground">Type</Label>
               <Select value={filterType} onValueChange={setFilterType}>
-                <SelectTrigger className="w-36 h-9">
+                <SelectTrigger className="w-36 h-10 md:h-9">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">All Types</SelectItem>
+                  <SelectItem value="all">All types</SelectItem>
                   {budgetTypes.map(t => (
                     <SelectItem key={t} value={t}>{t.charAt(0).toUpperCase() + t.slice(1)}</SelectItem>
                   ))}
@@ -477,7 +478,7 @@ const Budgets = () => {
               </Select>
             </div>
             {hasActiveBudgetFilters && (
-              <Button variant="ghost" size="sm" onClick={clearBudgetFilters} className="h-9">
+              <Button variant="ghost" size="sm" onClick={clearBudgetFilters} className="h-10 md:h-9">
                 <X className="h-3.5 w-3.5 mr-1" />
                 Clear
               </Button>
@@ -498,14 +499,14 @@ const Budgets = () => {
                 </p>
                 <Button onClick={() => setIsDialogOpen(true)}>
                   <Plus className="h-4 w-4 mr-2" />
-                  Create Your First Budget
+                  Create your first budget
                 </Button>
               </>
             ) : (
               <>
                 <h3 className="text-lg font-semibold mb-2">No budgets match your filters</h3>
                 <Button variant="outline" onClick={clearBudgetFilters}>
-                  Clear Filters
+                  Clear filters
                 </Button>
               </>
             )}
@@ -558,7 +559,7 @@ const Budgets = () => {
                 <CardContent className="space-y-3">
                   <div className="text-center">
                     <p className="text-2xl font-bold text-foreground">{formatCurrency(budget.total_budget)}</p>
-                    <p className="text-xs text-muted-foreground">Total Budget</p>
+                    <p className="text-xs text-muted-foreground">Total budget</p>
                   </div>
 
                   <Progress 
@@ -579,10 +580,6 @@ const Budgets = () => {
                     {formatDate(budget.start_date)} - {formatDate(budget.end_date)}
                   </p>
 
-                  <div className="flex items-center justify-center gap-1 text-xs text-muted-foreground pt-2 border-t border-border">
-                    <Eye className="h-3 w-3" />
-                    <span>Click to view details</span>
-                  </div>
                 </CardContent>
               </Card>
             );
@@ -609,11 +606,11 @@ const Budgets = () => {
                 {/* Budget vs Spent Summary */}
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 p-4 bg-muted/50 rounded-lg">
                   <div className="text-center">
-                    <p className="text-xs text-muted-foreground uppercase tracking-wide">Initial Budget</p>
+                    <p className="text-xs text-muted-foreground uppercase tracking-wide">Initial budget</p>
                     <p className="text-2xl font-bold text-foreground">{formatCurrency(selectedBudget.total_budget)}</p>
                   </div>
                   <div className="text-center border-x border-border">
-                    <p className="text-xs text-muted-foreground uppercase tracking-wide">Total Spent</p>
+                    <p className="text-xs text-muted-foreground uppercase tracking-wide">Total spent</p>
                     <p className={`text-2xl font-bold ${selectedBudget.totalSpent > selectedBudget.total_budget ? 'text-destructive' : 'text-primary'}`}>
                       {formatCurrency(selectedBudget.totalSpent)}
                     </p>
@@ -629,7 +626,7 @@ const Budgets = () => {
                 {/* Progress Bar */}
                 <div className="space-y-2">
                   <div className="flex justify-between text-sm">
-                    <span className="text-muted-foreground">Budget Usage</span>
+                    <span className="text-muted-foreground">Budget usage</span>
                     <span className={`font-medium ${selectedBudget.totalSpent > selectedBudget.total_budget ? 'text-destructive' : ''}`}>
                       {getSpentPercentage(selectedBudget.totalSpent, selectedBudget.total_budget).toFixed(1)}%
                     </span>
@@ -642,13 +639,13 @@ const Budgets = () => {
 
                 {/* Expenses by Category Comparison */}
                 <div className="space-y-3">
-                  <h3 className="font-semibold text-foreground">Expenses by Category</h3>
+                  <h3 className="font-semibold text-foreground">Expenses by category</h3>
                   <Table stack>
                     <TableHeader>
                       <TableRow>
                         <TableHead>Category</TableHead>
                         <TableHead className="text-right">Items</TableHead>
-                        <TableHead className="text-right">Amount Spent</TableHead>
+                        <TableHead className="text-right">Amount spent</TableHead>
                         <TableHead className="text-right">% of Total</TableHead>
                       </TableRow>
                     </TableHeader>
@@ -682,7 +679,7 @@ const Budgets = () => {
 
                 {/* All Expenses List */}
                 <div className="space-y-3">
-                  <h3 className="font-semibold text-foreground">All Expenses ({selectedBudget.expenses.length})</h3>
+                  <h3 className="font-semibold text-foreground">All expenses ({selectedBudget.expenses.length})</h3>
                   {selectedBudget.expenses.length > 0 ? (
                     <div className="max-h-64 overflow-y-auto border rounded-lg">
                       <Table stack>

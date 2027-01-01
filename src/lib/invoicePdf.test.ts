@@ -82,7 +82,7 @@ describe('layoutInvoicePdf', () => {
     const t = allText(l.pages);
     for (const want of [
       'INVOICE', 'No. DSI-2026-12-0007', 'Quotation ref: QUO-2026-12-0011', 'Sizzling Spices', 'TIN: 12345678-0001',
-      'Obi Foods Ltd', 'TIN: 87654321-0001', '01 Dec 2026', '15 Dec 2026', '14 days', 'Item 1', 'Item 2',
+      'Obi Foods Ltd', 'TIN: 87654321-0001', '1 Dec 2026', '15 Dec 2026', '14 days', 'Item 1', 'Item 2',
       'VAT (7.5%)', '450.00', 'Total (NGN)', '6,450.00', 'Amount paid', '-2,000.00', 'Balance due', '4,450.00',
       'Zenith Bank', '1015041015', 'Leave at the gate.', 'VAT SUMMARY (NGN)', 'Page 1 of 1',
     ]) expect(t, want).toContain(want);

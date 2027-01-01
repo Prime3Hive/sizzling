@@ -24,6 +24,7 @@ import { ControlAccountChecks } from "@/components/finance/ControlAccountChecks"
 import { CashUp } from "@/components/finance/CashUp";
 import { PeriodLockCard } from "@/components/finance/PeriodLockCard";
 import { useRoles } from "@/hooks/useRoles";
+import { statusLabel } from '@/components/shell/ui';
 
 interface Account {
   id: string; code: string; name: string;
@@ -52,6 +53,96 @@ const REMITTANCE_ACCOUNTS: { code: string; agency: string; deadline: string }[] 
   { code: "2320", agency: "Federal Mortgage Bank (NHF)", deadline: "Monthly" },
   { code: "2340", agency: "Per agreement (other deductions)", deadline: "—" },
 ];
+
+// ── Ledger totals per account ────────────────────────────────────────────────
+// The statements need one debit and one credit figure per account for a date
+// range. The database adds them up (fn_account_totals); this page used to
+// download every journal line and add them in the browser, which took longer
+// with every posting.
+
+interface AccountTotal { account_id: string; debit: number; credit: number; line_count: number; moved: boolean }
+type Aggregate = {
+  byAccount: Record<string, { account: any; debit: number; credit: number; moved: boolean }>;
+  orphans: { lines: number; debit: number; credit: number };
+};
+
+const LINE_COLUMNS = "id, entry_id, account_id, debit, credit, description, reconciled_at, journal_entries!inner(entry_date, memo, source_type, is_reversed, reversal_of_id), chart_of_accounts(code, name, type, normal_balance)";
+const withMeta = (r: any): LineWithMeta => ({
+  ...r, entry_date: r.journal_entries?.entry_date, memo: r.journal_entries?.memo, source_type: r.journal_entries?.source_type,
+  // An entry and its reversal are a cancelled pair (nil together).
+  cancelled: !!(r.journal_entries?.is_reversed || r.journal_entries?.reversal_of_id),
+});
+
+/** Every posted line, by page. Only used where the database function is not installed yet. */
+const downloadAllLines = () => fetchAll<any>((from, to) => (supabase as any)
+  .from("journal_lines").select(LINE_COLUMNS).order("id", { ascending: true }).range(from, to))
+  .then((rows) => rows.map(withMeta));
+
+/**
+ * The rules fn_account_totals applies, for the fallback. `from` null means
+ * balances as at `to`: every line counts, and a reversed entry cancels itself.
+ * With `from`, it is activity in a period: the year-end closing entry is left
+ * out, and so is a cancelled pair, whose halves can fall in different months.
+ */
+function totalsFromLines(lines: LineWithMeta[], from: string | null, to: string): AccountTotal[] {
+  const out = new Map<string, AccountTotal>();
+  for (const l of lines) {
+    if (!l.entry_date || l.entry_date > to) continue;
+    if (from && (l.entry_date < from || (l as any).source_type === "year_close" || (l as any).cancelled)) continue;
+    const debit = Number(l.debit) || 0, credit = Number(l.credit) || 0;
+    const t = out.get(l.account_id) ?? { account_id: l.account_id, debit: 0, credit: 0, line_count: 0, moved: false };
+    t.debit += debit; t.credit += credit; t.line_count += 1;
+    if (debit > 0 || credit > 0) t.moved = true;
+    out.set(l.account_id, t);
+  }
+  return [...out.values()];
+}
+
+/**
+ * Totals laid over the chart of accounts, so every account is represented. An
+ * account that was posted to but nets to nil still carries movement and must
+ * still appear: Accounts Payable is the case that matters, since every goods
+ * receipt credits it and every supplier payment debits it.
+ *
+ * A total whose account no longer resolves is counted as an orphan, not
+ * dropped: dropping it would quietly unbalance the statements.
+ */
+function layOverAccounts(totals: AccountTotal[], accounts: Account[]): Aggregate {
+  const byAccount: Aggregate["byAccount"] = {};
+  for (const a of accounts) byAccount[a.id] = { account: a, debit: 0, credit: 0, moved: false };
+  const orphans = { lines: 0, debit: 0, credit: 0 };
+  for (const t of totals) {
+    const slot = byAccount[t.account_id];
+    if (!slot) { orphans.lines += t.line_count; orphans.debit += t.debit; orphans.credit += t.credit; continue; }
+    slot.debit += t.debit; slot.credit += t.credit;
+    if (t.moved) slot.moved = true;
+  }
+  return { byAccount, orphans };
+}
+
+function useAccountTotals(from: string | null, to: string) {
+  const qc = useQueryClient();
+  return useQuery<AccountTotal[]>({
+    // Under "journal-all-lines" so every existing invalidation still refreshes it.
+    queryKey: ["journal-all-lines", "totals", from, to],
+    enabled: !!to,
+    placeholderData: (previous) => previous,
+    queryFn: async () => {
+      const { data, error } = await (supabase as any).rpc("fn_account_totals", { p_from: from, p_to: to });
+      if (!error) {
+        return ((data ?? []) as any[]).map((r) => ({
+          account_id: r.account_id, debit: Number(r.debit) || 0, credit: Number(r.credit) || 0,
+          line_count: Number(r.line_count) || 0, moved: !!r.moved,
+        }));
+      }
+      // PGRST202: the function is not installed (migration 20270102100000).
+      // Anything else must fail loudly: a partial ledger is worse than none.
+      if (error.code !== "PGRST202") throw error;
+      const lines = await qc.fetchQuery({ queryKey: ["journal-all-lines", "download"], queryFn: downloadAllLines, staleTime: 60_000 });
+      return totalsFromLines(lines, from, to);
+    },
+  });
+}
 
 export default function Accounting() {
   const { user } = useAuth();
@@ -86,37 +177,14 @@ export default function Accounting() {
     },
   });
 
-  // All posted lines (with account + date) — the three statements derive from this.
-  //
-  // Fetched by page until the ledger is exhausted. This previously asked for
-  // .limit(10000) in a single call, which is not a safety net but a silent
-  // truncation: PostgREST returns the first N rows and reports no error, so
-  // once the ledger passed N lines the statements were computed from an
-  // arbitrary subset of the journal. Debits and credits balance over the whole
-  // ledger, never over a slice of it, so the trial balance drifted further out
-  // of balance with every entry posted. A partial ledger must fail loudly
-  // rather than render a plausible wrong number.
-  const { data: allLines = [], isLoading: tbLoading } = useQuery<LineWithMeta[]>({
-    queryKey: ["journal-all-lines"],
-    queryFn: async () => {
-      const PAGE = 1000;
-      const out: any[] = [];
-      for (let from = 0; ; from += PAGE) {
-        const { data, error } = await (supabase as any)
-          .from("journal_lines")
-          .select("id, entry_id, account_id, debit, credit, description, reconciled_at, journal_entries!inner(entry_date, memo, source_type, is_reversed, reversal_of_id), chart_of_accounts(code, name, type, normal_balance)")
-          .order("id", { ascending: true })
-          .range(from, from + PAGE - 1);
-        if (error) throw error;
-        const page = data ?? [];
-        out.push(...page);
-        if (page.length < PAGE) break;
-      }
-      return out.map((r: any) => ({ ...r, entry_date: r.journal_entries?.entry_date, memo: r.journal_entries?.memo, source_type: r.journal_entries?.source_type,
-        // An entry and its reversal are a cancelled pair (nil together).
-        cancelled: !!(r.journal_entries?.is_reversed || r.journal_entries?.reversal_of_id) }));
-    },
-  });
+  // Debit and credit per account for each range a statement needs. Ranges that
+  // coincide (as at today, on first load) share one request.
+  const totalsToday = useAccountTotals(null, today);
+  const totalsAsOf = useAccountTotals(null, asOf);
+  const totalsPeriod = useAccountTotals(isFrom, isTo);
+  const totalsBs = useAccountTotals(null, bsAsOf);
+  const tbLoading = totalsToday.isLoading || totalsAsOf.isLoading || totalsPeriod.isLoading || totalsBs.isLoading;
+  const ledgerError = totalsToday.error ?? totalsAsOf.error ?? totalsPeriod.error ?? totalsBs.error;
 
   const { data: entries = [], isLoading: entriesLoading } = useQuery<any[]>({
     queryKey: ["journal-entries"],
@@ -132,72 +200,18 @@ export default function Accounting() {
     },
   });
 
-  // Aggregate lines into per-account {debit, credit}, with an optional date window.
-  //
-  // Seeded from the chart of accounts so that every account is represented,
-  // then movement is added on top. An account that was posted to but nets to
-  // nil still carries movement and must still appear — Accounts Payable is the
-  // case that matters here: every goods receipt credits it and every supplier
-  // payment debits it, so it routinely nets to zero and used to vanish from
-  // both statements while carrying real traffic.
-  //
-  // A line whose account no longer resolves is counted, not skipped. Dropping
-  // it would quietly unbalance the statements, which is the failure this whole
-  // exercise exists to stop.
-  const aggregate = (from: string | null, to: string) => {
-    const byAccount: Record<string, { account: any; debit: number; credit: number; moved: boolean }> = {};
-    for (const a of accounts) {
-      byAccount[a.id] = { account: a, debit: 0, credit: 0, moved: false };
-    }
-
-    let orphanDebit = 0, orphanCredit = 0, orphanLines = 0;
-
-    for (const l of allLines) {
-      if (!l.entry_date) continue;
-      if (l.entry_date > to) continue;
-      if (from && l.entry_date < from) continue;
-      // A period statement shows the year's activity, not the closing entry
-      // that zeroes it into Retained Earnings.
-      if (from && (l as any).source_type === "year_close") continue;
-      // A period statement counts the documents live in that period, exactly
-      // as fn_profit_and_loss does. A cancelled pair nets to nil, but an old
-      // reversal can be dated in a different month from its entry, which
-      // would move revenue or cost between months. Balances "as at" a date
-      // (from = null) keep every line: there the pair cancels itself.
-      if (from && (l as any).cancelled) continue;
-
-      const debit = Number(l.debit) || 0;
-      const credit = Number(l.credit) || 0;
-      const slot = byAccount[l.account_id];
-
-      if (!slot) {
-        orphanLines += 1;
-        orphanDebit += debit;
-        orphanCredit += credit;
-        continue;
-      }
-
-      slot.debit += debit;
-      slot.credit += credit;
-      if (debit > 0 || credit > 0) slot.moved = true;
-    }
-
-    return { byAccount, orphans: { lines: orphanLines, debit: orphanDebit, credit: orphanCredit } };
-  };
-
   // Cash and bank accounts (1000 to 1099) with today's balance, for the Cash tab.
   const moneyAccounts = useMemo(() => {
-    const { byAccount } = aggregate(null, todayLagos());
+    const { byAccount } = layOverAccounts(totalsToday.data ?? [], accounts);
     return Object.values(byAccount)
       .filter((r) => r.account.type === "asset" && r.account.code >= "1000" && r.account.code <= "1099")
       .map((r) => ({ code: r.account.code, name: r.account.name, balance: r.debit - r.credit }))
       .sort((a, b) => a.code.localeCompare(b.code));
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [allLines, accounts]);
+  }, [totalsToday.data, accounts]);
 
   // ── Trial balance (as of date) ──
   const trialBalance = useMemo(() => {
-    const { byAccount, orphans } = aggregate(null, asOf);
+    const { byAccount, orphans } = layOverAccounts(totalsAsOf.data ?? [], accounts);
     const rows = Object.values(byAccount).map((r) => {
       const net = r.debit - r.credit;
       return { ...r, balanceDebit: net > 0 ? net : 0, balanceCredit: net < 0 ? -net : 0 };
@@ -214,11 +228,11 @@ export default function Accounting() {
       rows, orphans, totalDebit, totalCredit,
       balanced: Math.abs(totalDebit - totalCredit) < 0.01,
     };
-  }, [allLines, accounts, asOf]);
+  }, [totalsAsOf.data, accounts]);
 
   // ── Income statement (period) ──
   const incomeStatement = useMemo(() => {
-    const { byAccount } = aggregate(isFrom, isTo);
+    const { byAccount } = layOverAccounts(totalsPeriod.data ?? [], accounts);
     const income: any[] = [], expense: any[] = [];
     for (const r of Object.values(byAccount)) {
       if (r.account.type === "income") {
@@ -234,11 +248,11 @@ export default function Accounting() {
     const totalIncome = income.reduce((s, r) => s + r.balance, 0);
     const totalExpense = expense.reduce((s, r) => s + r.balance, 0);
     return { income, expense, totalIncome, totalExpense, netIncome: totalIncome - totalExpense };
-  }, [allLines, accounts, isFrom, isTo]);
+  }, [totalsPeriod.data, accounts]);
 
   // ── Balance sheet (as of date) ──
   const balanceSheet = useMemo(() => {
-    const { byAccount } = aggregate(null, bsAsOf);
+    const { byAccount } = layOverAccounts(totalsBs.data ?? [], accounts);
     const assets: any[] = [], liabilities: any[] = [], equity: any[] = [];
     let incomeToDate = 0, expenseToDate = 0;
     for (const r of Object.values(byAccount)) {
@@ -278,7 +292,7 @@ export default function Accounting() {
       totalAssets, totalLiabilities, totalEquity, totalLiabEquity,
       balanced: Math.abs(totalAssets - totalLiabEquity) < 0.01,
     };
-  }, [allLines, accounts, bsAsOf]);
+  }, [totalsBs.data, accounts]);
 
   // ── New entry helpers ──
   const lineTotals = useMemo(() => {
@@ -351,7 +365,7 @@ export default function Accounting() {
   // Outstanding balance per statutory liability account (2100 VAT, 2300 PAYE,
   // 2310 Pension, 2320 NHF, 2340 Other) as of today, straight from the ledger.
   const remittanceRows = useMemo(() => {
-    const { byAccount } = aggregate(null, today);
+    const { byAccount } = layOverAccounts(totalsToday.data ?? [], accounts);
     return REMITTANCE_ACCOUNTS.map((meta) => {
       const entry = Object.entries(byAccount).find(([, r]) => (r.account as any)?.code === meta.code);
       const accountId = entry?.[0] ?? accounts.find((a) => a.code === meta.code)?.id ?? null;
@@ -360,7 +374,7 @@ export default function Accounting() {
       const name = (r?.account as any)?.name ?? accounts.find((a) => a.code === meta.code)?.name ?? meta.code;
       return { ...meta, accountId, name, balance };
     });
-  }, [allLines, accounts, today]);
+  }, [totalsToday.data, accounts]);
 
   const [remitOpen, setRemitOpen] = useState(false);
   const [remitTarget, setRemitTarget] = useState<{ code: string; name: string; accountId: string | null; balance: number } | null>(null);
@@ -520,12 +534,21 @@ export default function Accounting() {
 
   const recAccount = accounts.find((a) => a.code === recAccountCode) ?? null;
 
-  const recLines = useMemo(() => {
-    if (!recAccount) return [];
-    return allLines
-      .filter((l) => l.account_id === recAccount.id && l.entry_date && l.entry_date <= recTo)
-      .sort((a, b) => (a.entry_date < b.entry_date ? -1 : a.entry_date > b.entry_date ? 1 : 0));
-  }, [allLines, recAccount, recTo]);
+  // The lines of the one account being reconciled, fetched when the tab is opened.
+  const { data: recLines = [], isLoading: recLoading } = useQuery<LineWithMeta[]>({
+    queryKey: ["journal-all-lines", "account", recAccount?.id, recTo],
+    enabled: tab === "bank-rec" && !!recAccount,
+    placeholderData: (previous) => previous,
+    queryFn: async () => {
+      const rows = await fetchAll<any>((from, to) => (supabase as any)
+        .from("journal_lines").select(LINE_COLUMNS)
+        .eq("account_id", recAccount!.id)
+        .lte("journal_entries.entry_date", recTo)
+        .order("id", { ascending: true }).range(from, to));
+      return rows.map(withMeta)
+        .sort((a, b) => (a.entry_date < b.entry_date ? -1 : a.entry_date > b.entry_date ? 1 : 0));
+    },
+  });
 
   const recTotals = useMemo(() => {
     const ledger = recLines.reduce((s, l) => s + Number(l.debit) - Number(l.credit), 0);
@@ -589,25 +612,37 @@ export default function Accounting() {
   });
 
   return (
-    <div className="space-y-6 max-md:space-y-4 p-0 sm:p-4 md:p-6 max-w-5xl mx-auto">
+    <div className="space-y-6 max-md:space-y-4">
       {/* On a phone the top bar already names the page. */}
       <div className="max-lg:hidden">
         <h1 className="text-2xl font-bold flex items-center gap-2"><Scale className="h-6 w-6" /> Accounting</h1>
         <p className="text-sm text-muted-foreground mt-1">Double-entry ledger, trial balance and chart of accounts.</p>
       </div>
 
+      {/* A ledger that did not load must not pass for an empty one. */}
+      {ledgerError && (
+        <div role="alert" className="flex items-start gap-3 rounded-xl border border-destructive/40 bg-destructive/5 p-4 text-sm">
+          <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-destructive" aria-hidden />
+          <div className="min-w-0 flex-1">
+            <p className="font-semibold">The ledger totals could not be loaded</p>
+            <p className="text-muted-foreground">The statements below are not complete. Try again.</p>
+          </div>
+          <Button variant="outline" size="sm" onClick={() => qc.invalidateQueries({ queryKey: ["journal-all-lines"] })}>Try again</Button>
+        </div>
+      )}
+
       <Tabs value={tab} onValueChange={setTab} className="space-y-4">
         <TabsList className="flex-wrap h-auto">
-          <TabsTrigger value="trial-balance" className="gap-2"><Scale className="h-4 w-4" /> Trial Balance</TabsTrigger>
-          <TabsTrigger value="income" className="gap-2"><TrendingUp className="h-4 w-4" /> Income Statement</TabsTrigger>
-          <TabsTrigger value="balance-sheet" className="gap-2"><Landmark className="h-4 w-4" /> Balance Sheet</TabsTrigger>
+          <TabsTrigger value="trial-balance" className="gap-2"><Scale className="h-4 w-4" /> Trial balance</TabsTrigger>
+          <TabsTrigger value="income" className="gap-2"><TrendingUp className="h-4 w-4" /> Income statement</TabsTrigger>
+          <TabsTrigger value="balance-sheet" className="gap-2"><Landmark className="h-4 w-4" /> Balance sheet</TabsTrigger>
           <TabsTrigger value="remittances" className="gap-2"><Receipt className="h-4 w-4" /> Remittances</TabsTrigger>
-          <TabsTrigger value="bank-rec" className="gap-2"><Banknote className="h-4 w-4" /> Bank Rec</TabsTrigger>
+          <TabsTrigger value="bank-rec" className="gap-2"><Banknote className="h-4 w-4" /> Bank rec</TabsTrigger>
           <TabsTrigger value="cash" className="gap-2"><Banknote className="h-4 w-4" /> Cash</TabsTrigger>
-          <TabsTrigger value="books-check" className="gap-2"><CheckCircle2 className="h-4 w-4" /> Books Check</TabsTrigger>
+          <TabsTrigger value="books-check" className="gap-2"><CheckCircle2 className="h-4 w-4" /> Books check</TabsTrigger>
           <TabsTrigger value="journal" className="gap-2"><BookOpen className="h-4 w-4" /> Journal</TabsTrigger>
-          <TabsTrigger value="accounts" className="gap-2"><ListTree className="h-4 w-4" /> Chart of Accounts</TabsTrigger>
-          <TabsTrigger value="corrections" className="gap-2"><AlertTriangle className="h-4 w-4" /> Amount Corrections</TabsTrigger>
+          <TabsTrigger value="accounts" className="gap-2"><ListTree className="h-4 w-4" /> Chart of accounts</TabsTrigger>
+          <TabsTrigger value="corrections" className="gap-2"><AlertTriangle className="h-4 w-4" /> Amount corrections</TabsTrigger>
         </TabsList>
 
         {/* ── Trial Balance ── */}
@@ -621,16 +656,16 @@ export default function Accounting() {
             <CardHeader className="pb-3">
               <div className="flex items-center justify-between flex-wrap gap-3">
                 <div>
-                  <CardTitle className="text-base">Trial Balance</CardTitle>
+                  <CardTitle className="text-base">Trial balance</CardTitle>
                   <CardDescription>Account balances as of the selected date</CardDescription>
                 </div>
                 <div className="flex flex-wrap items-end gap-2">
                   <div className="space-y-1">
                     <Label className="text-xs">As of</Label>
-                    <Input type="date" className="h-9 w-40" value={asOf} onChange={(e) => setAsOf(e.target.value)} />
+                    <Input type="date" aria-label="Trial balance as of" className="h-9 w-40" value={asOf} onChange={(e) => setAsOf(e.target.value)} />
                   </div>
                   <ExportMenu size="sm" className="h-9" disabled={tbLoading} table={() => ({
-                    title: "Trial Balance",
+                    title: "Trial balance",
                     subtitle: `As of ${formatDate(asOf)}`,
                     columns: [
                       { header: "Code", value: (r: any) => r.code },
@@ -677,7 +712,7 @@ export default function Accounting() {
                       <TableRow key={r.account.code}>
                         <TableCell className="font-mono text-xs">{r.account.code}</TableCell>
                         <TableCell className="font-medium">{r.account.name}</TableCell>
-                        <TableCell><span className="text-xs capitalize text-muted-foreground">{r.account.type}</span></TableCell>
+                        <TableCell><span className="text-xs text-muted-foreground">{statusLabel(r.account.type)}</span></TableCell>
                         <TableCell className="text-right">{r.balanceDebit > 0 ? formatNairaCompact(r.balanceDebit) : "—"}</TableCell>
                         <TableCell className="text-right">{r.balanceCredit > 0 ? formatNairaCompact(r.balanceCredit) : "—"}</TableCell>
                       </TableRow>
@@ -700,14 +735,14 @@ export default function Accounting() {
             <CardHeader className="pb-3">
               <div className="flex items-center justify-between flex-wrap gap-3">
                 <div>
-                  <CardTitle className="text-base">Income Statement</CardTitle>
+                  <CardTitle className="text-base">Income statement</CardTitle>
                   <CardDescription>Revenue and expenses over the selected period</CardDescription>
                 </div>
                 <div className="flex flex-wrap items-end gap-2">
-                  <div className="space-y-1"><Label className="text-xs">From</Label><Input type="date" className="h-9 w-36" value={isFrom} onChange={(e) => setIsFrom(e.target.value)} /></div>
-                  <div className="space-y-1"><Label className="text-xs">To</Label><Input type="date" className="h-9 w-36" value={isTo} onChange={(e) => setIsTo(e.target.value)} /></div>
+                  <div className="space-y-1"><Label className="text-xs">From</Label><Input type="date" aria-label="Income statement from" className="h-9 w-36" value={isFrom} onChange={(e) => setIsFrom(e.target.value)} /></div>
+                  <div className="space-y-1"><Label className="text-xs">To</Label><Input type="date" aria-label="Income statement to" className="h-9 w-36" value={isTo} onChange={(e) => setIsTo(e.target.value)} /></div>
                   <ExportMenu size="sm" className="h-9" disabled={tbLoading} table={() => ({
-                    title: "Income Statement",
+                    title: "Income statement",
                     subtitle: formatRange(isFrom, isTo),
                     columns: [
                       { header: "Code", value: (l: any) => l.code },
@@ -744,7 +779,7 @@ export default function Accounting() {
                       </div>
                     ))}
                     <div className="flex justify-between border-t pt-1 mt-1 text-sm font-semibold">
-                      <span>Total Revenue</span><span>{formatNairaCompact(incomeStatement.totalIncome)}</span>
+                      <span>Total revenue</span><span>{formatNairaCompact(incomeStatement.totalIncome)}</span>
                     </div>
                   </div>
                   <div>
@@ -758,7 +793,7 @@ export default function Accounting() {
                       </div>
                     ))}
                     <div className="flex justify-between border-t pt-1 mt-1 text-sm font-semibold">
-                      <span>Total Expenses</span><span className="text-destructive">−{formatNairaCompact(incomeStatement.totalExpense)}</span>
+                      <span>Total expenses</span><span className="text-destructive">−{formatNairaCompact(incomeStatement.totalExpense)}</span>
                     </div>
                   </div>
                   <div className="rounded-lg bg-muted p-3 flex items-center justify-between font-bold">
@@ -782,13 +817,13 @@ export default function Accounting() {
             <CardHeader className="pb-3">
               <div className="flex items-center justify-between flex-wrap gap-3">
                 <div>
-                  <CardTitle className="text-base">Balance Sheet</CardTitle>
+                  <CardTitle className="text-base">Balance sheet</CardTitle>
                   <CardDescription>Financial position as of the selected date</CardDescription>
                 </div>
                 <div className="flex flex-wrap items-end gap-2">
-                  <div className="space-y-1"><Label className="text-xs">As of</Label><Input type="date" className="h-9 w-40" value={bsAsOf} onChange={(e) => setBsAsOf(e.target.value)} /></div>
+                  <div className="space-y-1"><Label className="text-xs">As of</Label><Input type="date" aria-label="Balance sheet as of" className="h-9 w-40" value={bsAsOf} onChange={(e) => setBsAsOf(e.target.value)} /></div>
                   <ExportMenu size="sm" className="h-9" disabled={tbLoading} table={() => ({
-                    title: "Balance Sheet",
+                    title: "Balance sheet",
                     subtitle: `As of ${formatDate(bsAsOf)}`,
                     columns: [
                       { header: "Code", value: (l: any) => l.code },
@@ -832,7 +867,7 @@ export default function Accounting() {
                     ))}
                     {balanceSheet.assets.length === 0 && <p className="text-sm text-muted-foreground">—</p>}
                     <div className="flex justify-between border-t pt-1 mt-1 text-sm font-bold">
-                      <span>Total Assets</span><span>{formatNairaCompact(balanceSheet.totalAssets)}</span>
+                      <span>Total assets</span><span>{formatNairaCompact(balanceSheet.totalAssets)}</span>
                     </div>
                   </div>
 
@@ -851,7 +886,7 @@ export default function Accounting() {
                       ))}
                       {balanceSheet.liabilities.length === 0 && <p className="text-sm text-muted-foreground">—</p>}
                       <div className="flex justify-between border-t pt-1 mt-1 text-sm font-semibold">
-                        <span>Total Liabilities</span><span>{formatNairaCompact(balanceSheet.totalLiabilities)}</span>
+                        <span>Total liabilities</span><span>{formatNairaCompact(balanceSheet.totalLiabilities)}</span>
                       </div>
                     </div>
                     <div>
@@ -863,11 +898,11 @@ export default function Accounting() {
                         </div>
                       ))}
                       <div className="flex justify-between text-sm py-0.5">
-                        <span className="text-muted-foreground">Retained Earnings</span>
+                        <span className="text-muted-foreground">Retained earnings</span>
                         <span>{balanceSheet.retainedEarnings < 0 ? "−" : ""}{formatNairaCompact(Math.abs(balanceSheet.retainedEarnings))}</span>
                       </div>
                       <div className="flex justify-between border-t pt-1 mt-1 text-sm font-semibold">
-                        <span>Total Equity</span><span>{formatNairaCompact(balanceSheet.totalEquity)}</span>
+                        <span>Total equity</span><span>{formatNairaCompact(balanceSheet.totalEquity)}</span>
                       </div>
                     </div>
                     <div className="rounded-lg bg-muted p-3 flex justify-between font-bold text-sm">
@@ -884,7 +919,7 @@ export default function Accounting() {
         <TabsContent value="remittances" className="space-y-4">
           <Card>
             <CardHeader className="pb-3">
-              <CardTitle className="text-base">Liabilities &amp; Remittance Register</CardTitle>
+              <CardTitle className="text-base">Liabilities &amp; remittance register</CardTitle>
               <CardDescription>
                 Supplier payables and amounts withheld or collected on behalf of government agencies,
                 straight from the ledger. Record each payment when it is made — the entry debits the
@@ -965,15 +1000,15 @@ export default function Accounting() {
             <CardHeader className="pb-3">
               <div className="flex items-center justify-between flex-wrap gap-3">
                 <div>
-                  <CardTitle className="text-base">Books Check — Ledger vs Operational Reports</CardTitle>
+                  <CardTitle className="text-base">Books check — Ledger vs operational reports</CardTitle>
                   <CardDescription>
                     The general ledger is the book of record; Finance / P&amp;L aggregate the raw tables.
                     Differences beyond the known timing items below indicate drift worth investigating.
                   </CardDescription>
                 </div>
                 <div className="flex flex-wrap items-end gap-2">
-                  <div className="space-y-1"><Label className="text-xs">From</Label><Input type="date" className="h-9 w-36" value={bcFrom} onChange={(e) => setBcFrom(e.target.value)} /></div>
-                  <div className="space-y-1"><Label className="text-xs">To</Label><Input type="date" className="h-9 w-36" value={bcTo} onChange={(e) => setBcTo(e.target.value)} /></div>
+                  <div className="space-y-1"><Label className="text-xs">From</Label><Input type="date" aria-label="Books check from" className="h-9 w-36" value={bcFrom} onChange={(e) => setBcFrom(e.target.value)} /></div>
+                  <div className="space-y-1"><Label className="text-xs">To</Label><Input type="date" aria-label="Books check to" className="h-9 w-36" value={bcTo} onChange={(e) => setBcTo(e.target.value)} /></div>
                 </div>
               </div>
             </CardHeader>
@@ -982,8 +1017,8 @@ export default function Accounting() {
                 <TableHeader>
                   <TableRow>
                     <TableHead />
-                    <TableHead className="text-right">General Ledger</TableHead>
-                    <TableHead className="text-right">Operational Reports</TableHead>
+                    <TableHead className="text-right">General ledger</TableHead>
+                    <TableHead className="text-right">Operational reports</TableHead>
                     <TableHead className="text-right">Difference</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -1044,7 +1079,7 @@ export default function Accounting() {
                 <div className="rounded-lg border p-3"><p className="text-xs text-muted-foreground">Difference</p><p className={`text-lg font-semibold tabular-nums ${invCheck && Math.abs(invCheck.difference) < 1 ? "text-green-600" : "text-amber-600"}`}>{invCheck ? (Math.abs(invCheck.difference) < 1 ? "✓ agrees" : formatNairaCompact(invCheck.difference)) : "—"}</p></div>
               </div>
               <div className="flex flex-wrap items-end gap-3">
-                <div className="space-y-1"><Label className="text-xs">Date</Label><Input type="date" className="h-9 w-40" value={syncDate} onChange={(e) => setSyncDate(e.target.value)} /></div>
+                <div className="space-y-1"><Label className="text-xs">Date</Label><Input type="date" aria-label="Date" className="h-9 w-40" value={syncDate} onChange={(e) => setSyncDate(e.target.value)} /></div>
                 <div className="space-y-1">
                   <Label className="text-xs">Offset</Label>
                   <Select value={syncOffset} onValueChange={(v) => setSyncOffset(v as "5010" | "3000")}>
@@ -1085,7 +1120,7 @@ export default function Accounting() {
             <CardHeader className="pb-3">
               <div className="flex items-center justify-between flex-wrap gap-3">
                 <div>
-                  <CardTitle className="text-base">Bank Reconciliation</CardTitle>
+                  <CardTitle className="text-base">Bank reconciliation</CardTitle>
                   <CardDescription>Tick each ledger line off against the bank/cash statement. To import a bank statement and match it, use <a href="/business/bank-reconciliation" className="font-medium underline">Bank reconciliation</a>.</CardDescription>
                 </div>
                 <div className="flex items-end gap-2 flex-wrap">
@@ -1104,7 +1139,7 @@ export default function Accounting() {
                   </div>
                   <div className="space-y-1">
                     <Label className="text-xs">Up to</Label>
-                    <Input type="date" className="h-9 w-40" value={recTo} onChange={(e) => setRecTo(e.target.value)} />
+                    <Input type="date" aria-label="Up to" className="h-9 w-40" value={recTo} onChange={(e) => setRecTo(e.target.value)} />
                   </div>
                   <div className="space-y-1">
                     <Label className="text-xs">Statement balance (₦)</Label>
@@ -1136,7 +1171,7 @@ export default function Accounting() {
                 </div>
               </div>
 
-              {tbLoading ? (
+              {recLoading ? (
                 <div className="flex justify-center py-12"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>
               ) : recLines.length === 0 ? (
                 <p className="py-8 text-center text-muted-foreground text-sm">No ledger activity on this account up to the selected date.</p>
@@ -1150,7 +1185,7 @@ export default function Accounting() {
                         onChange={() => toggleReconciled.mutate(l)}
                         disabled={toggleReconciled.isPending}
                       />
-                      <span className="w-24 shrink-0 text-xs text-muted-foreground">{safeFormat(l.entry_date, "dd MMM yyyy")}</span>
+                      <span className="w-24 shrink-0 text-xs text-muted-foreground">{safeFormat(l.entry_date, "d MMM yyyy")}</span>
                       <span className="min-w-0 flex-1 truncate">
                         {l.memo || l.description || "—"}
                         {l.description && l.memo && <span className="text-muted-foreground"> · {l.description}</span>}
@@ -1198,9 +1233,9 @@ export default function Accounting() {
                       <div className="flex items-center justify-between gap-2 mb-2 flex-wrap">
                         <div className="flex items-center gap-2">
                           <Badge variant="outline" className="font-mono text-[10px]">#{en.entry_no}</Badge>
-                          <span className="text-sm text-muted-foreground">{safeFormat(en.entry_date, "dd MMM yyyy")}</span>
+                          <span className="text-sm text-muted-foreground">{safeFormat(en.entry_date, "d MMM yyyy")}</span>
                           {en.memo && <span className="text-sm font-medium">{en.memo}</span>}
-                          {en.source_type !== "manual" && <Badge variant="secondary" className="text-[10px] capitalize">{en.source_type}</Badge>}
+                          {en.source_type !== "manual" && <Badge variant="secondary" className="text-[10px]">{statusLabel(en.source_type)}</Badge>}
                         </div>
                         <span className="text-sm font-semibold">{formatNairaCompact(total)}</span>
                       </div>
@@ -1261,7 +1296,7 @@ export default function Accounting() {
       <Dialog open={remitOpen} onOpenChange={(o) => { setRemitOpen(o); if (!o) setRemitTarget(null); }}>
         <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle>Record Remittance — {remitTarget?.name}</DialogTitle>
+            <DialogTitle>Record remittance — {remitTarget?.name}</DialogTitle>
             <DialogDescription>
               Outstanding: {formatNairaCompact(remitTarget?.balance ?? 0)}. Posts Dr {remitTarget?.code} / Cr 1010 Bank.
             </DialogDescription>
@@ -1274,7 +1309,7 @@ export default function Accounting() {
               </div>
               <div className="space-y-1">
                 <Label className="text-xs">Date paid</Label>
-                <Input type="date" className="h-9" value={remitDate} onChange={(e) => setRemitDate(e.target.value)} />
+                <Input type="date" aria-label="Date paid" className="h-9" value={remitDate} onChange={(e) => setRemitDate(e.target.value)} />
               </div>
             </div>
             <div className="space-y-1">
@@ -1296,7 +1331,7 @@ export default function Accounting() {
       <Dialog open={entryOpen} onOpenChange={setEntryOpen}>
         <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>New Journal Entry</DialogTitle>
+            <DialogTitle>New journal entry</DialogTitle>
             <DialogDescription>Every entry must balance — total debits equal total credits.</DialogDescription>
           </DialogHeader>
           <div className="space-y-4">

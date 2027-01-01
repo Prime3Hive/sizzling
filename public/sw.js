@@ -22,13 +22,14 @@
  * To force every device onto a fresh cache, change VERSION.
  */
 
-const VERSION = "v1";
+const VERSION = "v2";
 const SHELL_CACHE = `sizzling-shell-${VERSION}`;
 const ASSET_CACHE = `sizzling-assets-${VERSION}`;
 const SHELL_URL = "/index.html";
 const PRECACHE = [
   "/manifest.webmanifest",
-  "/favicon.png",
+  "/icons/logo-64.png",
+  "/icons/logo-128.png",
   "/icons/icon-192.png",
   "/icons/icon-512.png",
 ];

@@ -237,7 +237,7 @@ export default function InventoryItem() {
 
   // Closing stock per day, oldest first, for the chart (date filter applies).
   const chartData = useMemo(
-    () => (pageData?.chart ?? []).map(c => ({ ...c, label: format(parseISO(c.date), "dd MMM") })),
+    () => (pageData?.chart ?? []).map(c => ({ ...c, label: format(parseISO(c.date), "d MMM") })),
     [pageData?.chart],
   );
 
@@ -284,8 +284,8 @@ export default function InventoryItem() {
       key: "date", header: "Date", primary: true,
       cell: (h) => (
         <div>
-          <span className="font-medium whitespace-nowrap">{format(parseISO(h.occurred_on), "dd MMM yyyy")}</span>
-          <span className="block text-xs text-muted-foreground">recorded {format(parseISO(h.created_at), "dd MMM, HH:mm")}</span>
+          <span className="font-medium whitespace-nowrap">{format(parseISO(h.occurred_on), "d MMM yyyy")}</span>
+          <span className="block text-xs text-muted-foreground">recorded {format(parseISO(h.created_at), "d MMM, HH:mm")}</span>
           {h.old && <span className="mt-0.5 inline-block rounded border px-1.5 py-0.5 text-[11px] text-muted-foreground">before unit change</span>}
         </div>
       ),
@@ -346,8 +346,14 @@ export default function InventoryItem() {
         <BackLink />
         <Card>
           <CardContent className="py-14 flex flex-col items-center gap-2 text-muted-foreground">
-            <Package className="h-8 w-8 opacity-40" />
-            <p className="text-sm">{error ? "Could not load this item." : "This item doesn't exist or was removed."}</p>
+            <Package className="h-8 w-8 opacity-40" aria-hidden />
+            <h1 className="font-display text-xl font-bold text-foreground">
+              {error ? "This item could not be loaded" : "This stock item could not be found"}
+            </h1>
+            <p className="max-w-sm text-center text-sm">
+              {error ? "Check your connection and try again." : "It may have been removed, or the link may be wrong."}
+            </p>
+            <Button asChild variant="outline" className="mt-2"><Link to="/business/inventory">Back to inventory</Link></Button>
           </CardContent>
         </Card>
       </div>
@@ -433,7 +439,7 @@ export default function InventoryItem() {
         <div className="rounded-lg border bg-muted/40 px-4 py-3 text-sm">
           {data!.changes.map((c, i) => (
             <p key={i}>
-              <span className="font-medium">{format(parseISO(c.changed_at), "dd MMM yyyy")}:</span>{" "}
+              <span className="font-medium">{format(parseISO(c.changed_at), "d MMM yyyy")}:</span>{" "}
               {c.kind === "unit_change"
                 ? <>stock unit changed from {c.old_unit} to {c.new_unit} (1 {c.old_unit} = {fmtQty(Number(c.factor))} {c.new_unit}).</>
                 : <>opening count posted in {c.new_unit}.</>}
@@ -509,7 +515,7 @@ export default function InventoryItem() {
           <CardDescription>
             Every stock-in, usage, sale and adjustment for this item, newest first, with the balance after each.
             {" "}{from || to
-              ? `Showing ${from ? format(parseISO(from), "dd MMM yyyy") : "the start"} to ${to ? format(parseISO(to), "dd MMM yyyy") : "today"}.`
+              ? `Showing ${from ? format(parseISO(from), "d MMM yyyy") : "the start"} to ${to ? format(parseISO(to), "d MMM yyyy") : "today"}.`
               : "Showing all dates."}
             {total > 0 && ` ${total.toLocaleString("en-NG")} movement${total === 1 ? "" : "s"}.`}
             {truncated && ` Only the latest ${FALLBACK_LIMIT.toLocaleString("en-NG")} of ${pageData!.allTotal.toLocaleString("en-NG")} are loaded.`}

@@ -1,3 +1,4 @@
+import { ProfileNotLinked } from '@/components/staff/ProfileNotLinked';
 import { plural } from '@/lib/utils';
 import { Link, useNavigate } from 'react-router-dom';
 import { useTheme } from 'next-themes';
@@ -39,6 +40,8 @@ export default function Me() {
   const navigate = useNavigate();
   const { resolvedTheme, setTheme } = useTheme();
   const dark = resolvedTheme === 'dark';
+  // Until the profile query answers, assume linked so the tiles show their loading state.
+  const linked = s.loading || s.hasProfile;
 
   const { data: docs = [] } = useQuery({
     queryKey: ['me-documents', me.staffProfileId],
@@ -80,7 +83,10 @@ export default function Me() {
 
       {!isPending && (
         <>
+          {/* No staff record behind this login: say so once, and show no payslip or leave figures. */}
+          {!linked && <ProfileNotLinked />}
           <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3">
+            {linked && (<>
             <StatTile label="Latest payslip" loading={s.payslipLoading}
               value={s.payslip ? formatNairaCompact(Number(s.payslip.net_pay)) : '—'}
               sub={s.payslip
@@ -93,6 +99,7 @@ export default function Me() {
               sub={`${s.leave.casualDaysUsed} of ${CASUAL_LIMIT} used · ${s.leave.sickRemaining} sick leave left`}>
               <Meter value={(s.leave.casualDaysUsed / CASUAL_LIMIT) * 100} className="mt-1" />
             </StatTile>
+            </>)}
             <div className="col-span-2 flex flex-col gap-3 rounded-2xl border bg-card p-4 sm:p-5 md:col-span-1">
               <span className="text-[13px] font-semibold text-muted-foreground">This week</span>
               <WeekDots days={s.week} />
@@ -140,7 +147,7 @@ export default function Me() {
                           <FileText className="h-[17px] w-[17px]" aria-hidden />
                         </span>
                         <span className="min-w-0 flex-1 truncate font-semibold">{d.file_name}</span>
-                        <span className="shrink-0 text-[12.5px] text-muted-foreground">{format(parseISO(d.created_at), 'dd MMM yyyy')}</span>
+                        <span className="shrink-0 text-[12.5px] text-muted-foreground">{format(parseISO(d.created_at), 'd MMM yyyy')}</span>
                       </Link>
                     </li>
                   ))}
@@ -152,7 +159,7 @@ export default function Me() {
           <section className="overflow-hidden rounded-2xl border bg-card">
             <h2 className="px-5 pb-1 pt-5 text-base font-bold sm:px-6">Everything about you</h2>
             <ul>
-              {LINKS.map((l) => (
+              {LINKS.filter((l) => linked || l.to !== '/my-payslip').map((l) => (
                 <li key={l.to}>
                   <Link to={l.to} className="flex min-h-16 items-center gap-3 border-t px-5 py-3 first:border-t-0 hover:bg-accent/40 sm:px-6">
                     <span className="flex min-w-0 flex-1 flex-col">

@@ -82,7 +82,7 @@ export function InventoryKPICards({ skus, transactions, movements30d }: Inventor
     <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
       <Card>
         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-          <CardTitle className="text-xs font-medium text-muted-foreground">Total Items</CardTitle>
+          <CardTitle className="text-xs font-medium text-muted-foreground">Total items</CardTitle>
           <Package className="h-4 w-4 text-muted-foreground" />
         </CardHeader>
         <CardContent>
@@ -93,7 +93,7 @@ export function InventoryKPICards({ skus, transactions, movements30d }: Inventor
 
       <Card className={lowStockItems.length > 0 ? 'border-orange-300 bg-orange-50/50' : ''}>
         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-          <CardTitle className="text-xs font-medium text-muted-foreground">Low Stock</CardTitle>
+          <CardTitle className="text-xs font-medium text-muted-foreground">Low stock</CardTitle>
           <AlertTriangle className={`h-4 w-4 ${lowStockItems.length > 0 ? 'text-orange-500' : 'text-muted-foreground'}`} />
         </CardHeader>
         <CardContent>
@@ -106,7 +106,7 @@ export function InventoryKPICards({ skus, transactions, movements30d }: Inventor
 
       <Card className={outOfStockItems.length > 0 ? 'border-destructive bg-destructive/5' : ''}>
         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-          <CardTitle className="text-xs font-medium text-muted-foreground">Out of Stock</CardTitle>
+          <CardTitle className="text-xs font-medium text-muted-foreground">Out of stock</CardTitle>
           <AlertTriangle className={`h-4 w-4 ${outOfStockItems.length > 0 ? 'text-destructive' : 'text-muted-foreground'}`} />
         </CardHeader>
         <CardContent>
@@ -119,7 +119,7 @@ export function InventoryKPICards({ skus, transactions, movements30d }: Inventor
 
       <Card>
         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-          <CardTitle className="text-xs font-medium text-muted-foreground">Stock Value</CardTitle>
+          <CardTitle className="text-xs font-medium text-muted-foreground">Stock value</CardTitle>
           <DollarSign className="h-4 w-4 text-muted-foreground" />
         </CardHeader>
         <CardContent>

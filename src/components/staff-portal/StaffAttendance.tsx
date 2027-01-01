@@ -131,7 +131,7 @@ export default function StaffAttendance() {
         await db.from('notifications').insert({
           user_id: a.user_id,
           title: 'Attendance review requested',
-          message: `${who} asked for a review of their attendance on ${format(parseISO(challenge.work_date), 'dd MMM yyyy')}.`,
+          message: `${who} asked for a review of their attendance on ${format(parseISO(challenge.work_date), 'd MMM yyyy')}.`,
           type: 'attendance_report',
         });
       }
@@ -176,7 +176,7 @@ export default function StaffAttendance() {
       ),
     },
     {
-      key: 'hours', header: 'In / Out', hideOnMobile: false,
+      key: 'hours', header: 'In / out', hideOnMobile: false,
       cell: d => (
         <span className="text-xs text-muted-foreground">
           {d.check_in ? d.check_in.slice(0, 5) : '—'} / {d.check_out ? d.check_out.slice(0, 5) : '—'}
@@ -299,7 +299,7 @@ export default function StaffAttendance() {
             {weekComments.map(([wkStart, text]) => (
               <div key={wkStart} className="rounded-md border p-3">
                 <p className="text-xs text-muted-foreground mb-1">
-                  Week of {format(parseISO(wkStart), 'dd MMM yyyy')}
+                  Week of {format(parseISO(wkStart), 'd MMM yyyy')}
                 </p>
                 <p className="text-sm">{text}</p>
               </div>

@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useReceivables } from '@/hooks/useReceivables';
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -21,11 +22,11 @@ import { formatNairaCompact, formatNairaShort } from "@/lib/currency";
 import { periodRange, ymd, formatDate, formatRange, type PeriodKey } from "@/lib/dates";
 
 const RANGE_LABELS: Record<string, string> = {
-  "current-week": "This Week",
-  "current-month": "This Month",
-  "last-month": "Last Month",
-  "current-year": "This Year",
-  custom: "Custom Range",
+  "current-week": "This week",
+  "current-month": "This month",
+  "last-month": "Last month",
+  "current-year": "This year",
+  custom: "Custom range",
 };
 
 const Reports = () => {
@@ -92,6 +93,7 @@ const Reports = () => {
       if (error) throw error; return data || [];
     },
   });
+  const owed = useReceivables();
   const { data: outstanding = [], isLoading: outstandingLoading } = useQuery({
     queryKey: ["rep-outstanding"],
     queryFn: async () => {
@@ -131,7 +133,9 @@ const Reports = () => {
       salePayments.reduce((s: number, p: any) => s + Number(p.amount), 0) +
       invoiceReceipts.reduce((s: number, p: any) => s + Number(p.amount), 0);
 
-    const receivables = outstanding.reduce((s: number, i: any) => s + (Number(i.total_amount) - Number(i.amount_paid)), 0);
+    // The one receivables figure; the invoice sum is only a stand-in until it loads.
+    const receivables = owed.data?.total
+      ?? outstanding.reduce((s: number, i: any) => s + (Number(i.total_amount) - Number(i.amount_paid)), 0);
 
     const byCat: Record<string, number> = {};
     expenses.forEach((e: any) => { byCat[e.category] = (byCat[e.category] ?? 0) + Number(e.amount); });
@@ -143,9 +147,9 @@ const Reports = () => {
       cogs, opex, otherExp, expenseTotal, payrollCost, totalCosts,
       grossProfit, netProfit, margin, cashCollected, receivables, expenseByCategory,
     };
-  }, [invoices, sales, expenses, salePayments, invoiceReceipts, outstanding, gl.rows]);
+  }, [invoices, sales, expenses, salePayments, invoiceReceipts, outstanding, gl.rows, owed.data]);
 
-  const rangeLabel = RANGE_LABELS[timeRange] ?? "This Month";
+  const rangeLabel = RANGE_LABELS[timeRange] ?? "This month";
 
   // Figures are placeholders until every source has answered, so a card never
   // shows ₦0.00 and then changes.
@@ -155,7 +159,7 @@ const Reports = () => {
   // One table for PDF, Excel and CSV, for the period on screen.
   type ReportLine = { label: string; amount: number | null; style?: "heading" | "total" };
   const exportSpec = (): ExportTableSpec<ReportLine> => ({
-    title: "Finance Report",
+    title: "Finance report",
     subtitle: `${rangeLabel}: ${formatRange(start, end)}`,
     fileName: `finance-report_${start}_to_${end}`,
     columns: [
@@ -207,7 +211,7 @@ const Reports = () => {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="max-lg:hidden">
           <h1 className="text-2xl sm:text-3xl font-bold text-foreground flex items-center gap-2">
-            <BarChart3 className="h-6 w-6 text-primary" />Finance Report
+            <BarChart3 className="h-6 w-6 text-primary" />Finance report
           </h1>
           <p className="text-muted-foreground">Revenue, costs, profit, cash and receivables for the selected period.</p>
         </div>
@@ -215,11 +219,11 @@ const Reports = () => {
           <Select value={timeRange} onValueChange={setTimeRange}>
             <SelectTrigger className="w-44"><SelectValue /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="current-week">This Week</SelectItem>
-              <SelectItem value="current-month">This Month</SelectItem>
-              <SelectItem value="last-month">Last Month</SelectItem>
-              <SelectItem value="current-year">This Year</SelectItem>
-              <SelectItem value="custom">Custom Range</SelectItem>
+              <SelectItem value="current-week">This week</SelectItem>
+              <SelectItem value="current-month">This month</SelectItem>
+              <SelectItem value="last-month">Last month</SelectItem>
+              <SelectItem value="current-year">This year</SelectItem>
+              <SelectItem value="custom">Custom range</SelectItem>
             </SelectContent>
           </Select>
           {timeRange === "custom" && (
@@ -257,11 +261,11 @@ const Reports = () => {
         { label: "Cash", value: loading ? "…" : formatNairaCompact(r.cashCollected) },
       ]}>
       <div className="grid gap-4 grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
-        <Kpi label="Gross Revenue" value={formatNairaCompact(r.grossRevenue)} sub={rangeLabel} icon={DollarSign} accent="bg-green-100 text-green-700" />
-        <Kpi label="Net Profit" value={`${r.netProfit < 0 ? "−" : ""}${formatNairaCompact(Math.abs(r.netProfit))}`} sub={`${r.margin.toFixed(1)}% margin`} icon={r.netProfit >= 0 ? TrendingUp : TrendingDown} accent={r.netProfit >= 0 ? "bg-primary/10 text-primary" : "bg-destructive/10 text-destructive"} valueClass={r.netProfit >= 0 ? "text-success" : "text-destructive"} />
-        <Kpi label="Cash Collected" value={formatNairaCompact(r.cashCollected)} sub="Received in period" icon={Banknote} accent="bg-blue-100 text-blue-700" />
+        <Kpi label="Gross revenue" value={formatNairaCompact(r.grossRevenue)} sub={rangeLabel} icon={DollarSign} accent="bg-green-100 text-green-700" />
+        <Kpi label="Net profit" value={`${r.netProfit < 0 ? "−" : ""}${formatNairaCompact(Math.abs(r.netProfit))}`} sub={`${r.margin.toFixed(1)}% margin`} icon={r.netProfit >= 0 ? TrendingUp : TrendingDown} accent={r.netProfit >= 0 ? "bg-primary/10 text-primary" : "bg-destructive/10 text-destructive"} valueClass={r.netProfit >= 0 ? "text-success" : "text-destructive"} />
+        <Kpi label="Cash collected" value={formatNairaCompact(r.cashCollected)} sub="Received in period" icon={Banknote} accent="bg-blue-100 text-blue-700" />
         <Kpi label="Receivables" value={formatNairaCompact(r.receivables)} sub="Outstanding now" icon={CreditCard} accent="bg-amber-100 text-amber-700" />
-        <Kpi label="Total Costs" value={formatNairaCompact(r.totalCosts)} sub={`Exp ${formatNairaShort(r.expenseTotal)} · Pay ${formatNairaShort(r.payrollCost)}`} icon={Receipt} accent="bg-red-100 text-red-700" />
+        <Kpi label="Total costs" value={formatNairaCompact(r.totalCosts)} sub={`Exp ${formatNairaShort(r.expenseTotal)} · Pay ${formatNairaShort(r.payrollCost)}`} icon={Receipt} accent="bg-red-100 text-red-700" />
         <Kpi label="Payroll" value={formatNairaCompact(r.payrollCost)} sub={rangeLabel} icon={Wallet} accent="bg-orange-100 text-orange-700" />
       </div>
       </PhoneSummary>
@@ -276,21 +280,21 @@ const Reports = () => {
         {/* Income statement summary */}
         <Card className="lg:col-span-2">
           <CardHeader className="pb-3">
-            <CardTitle className="text-base">Income Statement — {rangeLabel}</CardTitle>
+            <CardTitle className="text-base">Income statement — {rangeLabel}</CardTitle>
             <CardDescription>{formatDate(start)} to {formatDate(end)}</CardDescription>
           </CardHeader>
           <CardContent>
             <div className="space-y-2 text-sm max-w-lg">
-              <Line label="Invoice Revenue" value={r.invoiceRevenue} />
-              <Sub label="Daily Sales Invoices" value={r.dailyInvoiceRevenue} />
-              <Sub label="Event Invoices" value={r.eventRevenue} />
-              <Line label="Legacy Sales Revenue" value={r.salesRevenue} />
-              <Total label="Gross Revenue" value={r.grossRevenue} />
-              <Line label="Cost of Goods Sold" value={-r.cogs} neg />
-              <Total label="Gross Profit" value={r.grossProfit} />
-              <Line label="Operating Expenses" value={-r.opex} neg />
+              <Line label="Invoice revenue" value={r.invoiceRevenue} />
+              <Sub label="Daily sales invoices" value={r.dailyInvoiceRevenue} />
+              <Sub label="Event invoices" value={r.eventRevenue} />
+              <Line label="Legacy sales revenue" value={r.salesRevenue} />
+              <Total label="Gross revenue" value={r.grossRevenue} />
+              <Line label="Cost of goods sold" value={-r.cogs} neg />
+              <Total label="Gross profit" value={r.grossProfit} />
+              <Line label="Operating expenses" value={-r.opex} neg />
               <Line label="Payroll & commission" value={-r.payrollCost} neg />
-              {r.otherExp > 0 && <Line label="Other Expenses" value={-r.otherExp} neg />}
+              {r.otherExp > 0 && <Line label="Other expenses" value={-r.otherExp} neg />}
               <div className="border-t-2 pt-2 flex justify-between font-bold text-base">
                 <span>Net {r.netProfit >= 0 ? "Profit" : "Loss"}</span>
                 <span className={r.netProfit >= 0 ? "text-success" : "text-destructive"}>
@@ -304,7 +308,7 @@ const Reports = () => {
         {/* Expense breakdown */}
         <Card>
           <CardHeader className="pb-3">
-            <CardTitle className="text-base">Expense Breakdown</CardTitle>
+            <CardTitle className="text-base">Expense breakdown</CardTitle>
             <CardDescription>{rangeLabel} · {formatNairaCompact(r.totalCosts)}</CardDescription>
           </CardHeader>
           <CardContent>
@@ -333,18 +337,18 @@ const Reports = () => {
       {/* Revenue split + cash */}
       <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
         <Card>
-          <CardHeader className="pb-3"><CardTitle className="text-sm flex items-center gap-2"><TrendingUp className="h-4 w-4 text-green-600" />Revenue Split</CardTitle></CardHeader>
+          <CardHeader className="pb-3"><CardTitle className="text-sm flex items-center gap-2"><TrendingUp className="h-4 w-4 text-green-600" />Revenue split</CardTitle></CardHeader>
           <CardContent className="space-y-2 text-sm">
             <div className="flex justify-between"><span className="text-muted-foreground flex items-center gap-1.5"><FileText className="h-3.5 w-3.5" />Invoices</span><span className="font-semibold">{formatNairaCompact(r.invoiceRevenue)}</span></div>
-            <div className="flex justify-between"><span className="text-muted-foreground flex items-center gap-1.5"><ShoppingCart className="h-3.5 w-3.5" />Legacy Sales</span><span className="font-semibold">{formatNairaCompact(r.salesRevenue)}</span></div>
+            <div className="flex justify-between"><span className="text-muted-foreground flex items-center gap-1.5"><ShoppingCart className="h-3.5 w-3.5" />Legacy sales</span><span className="font-semibold">{formatNairaCompact(r.salesRevenue)}</span></div>
             <div className="border-t pt-2 flex justify-between font-bold"><span>Total</span><span className="text-green-700">{formatNairaCompact(r.grossRevenue)}</span></div>
           </CardContent>
         </Card>
         <Card>
-          <CardHeader className="pb-3"><CardTitle className="text-sm flex items-center gap-2"><Banknote className="h-4 w-4 text-blue-600" />Cash Position</CardTitle></CardHeader>
+          <CardHeader className="pb-3"><CardTitle className="text-sm flex items-center gap-2"><Banknote className="h-4 w-4 text-blue-600" />Cash position</CardTitle></CardHeader>
           <CardContent className="space-y-2 text-sm">
-            <div className="flex justify-between"><span className="text-muted-foreground">Cash Collected ({rangeLabel})</span><span className="font-semibold">{formatNairaCompact(r.cashCollected)}</span></div>
-            <div className="flex justify-between"><span className="text-muted-foreground">Outstanding Receivables</span><span className="font-semibold text-amber-600">{formatNairaCompact(r.receivables)}</span></div>
+            <div className="flex justify-between"><span className="text-muted-foreground">Cash collected ({rangeLabel})</span><span className="font-semibold">{formatNairaCompact(r.cashCollected)}</span></div>
+            <div className="flex justify-between"><span className="text-muted-foreground">Outstanding receivables</span><span className="font-semibold text-amber-600">{formatNairaCompact(r.receivables)}</span></div>
           </CardContent>
         </Card>
       </div>

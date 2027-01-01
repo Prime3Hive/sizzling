@@ -116,6 +116,8 @@ interface Props {
   onExpenseUpdated?: () => void;
   /** Open the add form as soon as it mounts (the "New expense" shortcut). */
   openOnMount?: boolean;
+  /** Bumped by the page each time a new expense is asked for after mount (?new=1). */
+  openRequest?: number;
 }
 
 const METHODS_NEEDING_BANK = new Set(['transfer', 'card', 'pos']);
@@ -127,6 +129,7 @@ export default function ExpenseFormDialog({
   onEditOpenChange,
   onExpenseUpdated,
   openOnMount,
+  openRequest = 0,
 }: Props) {
   const { user } = useAuth();
   const { isAdmin } = useRoles();
@@ -285,6 +288,10 @@ export default function ExpenseFormDialog({
     // Only on mount: the shortcut opens the form once, not on every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  useEffect(() => {
+    if (openRequest > 0 && !isEditMode) { reset(); setSelfOpen(true); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openRequest]);
 
   const uploadReceipt = async (): Promise<string | null> => {
     if (!receiptFile || !user) return null;
@@ -767,7 +774,7 @@ export default function ExpenseFormDialog({
       {!isEditMode && (
         <Button className="h-11" onClick={() => { reset(); setSelfOpen(true); }}>
           <Plus className="mr-2 h-4 w-4" aria-hidden />
-          Add Expense
+          Add expense
         </Button>
       )}
 

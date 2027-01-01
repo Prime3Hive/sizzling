@@ -216,7 +216,7 @@ export function ResponsiveTable<T>({
                 <dl className="mt-2.5 grid grid-cols-2 gap-x-3 gap-y-2">
                   {bodyCols.map((c) => (
                     <div key={c.key} className="flex min-w-0 flex-col">
-                      <dt className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                      <dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                         {c.header}
                       </dt>
                       <dd className="text-sm">{c.cell(row)}</dd>

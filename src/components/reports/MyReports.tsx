@@ -32,6 +32,7 @@ import { MoneyInput } from '@/components/ui/money-input';
 import { formatNairaCompact } from '@/lib/currency';
 import { PhoneSummary } from '@/components/shell/phone';
 import { todayLagos } from "@/lib/dates";
+import { statusLabel } from '@/components/shell/ui';
 
 interface Assignment { id: string; report_type: ReportType; cadence: string; due_time: string | null; active: boolean; }
 interface Product { id: string; name: string; uom: string | null; price: number | null; }
@@ -46,7 +47,7 @@ export default function MyReports() {
   const { toast } = useToast();
   const qc = useQueryClient();
 
-  const newParam = useNewParam();
+  const newParam = useNewParam((kind) => { setType(kind === 'expense' ? 'expense' : 'sales'); setOpen(true); });
   const [open, setOpen] = useState(!!newParam);
   const [viewing, setViewing] = useState<Report | null>(null);
   const [type, setType] = useState<ReportType>(newParam === 'expense' ? 'expense' : 'sales');
@@ -273,10 +274,10 @@ export default function MyReports() {
     <div className="space-y-6 max-md:space-y-4">
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
-          <h2 className="text-xl font-semibold">My Reports</h2>
+          <h2 className="text-xl font-semibold">My reports</h2>
           <p className="text-sm text-muted-foreground">Submit your assigned reports on time — timeliness affects your performance.</p>
         </div>
-        <Button onClick={openNew}><Plus className="h-4 w-4 mr-2" />Submit Report</Button>
+        <Button onClick={openNew}><Plus className="h-4 w-4 mr-2" />Submit report</Button>
       </div>
 
       {/* Quick performance summary */}
@@ -369,10 +370,10 @@ export default function MyReports() {
                 {rows.map(r => (
                   <TableRow key={r.id} className="cursor-pointer" onClick={() => setViewing(r)}>
                     <TableCell className="font-medium">{REPORT_TYPES[r.report_type]?.label ?? r.report_type}</TableCell>
-                    <TableCell className="text-sm">{format(parseISO(r.report_date), 'dd MMM yyyy')}</TableCell>
-                    <TableCell className="text-sm text-muted-foreground">{format(parseISO(r.submitted_at), 'dd MMM, HH:mm')}</TableCell>
+                    <TableCell className="text-sm">{format(parseISO(r.report_date), 'd MMM yyyy')}</TableCell>
+                    <TableCell className="text-sm text-muted-foreground">{format(parseISO(r.submitted_at), 'd MMM, HH:mm')}</TableCell>
                     <TableCell>{r.amount != null ? formatNairaCompact(r.amount) : '—'}</TableCell>
-                    <TableCell><Badge className={`text-xs border capitalize ${REPORT_STATUS_COLOR[r.status as keyof typeof REPORT_STATUS_COLOR] ?? ''}`}>{r.status}</Badge></TableCell>
+                    <TableCell><Badge className={`text-xs border ${REPORT_STATUS_COLOR[r.status as keyof typeof REPORT_STATUS_COLOR] ?? ''}`}>{statusLabel(r.status)}</Badge></TableCell>
                     <TableCell>
                       <Badge className={`text-xs border ${gradeColor(r.grade ?? '—')}`}>
                         {r.grade ?? '—'}{r.performance_score != null ? ` · ${r.performance_score}` : ''}
@@ -395,7 +396,7 @@ export default function MyReports() {
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>Submit Report</DialogTitle>
+            <DialogTitle>Submit report</DialogTitle>
             <DialogDescription>{REPORT_TYPES[type].blurb}{REPORT_TYPES[type].convertsTo ? ` Converts to ${REPORT_TYPES[type].convertsTo} once approved.` : ''}</DialogDescription>
           </DialogHeader>
 

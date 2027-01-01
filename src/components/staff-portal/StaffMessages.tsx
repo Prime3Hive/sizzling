@@ -23,7 +23,7 @@ const messageCategories = [
   { value: 'suggestion', label: 'Suggestion', icon: MessageSquare },
   { value: 'compliment', label: 'Compliment', icon: ThumbsUp },
   { value: 'observation', label: 'Observation', icon: Eye },
-  { value: 'theft', label: 'Theft Report', icon: AlertTriangle },
+  { value: 'theft', label: 'Theft report', icon: AlertTriangle },
 ];
 
 const categoryColors: Record<string, string> = {
@@ -119,7 +119,7 @@ export default function StaffMessages() {
           });
           await supabase.from('notifications').insert({
             user_id: target.user_id,
-            title: 'Broadcast Message',
+            title: 'Broadcast message',
             message: `${form.subject}`,
             type: 'message',
           });
@@ -154,7 +154,7 @@ export default function StaffMessages() {
         await supabase.from('notifications').insert(
           adminIds.map((adminId: string) => ({
             user_id: adminId,
-            title: 'New Staff Message',
+            title: 'New staff message',
             message: `${senderName}: ${form.subject}`,
             type: 'message',
           }))
@@ -173,7 +173,7 @@ export default function StaffMessages() {
 
       await supabase.from('notifications').insert({
         user_id: form.recipient_id,
-        title: 'New Message',
+        title: 'New message',
         message: `You have a new ${form.category} message: ${form.subject}`,
         type: 'message',
       });
@@ -195,7 +195,7 @@ export default function StaffMessages() {
           for (const admin of (admins || []).filter((a: any) => a.user_id !== user!.id)) {
             await supabase.from('notifications').insert({
               user_id: admin.user_id,
-              title: 'HR Message to Staff (Copy)',
+              title: 'HR Message to staff (Copy)',
               message: `HR ${senderName} sent a message to staff: ${form.subject}`,
               type: 'message',
             });
@@ -250,7 +250,7 @@ export default function StaffMessages() {
           // Re-notify each recipient
           await supabase.from('notifications').insert({
             user_id: sibling.recipient_id,
-            title: '📢 Broadcast Updated',
+            title: '📢 Broadcast updated',
             message: `A broadcast message has been updated: ${editForm.subject}`,
             type: 'message',
           });
@@ -267,7 +267,7 @@ export default function StaffMessages() {
         // Re-notify the recipient
         await supabase.from('notifications').insert({
           user_id: selectedMsg.recipient_id,
-          title: '✏️ Message Updated',
+          title: '✏️ Message updated',
           message: `A message sent to you has been updated: ${editForm.subject}`,
           type: 'message',
         });
@@ -385,7 +385,7 @@ export default function StaffMessages() {
             <Button><Plus className="h-4 w-4 mr-2" />Compose</Button>
           </DialogTrigger>
           <DialogContent>
-            <DialogHeader><DialogTitle>Compose Message</DialogTitle></DialogHeader>
+            <DialogHeader><DialogTitle>Compose message</DialogTitle></DialogHeader>
             <div className="space-y-4">
               <div className="space-y-2">
                 <Label>Category</Label>
@@ -429,7 +429,7 @@ export default function StaffMessages() {
                 <Textarea value={form.message} onChange={e => setForm({ ...form, message: e.target.value })} placeholder="Your message..." rows={5} />
               </div>
               <Button onClick={() => sendMutation.mutate()} disabled={((isAdmin || isHR) && !form.recipient_id) || !form.subject || !form.message || sendMutation.isPending} className="w-full">
-                <Send className="h-4 w-4 mr-2" />{sendMutation.isPending ? 'Sending...' : 'Send Message'}
+                <Send className="h-4 w-4 mr-2" />{sendMutation.isPending ? 'Sending...' : 'Send message'}
               </Button>
             </div>
           </DialogContent>
@@ -438,7 +438,7 @@ export default function StaffMessages() {
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <Card>
-          <CardHeader><CardTitle className="text-sm">Inbox & Sent</CardTitle></CardHeader>
+          <CardHeader><CardTitle className="text-sm">Inbox & sent</CardTitle></CardHeader>
           <CardContent className="p-0">
             {/* Radix lays its content out as a table, which grows with a long subject instead of cutting it. */}
             <ScrollArea className="h-[400px] [&>[data-radix-scroll-area-viewport]>div]:!block">
@@ -483,7 +483,7 @@ export default function StaffMessages() {
         </Card>
 
         <Card>
-          <CardHeader><CardTitle className="text-sm">Message Detail</CardTitle></CardHeader>
+          <CardHeader><CardTitle className="text-sm">Message detail</CardTitle></CardHeader>
           <CardContent>
             {selectedMsg ? (
               <div className="space-y-3">
@@ -526,7 +526,7 @@ export default function StaffMessages() {
       <Dialog open={editOpen} onOpenChange={setEditOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Edit Message</DialogTitle>
+            <DialogTitle>Edit message</DialogTitle>
             <DialogDescription>
               {selectedMsg?.subject?.includes('[Broadcast]')
                 ? 'This is a broadcast — all copies will be updated and every recipient re-notified.'
@@ -573,7 +573,7 @@ export default function StaffMessages() {
       <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Delete Message</DialogTitle>
+            <DialogTitle>Delete message</DialogTitle>
             <DialogDescription>
               {selectedMsg?.subject?.includes('[Broadcast]') && isAdmin
                 ? 'This is a broadcast — all copies sent to every staff member will be permanently deleted.'

@@ -33,7 +33,7 @@ export function WeekDots({ days, size = 'md' }: {
             >
               {meta?.code ?? '–'}
             </span>
-            <span aria-hidden className="text-[11.5px] font-semibold text-muted-foreground">{day}</span>
+            <span aria-hidden className="text-xs font-semibold text-muted-foreground">{day}</span>
           </li>
         );
       })}

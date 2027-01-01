@@ -38,7 +38,7 @@ export function BrandMark({ size = 40 }: { size?: number }) {
       className="relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-xl border bg-white"
       style={{ width: size, height: size }}
     >
-      <img src="/favicon.png" alt="" className="h-full w-full object-contain p-0.5" />
+      <img src="/icons/logo-64.png" srcSet="/icons/logo-64.png 1x, /icons/logo-128.png 2x" alt="" className="h-full w-full object-contain p-0.5" />
     </span>
   );
 }
@@ -139,7 +139,7 @@ function SidebarLink({ to, icon: Icon, label, active, badge, tour, collapsed = f
         {!collapsed && <span className="flex-1 truncate">{label}</span>}
         {badge ? (
           collapsed
-            ? <Badge n={badge} className="absolute -right-1.5 -top-1.5 h-[18px] min-w-[18px] px-1 text-[10.5px] ring-2 ring-card" />
+            ? <Badge n={badge} className="absolute -right-1.5 -top-1.5 h-[18px] min-w-[18px] px-1 text-xs ring-2 ring-card" />
             : <Badge n={badge} />
         ) : null}
       </Link>
@@ -151,7 +151,7 @@ function SectionLabel({ children, collapsed = false }: { children: React.ReactNo
   // Folded, the heading becomes a hairline so groups still read as groups.
   if (collapsed) return <div role="separator" aria-hidden className="mx-auto my-3 h-px w-6 bg-border" />;
   return (
-    <div className="px-3 pb-1.5 pt-5 text-[11.5px] font-bold uppercase tracking-[0.08em] text-muted-foreground">
+    <div className="px-3 pb-1.5 pt-5 text-xs font-bold uppercase tracking-[0.08em] text-muted-foreground">
       {children}
     </div>
   );
@@ -238,7 +238,7 @@ function Sidebar({ access, badge, collapsed, onToggle }: {
 
   const toggleLabel = collapsed ? 'Expand sidebar' : 'Collapse sidebar';
   const toggleButton = (
-    <RailTip show label={<span>{toggleLabel} <kbd className="ml-1 rounded border px-1 text-[10px] font-bold">Ctrl B</kbd></span>}>
+    <RailTip show label={<span>{toggleLabel} <kbd className="ml-1 rounded border px-1 text-xs font-bold">Ctrl B</kbd></span>}>
       <button
         type="button"
         onClick={onToggle}
@@ -282,7 +282,7 @@ function Sidebar({ access, badge, collapsed, onToggle }: {
         </div>
       )}
 
-      <RailTip show={collapsed} label={<span>Search <kbd className="ml-1 rounded border px-1 text-[10px] font-bold">Ctrl K</kbd></span>}>
+      <RailTip show={collapsed} label={<span>Search <kbd className="ml-1 rounded border px-1 text-xs font-bold">Ctrl K</kbd></span>}>
         <button
           type="button"
           onClick={openCommandPalette}
@@ -296,7 +296,7 @@ function Sidebar({ access, badge, collapsed, onToggle }: {
           <Search className="h-4 w-4 shrink-0" aria-hidden />
           {!collapsed && <>
             <span className="flex-1 truncate text-left">Search or jump to…</span>
-            <kbd className="rounded-md border bg-card px-1.5 py-0.5 text-[11px] font-bold">Ctrl K</kbd>
+            <kbd className="rounded-md border bg-card px-1.5 py-0.5 text-xs font-bold">Ctrl K</kbd>
           </>}
         </button>
       </RailTip>
@@ -397,6 +397,27 @@ function titleFor(pathname: string, search: string, access: NavAccess): string {
   return here.tab.label === 'Overview' ? here.workspace.label : here.tab.label;
 }
 
+const SITE_TITLE = 'Sizzling Spices Portal';
+
+/** The browser tab's name for a page: the same name the breadcrumb ends on. */
+function documentTitleFor(pathname: string, search: string, access: NavAccess): string {
+  const name = pathname === '/dashboard' ? 'Home'
+    : pathname === '/me' ? 'Me'
+    : pathname === '/pending-approval' ? 'Waiting for approval'
+    : pathname === '/business/sms' ? 'SMS'
+    : pathname.startsWith('/business/inventory/item/') ? 'Stock item'
+    : titleFor(pathname, search, access);
+  return name === 'Sizzling Spices' ? SITE_TITLE : `${name} · Sizzling Spices`;
+}
+
+/** One title per page, so tabs, history and screen readers can tell pages apart. */
+function useDocumentTitle(access: NavAccess, signedIn: boolean) {
+  const { pathname, search } = useLocation();
+  const title = signedIn ? documentTitleFor(pathname, search, access) : SITE_TITLE;
+  useEffect(() => { document.title = title; }, [title]);
+  useEffect(() => () => { document.title = SITE_TITLE; }, []);
+}
+
 function DesktopTopBar({ access }: { access: NavAccess }) {
   const { pathname, search } = useLocation();
   const here = locate(pathname, search, access);
@@ -483,7 +504,7 @@ function MobileTabBar({ access, badge, onCreate }: { access: NavAccess; badge: n
       aria-current={active ? 'page' : undefined}
       aria-label={n ? `${label}, ${n} waiting` : undefined}
       className={cn(
-        'relative flex h-16 flex-1 flex-col items-center justify-center gap-1 text-[11.5px] font-semibold',
+        'relative flex h-16 flex-1 flex-col items-center justify-center gap-1 text-xs font-semibold',
         active ? 'text-primary' : 'text-muted-foreground',
       )}
     >
@@ -491,7 +512,7 @@ function MobileTabBar({ access, badge, onCreate }: { access: NavAccess; badge: n
         <Icon className="h-[22px] w-[22px]" aria-hidden />
       </span>
       {label}
-      {n ? <Badge n={n} className="absolute left-1/2 top-1.5 ml-2 h-[18px] min-w-[18px] border-2 border-card text-[11px]" /> : null}
+      {n ? <Badge n={n} className="absolute left-1/2 top-1.5 ml-2 h-[18px] min-w-[18px] border-2 border-card text-xs" /> : null}
     </NavLink>
   );
 
@@ -510,7 +531,7 @@ function MobileTabBar({ access, badge, onCreate }: { access: NavAccess; badge: n
           type="button"
           onClick={onCreate}
           data-tour="new"
-          className="flex h-16 flex-1 flex-col items-center justify-end gap-1 pb-[7px] text-[11.5px] font-semibold text-muted-foreground"
+          className="flex h-16 flex-1 flex-col items-center justify-end gap-1 pb-[7px] text-xs font-semibold text-muted-foreground"
         >
           <span className="-mt-6 inline-flex h-[54px] w-[54px] items-center justify-center rounded-[18px] bg-primary text-primary-foreground shadow-[0_10px_22px_-8px_hsl(var(--primary)/0.7)] ring-4 ring-background transition-transform active:scale-95">
             <Plus className="h-[26px] w-[26px]" strokeWidth={2.4} aria-hidden />
@@ -587,18 +608,25 @@ export default function AppShell() {
   const [collapsed, toggleSidebar] = useSidebarCollapsed();
   useTrackRecent(access);
   usePrefetchOnIntent(['/inbox', '/work', '/me', '/dashboard']);
+  useDocumentTitle(access, !!user);
 
   if (!user) return <Outlet />;
 
   return (
     <div className="flex min-h-svh w-full bg-background">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[100] focus:rounded-lg focus:bg-primary focus:px-4 focus:py-2.5 focus:text-sm focus:font-semibold focus:text-primary-foreground focus:shadow-lg"
+      >
+        Skip to content
+      </a>
       <Sidebar access={access} badge={badge} collapsed={collapsed} onToggle={toggleSidebar} />
       <div className="flex min-w-0 flex-1 flex-col">
         <DesktopTopBar access={access} />
         <MobileTopBar access={access} />
         <OfflineBanner />
         <SharedLoginBanner />
-        <main className="mx-auto w-full min-w-0 max-w-[1560px] flex-1 px-4 py-5 pb-[calc(96px+env(safe-area-inset-bottom))] sm:px-6 lg:px-8 lg:py-8 lg:pb-10">
+        <main id="main-content" tabIndex={-1} className="mx-auto w-full min-w-0 max-w-[1560px] flex-1 px-4 outline-none py-5 pb-[calc(96px+env(safe-area-inset-bottom))] sm:px-6 lg:px-8 lg:py-8 lg:pb-10">
           <WorkspaceTabs access={access} />
           <RouteErrorBoundary resetKey={location.pathname}>
             <Outlet />

@@ -44,7 +44,7 @@ export default function Production() {
   const data = useProductionData();
   const { items, recipes, runs, lots, warehouses, itemById, lotById, nameOf, refresh, isLoading } = data;
 
-  const wantsNew = useNewParam();
+  const wantsNew = useNewParam((kind) => { if (kind === '1' && canRecord) openRecord(null); });
   const [tab, setTab] = useState('runs');
   const [recordOpen, setRecordOpen] = useState(wantsNew === '1' && canRecord);
   const [recordRecipe, setRecordRecipe] = useState<string | null>(null);

@@ -81,7 +81,7 @@ export function SmsSettingsDialog({ open, onOpenChange, settings, balance }: {
                 <>
                   <p className="font-semibold">Not connected to Termii</p>
                   <p className="text-muted-foreground">
-                    {balance?.error ?? 'The Termii API key and base URL have not been given to the portal yet.'} The steps are in DEPLOYMENT.md under "SMS".
+                    {balance?.error ?? 'The Termii API key and base URL have not been added to the portal yet.'} Whoever deploys the portal adds them as server settings.
                   </p>
                 </>
               )}

@@ -169,7 +169,7 @@ export default function StaffMyDocuments() {
                     </span>
                   )}
                   <span className="text-xs text-muted-foreground">
-                    Added {format(new Date(doc.created_at), 'dd MMM yyyy')}
+                    Added {format(new Date(doc.created_at), 'd MMM yyyy')}
                   </span>
                 </div>
               </div>

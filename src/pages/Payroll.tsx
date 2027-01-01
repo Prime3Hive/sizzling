@@ -8,9 +8,11 @@ import { ResponsiveTable, type ResponsiveColumn } from '@/components/ui/responsi
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Plus, FileSpreadsheet, FileText, CheckCircle, Clock, Users, DollarSign, Calendar, Pencil, Trash2 } from 'lucide-react';
+import { Plus, FileSpreadsheet, FileText, CheckCircle, Clock, Users, DollarSign, Calendar, Pencil, Ban, MoreHorizontal } from 'lucide-react';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { TablePagination } from '@/components/ui/table-pagination';
+import { usePagination } from '@/hooks/usePagination';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
@@ -27,6 +29,7 @@ import { Switch } from '@/components/ui/switch';
 import { computeStatutory, manualDeductions, type StatutoryResult } from '@/lib/payrollNigeria';
 import { Money } from "@/components/shell/ui";
 import { ListToolbar, PhoneSummary } from "@/components/shell/phone";
+import { statusLabel } from '@/components/shell/ui';
 
 interface StaffProfile {
   id: string;
@@ -102,6 +105,11 @@ const Payroll = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [periodFilter, setPeriodFilter] = useState('');
+  // Which pay period is loaded: a period_end date, 'all', or '' until the latest is known.
+  const [payPeriod, setPayPeriod] = useState('');
+  // The record being cancelled, and the reason typed for it.
+  const [cancelRecord, setCancelRecord] = useState<PayrollRecord | null>(null);
+  const [cancelReason, setCancelReason] = useState('');
   const [selectedStaffId, setSelectedStaffId] = useState('');
   const [allowances, setAllowances] = useState(0);
   const [deductions, setDeductions] = useState(0);
@@ -159,16 +167,47 @@ const Payroll = () => {
     if (error) throw error;
   };
 
-  const { data: payrollRecords = [], isLoading } = useQuery({
-    queryKey: ['payroll-records', periodFilter],
+  // The pay periods that have records, newest first. Two small columns, so the
+  // page can open on the latest period instead of downloading every record.
+  const { data: payPeriods = [], isLoading: periodsLoading } = useQuery({
+    queryKey: ['payroll-records', 'periods'],
+    queryFn: async () => {
+      const { data, error } = await supabase.from('payroll_records')
+        .select('period_start, period_end').is('cancelled_at', null)
+        .order('period_end', { ascending: false });
+      if (error) throw error;
+      const seen = new Map<string, { start: string; end: string }>();
+      for (const r of data ?? []) if (!seen.has(r.period_end)) seen.set(r.period_end, { start: r.period_start, end: r.period_end });
+      return [...seen.values()];
+    },
+  });
+  // Open on the latest period; fall back to it if the chosen one no longer has records.
+  useEffect(() => {
+    if (periodsLoading) return;
+    if (payPeriod === 'all') return;
+    if (!payPeriods.some((p) => p.end === payPeriod)) setPayPeriod(payPeriods[0]?.end ?? 'all');
+  }, [payPeriods, periodsLoading, payPeriod]);
+
+  const { data: payrollRecords = [], isLoading: recordsLoading } = useQuery({
+    queryKey: ['payroll-records', 'list', payPeriod, periodFilter],
+    enabled: payPeriod !== '',
     queryFn: async () => {
       let query = supabase.from('payroll_records').select('*').is('cancelled_at', null).order('created_at', { ascending: false });
+      if (payPeriod !== 'all') query = query.eq('period_end', payPeriod);
       if (periodFilter && periodFilter !== 'all') query = query.eq('salary_period', periodFilter);
       const { data, error } = await query;
       if (error) throw error;
       return (data || []) as PayrollRecord[];
     },
+    placeholderData: (previous) => previous,
   });
+  const isLoading = periodsLoading || (payPeriod !== '' && recordsLoading);
+
+  /** After a run: reload, then show the period that was just generated. */
+  const showPeriod = async (periodEnd: string) => {
+    await queryClient.invalidateQueries({ queryKey: ['payroll-records'] });
+    setPayPeriod(periodEnd);
+  };
 
   // Check for duplicate payroll
   const checkDuplicate = async (staffId: string, periodStart: string, periodEnd: string): Promise<boolean> => {
@@ -254,15 +293,15 @@ const Payroll = () => {
         const rec = records[i];
         await supabase.from('notifications').insert({
           user_id: staff.linked_user_id,
-          title: '💰 Payslip Ready',
+          title: '💰 Payslip ready',
           message: `Your payslip for ${formData.period_start} – ${formData.period_end} has been generated. Basic: ₦${Number(rec.basic_salary).toLocaleString()}, Allowances: ₦${Number(rec.allowances).toLocaleString()}${rec.commission > 0 ? `, Commission: ₦${Number(rec.commission).toLocaleString()}` : ''}, Deductions: ₦${Number(rec.deductions).toLocaleString()}, Net Pay: ₦${Number(rec.net_pay).toLocaleString()}. View details in My Payslip.`,
           type: 'payroll',
         });
       }
       return { created: newStaff.length, skipped: skippedCount };
     },
-    onSuccess: (result) => {
-      queryClient.invalidateQueries({ queryKey: ['payroll-records'] });
+    onSuccess: (result, vars) => {
+      void showPeriod(vars.period_end);
       queryClient.invalidateQueries({ queryKey: ['payroll-pending-commission'] });
       setShowDialog(false);
       setAllowances(0);
@@ -325,14 +364,14 @@ const Payroll = () => {
       if (staff.linked_user_id) {
         await supabase.from('notifications').insert({
           user_id: staff.linked_user_id,
-          title: '💰 Payslip Ready',
+          title: '💰 Payslip ready',
           message: `Your payslip for ${formData.period_start} – ${formData.period_end} has been generated. Basic: ₦${Number(formData.basic_salary).toLocaleString()}, Allowances: ₦${Number(formData.allowances).toLocaleString()}${comm.amount > 0 ? `, Commission: ₦${comm.amount.toLocaleString()}` : ''}, Deductions: ₦${Number(stat.totalDeductions).toLocaleString()}, Net Pay: ₦${Number(netPay).toLocaleString()}. View details in My Payslip.`,
           type: 'payroll',
         });
       }
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['payroll-records'] });
+    onSuccess: (_result, vars) => {
+      void showPeriod(vars.period_end);
       queryClient.invalidateQueries({ queryKey: ['payroll-pending-commission'] });
       setShowDialog(false);
       setSelectedStaffId('');
@@ -379,18 +418,19 @@ const Payroll = () => {
 
   // Cancellation, not deletion — a paid salary is a fact about someone's pay.
   const deleteMutation = useMutation({
-    mutationFn: async (id: string) => {
-      const reason = window.prompt('Why is this payroll record being cancelled?')?.trim();
-      if (!reason) throw new Error('A cancellation needs a reason. Nothing was changed.');
+    mutationFn: async ({ id, reason }: { id: string; reason: string }) => {
+      if (!reason.trim()) throw new Error('A cancellation needs a reason. Nothing was changed.');
       const { error } = await (supabase as any)
         .from('payroll_records')
-        .update({ cancelled_at: new Date().toISOString(), cancellation_reason: reason })
+        .update({ cancelled_at: new Date().toISOString(), cancellation_reason: reason.trim() })
         .eq('id', id);
       if (error) throw error;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['payroll-records'] });
       queryClient.invalidateQueries({ queryKey: ['payroll-pending-commission'] });
+      setCancelRecord(null);
+      setCancelReason('');
       toast({ title: 'Cancelled', description: 'Payroll record cancelled and its posting reversed. Any commission on it returns to the next run.' });
     },
     onError: (error: any) => toast({ title: 'Error', description: error.message, variant: 'destructive' }),
@@ -426,8 +466,8 @@ const Payroll = () => {
         if (staffProfile?.linked_user_id) {
           await supabase.from('notifications').insert({
             user_id: staffProfile.linked_user_id,
-            title: 'Salary Paid',
-            message: `Your salary of ${formatNairaCompact(Number(record.net_pay))} for ${format(new Date(record.period_start), 'dd MMM')} – ${format(new Date(record.period_end), 'dd MMM yyyy')} has been processed.`,
+            title: 'Salary paid',
+            message: `Your salary of ${formatNairaCompact(Number(record.net_pay))} for ${format(new Date(record.period_start), 'd MMM')} – ${format(new Date(record.period_end), 'd MMM yyyy')} has been processed.`,
             type: 'payroll',
             related_id: id,
           });
@@ -450,6 +490,10 @@ const Payroll = () => {
     });
   }, [payrollRecords, searchTerm, statusFilter]);
 
+  const paging = usePagination(filteredRecords, 25);
+  const periodText = (r: { period_start: string; period_end: string }) =>
+    `${format(new Date(r.period_start), 'd MMM')} – ${format(new Date(r.period_end), 'd MMM yyyy')}`;
+
   const totalNetPay = filteredRecords.reduce((sum, r) => sum + Number(r.net_pay), 0);
   const totalBasic = filteredRecords.reduce((sum, r) => sum + Number(r.basic_salary), 0);
   const paidCount = filteredRecords.filter(r => r.status === 'paid').length;
@@ -464,7 +508,7 @@ const Payroll = () => {
       r.paye ?? 0, r.pension_employee ?? 0, r.nhf ?? 0, r.other_deductions ?? r.deductions,
       r.deductions, r.net_pay, r.pension_employer ?? 0,
       r.bank_name, r.account_number, r.account_name, r.status,
-      r.paid_at ? format(new Date(r.paid_at), 'dd MMM yyyy') : '',
+      r.paid_at ? format(new Date(r.paid_at), 'd MMM yyyy') : '',
     ]);
     rows.push(['', '', '', '', '', '', '', 'TOTAL', totalBasic,
       filteredRecords.reduce((s, r) => s + Number(r.allowances), 0),
@@ -549,9 +593,8 @@ const Payroll = () => {
   // Export the current (filtered) payroll list as a register PDF
   const exportToPdf = () => {
     const statusLabel = statusFilter === 'all' ? 'All statuses' : statusFilter === 'paid' ? 'Paid' : 'Pending';
-    const periodLabel = periodFilter && periodFilter !== 'all'
-      ? (SALARY_PERIODS.find(p => p.value === periodFilter)?.label ?? periodFilter)
-      : 'All periods';
+    const chosen = payPeriods.find((p) => p.end === payPeriod);
+    const periodLabel = chosen ? periodText({ period_start: chosen.start, period_end: chosen.end }) : 'All periods';
     exportPayrollRegisterPdf(filteredRecords, {
       scopeLabel: 'All Staff',
       filterLabel: `Status: ${statusLabel} · Period: ${periodLabel}`,
@@ -608,63 +651,69 @@ const Payroll = () => {
 
   const payrollColumns: ResponsiveColumn<PayrollRecord>[] = [
     { key: "sn", header: "S/N", hideOnMobile: true, cell: (r) => filteredRecords.indexOf(r) + 1 },
-    { key: "staffId", header: "Staff ID", cell: (r) => <span className="font-mono text-xs">{r.staff_id_number}</span> },
-    { key: "name", header: "Staff Name", primary: true, cell: (r) => <span className="font-medium">{r.staff_name}</span> },
+    { key: "staffId", header: "Staff ID", hideOnMobile: true, cell: (r) => <span className="font-mono text-xs">{r.staff_id_number}</span> },
+    { key: "name", header: "Staff name", primary: true, cell: (r) => <span className="font-medium">{r.staff_name}</span> },
     { key: "dept", header: "Department", cell: (r) => <span className="text-muted-foreground">{r.department || '-'}</span> },
     {
       key: "period", header: "Period",
       cell: (r) => (
         <div className="text-sm">
           <Badge variant="outline" className="text-xs uppercase">{r.salary_period}</Badge>
-          <p className="text-xs text-muted-foreground mt-1">{format(new Date(r.period_start), 'dd MMM')} – {format(new Date(r.period_end), 'dd MMM yyyy')}</p>
+          <p className="text-xs text-muted-foreground mt-1">{format(new Date(r.period_start), 'd MMM')} – {format(new Date(r.period_end), 'd MMM yyyy')}</p>
         </div>
       ),
     },
-    { key: "basic", header: "Basic Salary", align: "right", cell: (r) => formatNairaCompact(Number(r.basic_salary)) },
+    { key: "basic", header: "Basic salary", align: "right", cell: (r) => formatNairaCompact(Number(r.basic_salary)) },
     { key: "allow", header: "Allowances", align: "right", cell: (r) => <span className="text-green-600">{formatNairaCompact(Number(r.allowances))}</span> },
     ...(filteredRecords.some(r => Number(r.commission ?? 0) > 0) ? [{
       key: "comm", header: "Commission", align: "right" as const,
       cell: (r: PayrollRecord) => <span className="text-green-600">{formatNairaCompact(Number(r.commission ?? 0))}</span>,
     }] : []),
     { key: "deduct", header: "Deductions", align: "right", cell: (r) => <span className="text-destructive">{formatNairaCompact(Number(r.deductions))}</span> },
-    { key: "net", header: "Net Pay", align: "right", cell: (r) => <span className="font-bold">{formatNairaCompact(Number(r.net_pay))}</span> },
-    { key: "bank", header: "Bank Details", hideOnMobile: true, cell: (r) => <span className="text-xs text-muted-foreground">{r.bank_name ? `${r.bank_name} - ${r.account_number}` : '-'}</span> },
+    { key: "net", header: "Net pay", align: "right", cell: (r) => <span className="font-bold">{formatNairaCompact(Number(r.net_pay))}</span> },
+    { key: "bank", header: "Bank details", hideOnMobile: true, cell: (r) => <span className="text-xs text-muted-foreground">{r.bank_name ? `${r.bank_name} - ${r.account_number}` : '-'}</span> },
     { key: "status", header: "Status", cell: (r) => <Badge variant={r.status === 'paid' ? 'default' : 'secondary'} className="text-xs">{r.status === 'paid' ? 'Paid' : 'Pending'}</Badge> },
     {
       key: "actions", header: "Actions", align: "right", mobileFooter: true,
       cell: (r) => (
         <div className="flex items-center gap-1 md:justify-end">
-          <Button size="sm" variant="ghost" title="Download payslip PDF" onClick={() => setPayslipRecord(r)} disabled={!!payslipRecord}>
-            <FileText className="h-3 w-3" />
+          <Button size="sm" variant="ghost" className="max-md:h-10 max-md:w-10" title="Download payslip PDF"
+            aria-label={`Download payslip for ${r.staff_name}, ${periodText(r)}`}
+            onClick={() => setPayslipRecord(r)} disabled={!!payslipRecord}>
+            <FileText className="h-3 w-3 max-md:h-4 max-md:w-4" aria-hidden="true" />
           </Button>
           {r.status === 'pending' && (
             <>
               {!(r as any).approved_by && canApprovePayroll && (
-                <Button size="sm" variant="outline" onClick={() => approvePayroll([r.id])}>Approve</Button>
+                <Button size="sm" variant="outline" className="max-md:h-10" onClick={() => approvePayroll([r.id])}>Approve</Button>
               )}
               {(!approvalRequired || (r as any).approved_by) ? (
-                <Button size="sm" variant="outline" onClick={() => markPaidMutation.mutate(r.id)}><CheckCircle className="h-3 w-3 mr-1" />Pay</Button>
+                <Button size="sm" variant="outline" className="max-md:h-10" onClick={() => markPaidMutation.mutate(r.id)}><CheckCircle className="h-3 w-3 mr-1" aria-hidden="true" />Pay</Button>
               ) : (
                 <span className="text-xs text-muted-foreground">Waiting for approval</span>
               )}
-              <Button size="sm" variant="ghost" onClick={() => { setEditRecord(r); }}><Pencil className="h-3 w-3" /></Button>
             </>
           )}
-          <AlertDialog>
-            <AlertDialogTrigger asChild>
-              <Button size="sm" variant="ghost" className="text-destructive hover:text-destructive"><Trash2 className="h-3 w-3" /></Button>
-            </AlertDialogTrigger>
-            <AlertDialogContent>
-              <AlertDialogHeader>
-                <AlertDialogTitle>Cancel payroll record?</AlertDialogTitle>
-                <AlertDialogDescription>This will cancel the payroll record for {r.staff_name} ({format(new Date(r.period_start), 'dd MMM')} – {format(new Date(r.period_end), 'dd MMM yyyy')}).</AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter>
-                <AlertDialogCancel>Cancel</AlertDialogCancel>
-                <AlertDialogAction onClick={() => deleteMutation.mutate(r.id)} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">Delete</AlertDialogAction>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
+          {/* Editing and cancelling sit behind a menu, away from the everyday buttons. */}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button size="sm" variant="ghost" className="max-md:h-10 max-md:w-10"
+                aria-label={`More actions for ${r.staff_name}, ${periodText(r)}`}>
+                <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              {r.status === 'pending' && (
+                <DropdownMenuItem onSelect={() => setEditRecord(r)}>
+                  <Pencil className="mr-2 h-4 w-4" aria-hidden="true" />Edit
+                </DropdownMenuItem>
+              )}
+              <DropdownMenuItem className="text-destructive focus:text-destructive"
+                onSelect={() => { setCancelReason(''); setCancelRecord(r); }}>
+                <Ban className="mr-2 h-4 w-4" aria-hidden="true" />{r.status === 'paid' ? 'Reverse this payment…' : 'Cancel record…'}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       ),
     },
@@ -675,7 +724,7 @@ const Payroll = () => {
       <div className="flex flex-wrap items-start justify-between gap-3">
         {/* The phone's top bar already names the page. */}
         <div className="max-lg:hidden">
-          <h1 className="text-2xl sm:text-3xl font-bold text-foreground">Payroll Management</h1>
+          <h1 className="text-2xl sm:text-3xl font-bold text-foreground">Payroll management</h1>
           <p className="text-muted-foreground mt-1">Generate and manage staff payroll</p>
         </div>
         {/* On a phone the buttons stay on one line and scroll sideways. */}
@@ -688,7 +737,7 @@ const Payroll = () => {
           </Button>
           <Button variant="outline" onClick={exportStatutorySchedules} disabled={filteredRecords.length === 0}
             title="PAYE / Pension / NHF remittance schedules for filing">
-            <FileSpreadsheet className="h-4 w-4 mr-2" />Statutory Schedules
+            <FileSpreadsheet className="h-4 w-4 mr-2" />Statutory schedules
           </Button>
           <Button variant="outline" disabled={filteredRecords.filter(r => r.status === 'pending').length === 0} onClick={async () => {
             const { saveFile } = await import('@/lib/saveFile');
@@ -702,16 +751,16 @@ const Payroll = () => {
               r.account_number || '',
               `"${r.account_name || ''}"`,
               Number(r.net_pay).toFixed(2),
-              `"${format(new Date(r.period_start), 'dd MMM')} - ${format(new Date(r.period_end), 'dd MMM yyyy')}"`,
+              `"${format(new Date(r.period_start), 'd MMM')} - ${format(new Date(r.period_end), 'd MMM yyyy')}"`,
             ].join(',')).join('\n');
             const blob = new Blob([header + csv], { type: 'text/csv;charset=utf-8' });
             saveFile(blob, `bank-transfers-${format(new Date(), 'yyyy-MM-dd')}.csv`);
           }}>
-            <FileSpreadsheet className="h-4 w-4 mr-2" />Bank Transfers
+            <FileSpreadsheet className="h-4 w-4 mr-2" />Bank transfers
           </Button>
           <Dialog open={showDialog} onOpenChange={setShowDialog}>
             <DialogTrigger asChild>
-              <Button><Plus className="h-4 w-4 mr-2" />Generate Payroll</Button>
+              <Button><Plus className="h-4 w-4 mr-2" />Generate payroll</Button>
             </DialogTrigger>
             <DialogContent className="max-w-lg">
               <form onSubmit={(e) => {
@@ -727,16 +776,16 @@ const Payroll = () => {
                 }
               }}>
                 <DialogHeader>
-                  <DialogTitle>Generate Payroll</DialogTitle>
+                  <DialogTitle>Generate payroll</DialogTitle>
                   <DialogDescription>Create payroll entries for staff. Duplicate periods are automatically skipped.</DialogDescription>
                 </DialogHeader>
                 <div className="grid gap-4 py-4">
                   <div className="grid gap-2">
                     <Label>Staff</Label>
                     <Select value={selectedStaffId} onValueChange={setSelectedStaffId}>
-                      <SelectTrigger><SelectValue placeholder="All Staff" /></SelectTrigger>
+                      <SelectTrigger><SelectValue placeholder="All staff" /></SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="all">All Staff</SelectItem>
+                        <SelectItem value="all">All staff</SelectItem>
                         {staffProfiles.filter(s => payableFor(s, FINAL_PAY_CUTOFF) || commissionFor(s.id, '').amount > 0).map(s => (
                           <SelectItem key={s.id} value={s.id}>
                             {s.full_name} — {formatNairaCompact(s.salary || 0)}{s.employment_status !== 'active' ? ' (left)' : ''}
@@ -746,15 +795,15 @@ const Payroll = () => {
                     </Select>
                   </div>
                   <div className="grid gap-2">
-                    <Label>Salary Period</Label>
+                    <Label>Salary period</Label>
                     <Select name="salary_period" defaultValue="monthly">
                       <SelectTrigger><SelectValue /></SelectTrigger>
                       <SelectContent>{SALARY_PERIODS.map(p => <SelectItem key={p.value} value={p.value}>{p.label}</SelectItem>)}</SelectContent>
                     </Select>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div className="grid gap-2"><Label>Period Start</Label><Input name="period_start" type="date" required /></div>
-                    <div className="grid gap-2"><Label>Period End</Label><Input name="period_end" type="date" required /></div>
+                    <div className="grid gap-2"><Label>Period start</Label><Input name="period_start" type="date" required /></div>
+                    <div className="grid gap-2"><Label>Period end</Label><Input name="period_end" type="date" required /></div>
                   </div>
                   {pendingCommission.length > 0 && (
                     <div className="rounded-md border border-green-200 bg-green-50 p-3 text-xs text-green-900 dark:border-green-500/30 dark:bg-green-500/10 dark:text-green-200">
@@ -767,13 +816,13 @@ const Payroll = () => {
                   )}
                   {selectedStaff && (
                     <div className="p-3 rounded-md bg-muted/50 text-sm">
-                      <p><strong>Basic Salary:</strong> {formatNairaCompact(selectedStaff.salary || 0)}</p>
-                      <p><strong>Bank:</strong> {selectedStaff.bank_name || 'N/A'} — {selectedStaff.account_number || 'N/A'}</p>
+                      <p><strong>Basic salary:</strong> {formatNairaCompact(selectedStaff.salary || 0)}</p>
+                      <p><strong>Bank:</strong> {selectedStaff.bank_name || '—'} · {selectedStaff.account_number || '—'}</p>
                     </div>
                   )}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="grid gap-2"><Label>Allowances (₦)</Label><Input type="number" min="0" step="0.01" value={allowances} onChange={e => setAllowances(parseFloat(e.target.value) || 0)} /></div>
-                    <div className="grid gap-2"><Label>Other Deductions (₦)</Label><Input type="number" min="0" step="0.01" value={deductions} onChange={e => setDeductions(parseFloat(e.target.value) || 0)} /></div>
+                    <div className="grid gap-2"><Label>Other deductions (₦)</Label><Input type="number" min="0" step="0.01" value={deductions} onChange={e => setDeductions(parseFloat(e.target.value) || 0)} /></div>
                   </div>
                   <div className="flex items-center justify-between rounded-md border p-3">
                     <div>
@@ -795,7 +844,7 @@ const Payroll = () => {
                         {preview.otherDeductions > 0 && (
                           <div className="flex justify-between text-destructive"><span>Other</span><span>−{formatNairaCompact(preview.otherDeductions)}</span></div>
                         )}
-                        <div className="flex justify-between border-t pt-1 font-semibold"><span>Net Pay</span><span>{formatNairaCompact(preview.netPay)}</span></div>
+                        <div className="flex justify-between border-t pt-1 font-semibold"><span>Net pay</span><span>{formatNairaCompact(preview.netPay)}</span></div>
                         <div className="flex justify-between text-muted-foreground"><span>Employer pension (10%)</span><span>{formatNairaCompact(preview.pensionEmployer)}</span></div>
                       </div>
                     );
@@ -820,11 +869,11 @@ const Payroll = () => {
       ]}>
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2"><CardTitle className="text-sm font-medium">Total Staff</CardTitle><Users className="h-4 w-4 text-muted-foreground" /></CardHeader>
+          <CardHeader className="flex flex-row items-center justify-between pb-2"><CardTitle className="text-sm font-medium">Total staff</CardTitle><Users className="h-4 w-4 text-muted-foreground" /></CardHeader>
           <CardContent><div className="text-2xl font-bold">{staffProfiles.filter(s => s.employment_status === 'active' && s.salary && s.salary > 0).length}</div><p className="text-xs text-muted-foreground">With salary on profile</p></CardContent>
         </Card>
         <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2"><CardTitle className="text-sm font-medium">Total Net Pay</CardTitle><DollarSign className="h-4 w-4 text-muted-foreground" /></CardHeader>
+          <CardHeader className="flex flex-row items-center justify-between pb-2"><CardTitle className="text-sm font-medium">Total net pay</CardTitle><DollarSign className="h-4 w-4 text-muted-foreground" /></CardHeader>
           <CardContent><div className="text-2xl font-bold"><Money amount={totalNetPay} /></div><p className="text-xs text-muted-foreground">{filteredRecords.length} records</p></CardContent>
         </Card>
         <Card>
@@ -845,23 +894,37 @@ const Payroll = () => {
         onSearch={setSearchTerm}
         searchPlaceholder="Search staff name or ID..."
         activeCount={(statusFilter !== 'all' ? 1 : 0) + (periodFilter && periodFilter !== 'all' ? 1 : 0)}
-        onClear={() => { setSearchTerm(''); setStatusFilter('all'); setPeriodFilter(''); }}
+        onClear={() => { setSearchTerm(''); setStatusFilter('all'); setPeriodFilter(''); setPayPeriod(payPeriods[0]?.end ?? 'all'); }}
         filters={[
+          {
+            label: 'Pay period',
+            node: (
+              <Select value={payPeriod || undefined} onValueChange={setPayPeriod}>
+                <SelectTrigger className="w-52" aria-label="Pay period"><SelectValue placeholder="Pay period" /></SelectTrigger>
+                <SelectContent>
+                  {payPeriods.map((p) => (
+                    <SelectItem key={p.end} value={p.end}>{periodText({ period_start: p.start, period_end: p.end })}</SelectItem>
+                  ))}
+                  <SelectItem value="all">All pay periods</SelectItem>
+                </SelectContent>
+              </Select>
+            ),
+          },
           {
             label: 'Status',
             node: (
               <Select value={statusFilter} onValueChange={setStatusFilter}>
                 <SelectTrigger className="w-32" aria-label="Status"><SelectValue /></SelectTrigger>
-                <SelectContent><SelectItem value="all">All Status</SelectItem><SelectItem value="pending">Pending</SelectItem><SelectItem value="paid">Paid</SelectItem></SelectContent>
+                <SelectContent><SelectItem value="all">All status</SelectItem><SelectItem value="pending">Pending</SelectItem><SelectItem value="paid">Paid</SelectItem></SelectContent>
               </Select>
             ),
           },
           {
-            label: 'Period',
+            label: 'Frequency',
             node: (
               <Select value={periodFilter} onValueChange={setPeriodFilter}>
-                <SelectTrigger className="w-36" aria-label="Period"><SelectValue placeholder="All Periods" /></SelectTrigger>
-                <SelectContent><SelectItem value="all">All Periods</SelectItem>{SALARY_PERIODS.map(p => <SelectItem key={p.value} value={p.value}>{p.label}</SelectItem>)}</SelectContent>
+                <SelectTrigger className="w-36" aria-label="Pay frequency"><SelectValue placeholder="Any frequency" /></SelectTrigger>
+                <SelectContent><SelectItem value="all">Any frequency</SelectItem>{SALARY_PERIODS.map(p => <SelectItem key={p.value} value={p.value}>{p.label}</SelectItem>)}</SelectContent>
               </Select>
             ),
           },
@@ -870,17 +933,18 @@ const Payroll = () => {
 
       {/* Payroll Table */}
       <Card>
-        <CardHeader><CardTitle>Payroll Records</CardTitle><CardDescription>{filteredRecords.length} record(s) found</CardDescription></CardHeader>
+        <CardHeader><CardTitle>Payroll records</CardTitle><CardDescription>{filteredRecords.length} record(s) found</CardDescription></CardHeader>
         <CardContent className="overflow-x-auto">
           {filteredRecords.length === 0 ? (
             <div className="text-center py-12 text-muted-foreground">
               <Calendar className="h-12 w-12 mx-auto mb-4 opacity-50" />
               <p className="text-lg font-medium">No payroll records yet</p>
-              <p className="text-sm">Click "Generate Payroll" to create entries from staff profiles</p>
+              <p className="text-sm">Click "Generate payroll" to create entries from staff profiles</p>
             </div>
           ) : (
             <>
-              <ResponsiveTable columns={payrollColumns} data={filteredRecords} rowKey={(r) => r.id} mobileSubtitle={(r) => r.staff_id_number} />
+              <ResponsiveTable columns={payrollColumns} data={paging.pageData} rowKey={(r) => r.id} mobileSubtitle={(r) => r.staff_id_number} />
+              <TablePagination page={paging.page} pageCount={paging.pageCount} total={paging.total} pageSize={paging.pageSize} onPageChange={paging.setPage} />
               <div className="mt-3 flex flex-wrap items-center justify-end gap-x-6 gap-y-1 border-t-2 pt-3 font-bold text-sm">
                 <span className="mr-auto">TOTAL</span>
                 <span>Basic: {formatNairaCompact(totalBasic)}</span>
@@ -895,6 +959,36 @@ const Payroll = () => {
           )}
         </CardContent>
       </Card>
+
+      {/* Cancel, with the reason on record. Nothing is deleted: the entry is reversed. */}
+      <Dialog open={!!cancelRecord} onOpenChange={(open) => { if (!open) setCancelRecord(null); }}>
+        <DialogContent>
+          {cancelRecord && (
+            <form onSubmit={(e) => { e.preventDefault(); deleteMutation.mutate({ id: cancelRecord.id, reason: cancelReason }); }}>
+              <DialogHeader>
+                <DialogTitle>{cancelRecord.status === 'paid' ? 'Reverse this payment?' : 'Cancel this payroll record?'}</DialogTitle>
+                <DialogDescription>
+                  {cancelRecord.staff_name}, {periodText(cancelRecord)}, net pay {formatNairaCompact(Number(cancelRecord.net_pay))}.{' '}
+                  {cancelRecord.status === 'paid'
+                    ? 'This salary is marked paid. Reversing keeps the record and posts a reversal in the ledger.'
+                    : 'The record is kept, marked cancelled.'}
+                </DialogDescription>
+              </DialogHeader>
+              <div className="grid gap-2 py-4">
+                <Label htmlFor="payroll-cancel-reason">Reason</Label>
+                <Textarea id="payroll-cancel-reason" value={cancelReason} onChange={(e) => setCancelReason(e.target.value)}
+                  placeholder="Why is this record being cancelled?" required />
+              </div>
+              <DialogFooter>
+                <Button type="button" variant="outline" onClick={() => setCancelRecord(null)}>Keep record</Button>
+                <Button type="submit" variant="destructive" disabled={!cancelReason.trim() || deleteMutation.isPending}>
+                  {deleteMutation.isPending ? 'Cancelling…' : cancelRecord.status === 'paid' ? 'Reverse payment' : 'Cancel record'}
+                </Button>
+              </DialogFooter>
+            </form>
+          )}
+        </DialogContent>
+      </Dialog>
 
       {/* Edit Dialog */}
       <Dialog open={!!editRecord} onOpenChange={(open) => { if (!open) setEditRecord(null); }}>
@@ -918,15 +1012,15 @@ const Payroll = () => {
               });
             }}>
               <DialogHeader>
-                <DialogTitle>Edit Payroll — {editRecord.staff_name}</DialogTitle>
-                <DialogDescription>{format(new Date(editRecord.period_start), 'dd MMM')} – {format(new Date(editRecord.period_end), 'dd MMM yyyy')}</DialogDescription>
+                <DialogTitle>Edit payroll — {editRecord.staff_name}</DialogTitle>
+                <DialogDescription>{format(new Date(editRecord.period_start), 'd MMM')} – {format(new Date(editRecord.period_end), 'd MMM yyyy')}</DialogDescription>
               </DialogHeader>
               <div className="grid gap-4 py-4">
-                <div className="grid gap-2"><Label>Basic Salary (₦)</Label><Input name="edit_basic" type="number" step="0.01" defaultValue={editRecord.basic_salary} required /></div>
+                <div className="grid gap-2"><Label>Basic salary (₦)</Label><Input name="edit_basic" type="number" step="0.01" defaultValue={editRecord.basic_salary} required /></div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="grid gap-2"><Label>Allowances (₦)</Label><Input name="edit_allowances" type="number" step="0.01" defaultValue={editRecord.allowances} /></div>
                   <div className="grid gap-2">
-                    <Label>Other Deductions (₦)</Label>
+                    <Label>Other deductions (₦)</Label>
                     <Input name="edit_deductions" type="number" step="0.01" defaultValue={editRecord.other_deductions ?? editRecord.deductions} />
                     {(Number(editRecord.paye ?? 0) > 0 || Number(editRecord.pension_employee ?? 0) > 0) && (
                       <p className="text-xs text-muted-foreground">PAYE, pension &amp; NHF are recomputed automatically from the edited salary.</p>
@@ -935,7 +1029,7 @@ const Payroll = () => {
                 </div>
                 <div className="grid gap-2"><Label>Notes</Label><Textarea name="edit_notes" defaultValue={editRecord.notes || ''} placeholder="Optional notes..." /></div>
               </div>
-              <DialogFooter><Button type="submit" disabled={editMutation.isPending}>{editMutation.isPending ? 'Saving...' : 'Save Changes'}</Button></DialogFooter>
+              <DialogFooter><Button type="submit" disabled={editMutation.isPending}>{editMutation.isPending ? 'Saving...' : 'Save changes'}</Button></DialogFooter>
             </form>
           )}
         </DialogContent>

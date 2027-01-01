@@ -49,15 +49,15 @@ const ExpenseSummary = ({ expenses }: { expenses: Expense[] }) => {
         <CardContent>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="p-4 bg-muted rounded-lg">
-              <p className="text-sm text-muted-foreground">Total Expenses</p>
+              <p className="text-sm text-muted-foreground">Total expenses</p>
               <p className="text-2xl font-bold">{expenses.length}</p>
             </div>
             <div className="p-4 bg-muted rounded-lg">
-              <p className="text-sm text-muted-foreground">Total Amount</p>
+              <p className="text-sm text-muted-foreground">Total amount</p>
               <p className="text-2xl font-bold"><Money amount={Number(totalMinor) / 100} /></p>
             </div>
             <div className="p-4 bg-muted rounded-lg">
-              <p className="text-sm text-muted-foreground">With Receipts</p>
+              <p className="text-sm text-muted-foreground">With receipts</p>
               <p className="text-2xl font-bold">{expenses.filter(e => e.receipt_path).length}</p>
             </div>
           </div>
@@ -66,7 +66,7 @@ const ExpenseSummary = ({ expenses }: { expenses: Expense[] }) => {
 
       <Card>
         <CardHeader>
-          <CardTitle>Expense by Category</CardTitle>
+          <CardTitle>Expense by category</CardTitle>
           <CardDescription>Breakdown of spending across categories</CardDescription>
         </CardHeader>
         <CardContent>
@@ -92,7 +92,7 @@ const ExpenseSummary = ({ expenses }: { expenses: Expense[] }) => {
               );
             })}
             <div className="border-t pt-4 mt-4 flex items-center justify-between font-semibold">
-              <span>Grand Total</span>
+              <span>Grand total</span>
               <span className="text-lg">{formatMinor(totalMinor)}</span>
             </div>
           </div>

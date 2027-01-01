@@ -314,7 +314,7 @@ const NJCSupplies = () => {
     { key: "date", header: "Date", cell: (s) => formatDate(s.supply_date) },
     { key: "items", header: "Items", align: "center", cell: (s) => s.items.length || s.number_of_supplies },
     { key: "subtotal", header: "Subtotal", align: "right", cell: (s) => formatNairaCompact(s.subtotal || 0) },
-    { key: "total", header: "Grand Total", align: "right", cell: (s) => <span className="font-semibold">{formatNairaCompact(s.total_amount)}</span> },
+    { key: "total", header: "Grand total", align: "right", cell: (s) => <span className="font-semibold">{formatNairaCompact(s.total_amount)}</span> },
     {
       key: "status", header: "Status",
       cell: (s) => (
@@ -327,9 +327,9 @@ const NJCSupplies = () => {
       key: "actions", header: "Actions", align: "right", mobileFooter: true,
       cell: (s) => (
         <div className="flex gap-1.5 md:justify-end">
-          <Button variant="ghost" size="sm" onClick={() => setViewingSupply(s)} title="View invoice"><Eye className="h-4 w-4" /></Button>
-          <Button variant="outline" size="sm" onClick={() => handleEdit(s)} title="Edit invoice"><Edit className="h-4 w-4" /></Button>
-          <Button variant="destructive" size="sm" onClick={() => handleDelete(s.id)} title="Cancel invoice"><Trash2 className="h-4 w-4" /></Button>
+          <Button variant="ghost" size="sm" onClick={() => setViewingSupply(s)} title="View invoice" aria-label={`View invoice of ${formatDate(s.supply_date)}`}><Eye className="h-4 w-4" aria-hidden="true" /></Button>
+          <Button variant="outline" size="sm" onClick={() => handleEdit(s)} title="Edit invoice" aria-label={`Edit invoice of ${formatDate(s.supply_date)}`}><Edit className="h-4 w-4" aria-hidden="true" /></Button>
+          <Button variant="destructive" size="sm" onClick={() => handleDelete(s.id)} title="Cancel invoice" aria-label={`Cancel invoice of ${formatDate(s.supply_date)}`}><Trash2 className="h-4 w-4" aria-hidden="true" /></Button>
         </div>
       ),
     },
@@ -372,7 +372,7 @@ const NJCSupplies = () => {
               <div className="flex items-center gap-3">
                 <div className="hidden shrink-0 rounded-lg bg-blue-500/10 p-2 sm:block"><TrendingUp className="h-5 w-5 text-blue-500" /></div>
                 <div>
-                  <p className="text-xs text-muted-foreground">Total Invoiced</p>
+                  <p className="text-xs text-muted-foreground">Total invoiced</p>
                   <p className="text-lg font-bold"><Money amount={supplies.reduce((s, x) => s + x.total_amount, 0)} /></p>
                 </div>
               </div>
@@ -405,7 +405,7 @@ const NJCSupplies = () => {
               <div className="flex items-center gap-3">
                 <div className="hidden shrink-0 rounded-lg bg-orange-500/10 p-2 sm:block"><AlertCircle className="h-5 w-5 text-orange-500" /></div>
                 <div>
-                  <p className="text-xs text-muted-foreground">Partial / Failed</p>
+                  <p className="text-xs text-muted-foreground">Partial / failed</p>
                   <p className="text-lg font-bold"><Money amount={supplies.filter(x => ["partial","failed"].includes(x.payment_status)).reduce((s, x) => s + x.total_amount, 0)} /></p>
                 </div>
               </div>
@@ -424,16 +424,16 @@ const NJCSupplies = () => {
           <div className="flex flex-wrap items-end gap-4">
             <div className="space-y-1">
               <label className="text-xs text-muted-foreground">From</label>
-              <Input type="date" className="w-40 h-9" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} />
+              <Input type="date" aria-label="From date" className="w-40 h-9" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} />
             </div>
             <div className="space-y-1">
               <label className="text-xs text-muted-foreground">To</label>
-              <Input type="date" className="w-40 h-9" value={dateTo} onChange={(e) => setDateTo(e.target.value)} />
+              <Input type="date" aria-label="To date" className="w-40 h-9" value={dateTo} onChange={(e) => setDateTo(e.target.value)} />
             </div>
             <div className="space-y-1">
               <label className="text-xs text-muted-foreground">Status</label>
               <Select value={statusFilter} onValueChange={setStatusFilter}>
-                <SelectTrigger className="w-36 h-9"><SelectValue /></SelectTrigger>
+                <SelectTrigger className="w-36 h-9" aria-label="Status"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">All</SelectItem>
                   <SelectItem value="pending">Pending</SelectItem>

@@ -132,7 +132,7 @@ export default function Contact() {
       <header className="bg-gradient-to-r from-primary to-secondary text-white">
         <div className="max-w-4xl mx-auto px-4 py-10 text-center">
           <div className="w-16 h-16 mx-auto mb-3 rounded-2xl bg-white/15 backdrop-blur flex items-center justify-center p-2">
-            <img src="/favicon.png" alt="Sizzling Spices" className="w-full h-full object-contain" />
+            <img src="/icons/logo-64.png" srcSet="/icons/logo-64.png 1x, /icons/logo-128.png 2x" alt="Sizzling Spices" className="w-full h-full object-contain" />
           </div>
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">Sizzling Spices</h1>
           <p className="text-white/90 mt-1">Delectable finger foods, spices and more.</p>

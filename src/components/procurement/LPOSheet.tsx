@@ -130,7 +130,7 @@ const STATUS_CFG: Record<string, { label: string; cls: string }> = {
   draft:              { label: 'Draft',              cls: 'bg-slate-100 text-slate-700 border-slate-200' },
   sent:               { label: 'Sent',               cls: 'bg-blue-100 text-blue-700 border-blue-200' },
   received:           { label: 'Received',           cls: 'bg-emerald-100 text-emerald-700 border-emerald-200' },
-  partially_received: { label: 'Partially Received', cls: 'bg-amber-100 text-amber-700 border-amber-200' },
+  partially_received: { label: 'Partially received', cls: 'bg-amber-100 text-amber-700 border-amber-200' },
   cancelled:          { label: 'Cancelled',          cls: 'bg-red-100 text-red-700 border-red-200' },
 };
 
@@ -206,29 +206,29 @@ function QuickCreateProductDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-sm">
         <DialogHeader>
-          <DialogTitle>Create New Inventory Item</DialogTitle>
+          <DialogTitle>Create new inventory item</DialogTitle>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4 py-2">
           <div className="space-y-1.5">
-            <Label>Item Name <span className="text-destructive">*</span></Label>
+            <Label>Item name <span className="text-destructive">*</span></Label>
             <Input value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} placeholder="e.g. Fresh Chicken" required />
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label>Unit of Measure</Label>
+              <Label>Unit of measure</Label>
               <Select value={form.uom} onValueChange={v => setForm(f => ({ ...f, uom: v }))}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>{UNITS_OF_MEASURE.map(u => <SelectItem key={u} value={u}>{u}</SelectItem>)}</SelectContent>
               </Select>
             </div>
             <div className="space-y-1.5">
-              <Label>Cost / Price (₦)</Label>
+              <Label>Cost / price (₦)</Label>
               <Input type="number" min="0" step="0.01" value={form.price} onChange={e => setForm(f => ({ ...f, price: e.target.value }))} placeholder="0.00" />
             </div>
           </div>
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>Cancel</Button>
-            <Button type="submit" disabled={saving}>{saving ? 'Creating…' : 'Create Item'}</Button>
+            <Button type="submit" disabled={saving}>{saving ? 'Creating…' : 'Create item'}</Button>
           </DialogFooter>
         </form>
       </DialogContent>
@@ -341,17 +341,17 @@ function CompanyDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Company Details for PDF</DialogTitle>
+          <DialogTitle>Company details for PDF</DialogTitle>
         </DialogHeader>
         <div className="space-y-3 py-2 text-sm">
           <p className="text-muted-foreground text-xs">These details appear on the exported LPO document. They are saved locally.</p>
           {([
-            ['name',    'Company Name'],
-            ['tagline', 'Tagline / Slogan'],
-            ['address', 'Street Address'],
-            ['city',    'City / State'],
-            ['phone',   'Phone Number'],
-            ['email',   'Email Address'],
+            ['name',    'Company name'],
+            ['tagline', 'Tagline / slogan'],
+            ['address', 'Street address'],
+            ['city',    'City / state'],
+            ['phone',   'Phone number'],
+            ['email',   'Email address'],
             ['taxId',   'Tax ID / RC Number'],
           ] as [keyof CompanyDetails, string][]).map(([k, label]) => (
             <div key={k} className="space-y-1">
@@ -695,7 +695,7 @@ export default function LPOSheet({ mode, lpo, templateLPO, sourceRequest, open, 
                 {internalMode === 'create'
                   ? templateLPO    ? `Repeat Order — ${templateLPO.lpo_number}`
                   : sourceRequest  ? `Raise LPO — ${sourceRequest.item_name}`
-                  : 'New Local Purchase Order'
+                  : 'New local purchase order'
                   : internalMode === 'edit' ? `Edit ${lpo?.lpo_number}`
                   : lpo?.lpo_number}
               </SheetTitle>
@@ -716,13 +716,13 @@ export default function LPOSheet({ mode, lpo, templateLPO, sourceRequest, open, 
                       <Pencil className="h-3.5 w-3.5 mr-1" />Edit
                     </Button>
                     <Button size="sm" variant="secondary" onClick={handleMarkSent}>
-                      <Send className="h-3.5 w-3.5 mr-1" />Mark Sent
+                      <Send className="h-3.5 w-3.5 mr-1" />Mark sent
                     </Button>
                   </>
                 )}
                 {(lpo.status === 'sent' || lpo.status === 'partially_received') && onReceive && (
                   <Button size="sm" className="bg-emerald-600 hover:bg-emerald-700 text-white" onClick={() => { onOpenChange(false); onReceive(lpo); }}>
-                    <PackageCheck className="h-3.5 w-3.5 mr-1" />Receive Goods
+                    <PackageCheck className="h-3.5 w-3.5 mr-1" />Receive goods
                   </Button>
                 )}
                 <Button size="sm" variant="secondary" onClick={() => setShowCompanyDlg(true)}>
@@ -756,7 +756,7 @@ export default function LPOSheet({ mode, lpo, templateLPO, sourceRequest, open, 
                             required
                           />
                           {form.supplier_name.trim() && !supplierPayee && (
-                            <p role="alert" className="text-[11px] text-destructive mt-1">
+                            <p role="alert" className="text-xs text-destructive mt-1">
                               "{form.supplier_name}" is not on the supplier list. Choose the supplier it should be, or add it below.
                             </p>
                           )}
@@ -772,7 +772,7 @@ export default function LPOSheet({ mode, lpo, templateLPO, sourceRequest, open, 
                               Add supplier
                             </Button>
                           </div>
-                          <p className="text-[11px] text-muted-foreground mt-1">One record per supplier: the same name is used for every LPO, bill and expense.</p>
+                          <p className="text-xs text-muted-foreground mt-1">One record per supplier: the same name is used for every LPO, bill and expense.</p>
                         </>
                       ) : (
                         <Input id="lpo-supplier" className="mt-1" value={form.supplier_name} disabled />
@@ -799,20 +799,20 @@ export default function LPOSheet({ mode, lpo, templateLPO, sourceRequest, open, 
 
                 {/* ── Dates & Financial Settings ───────────────────────── */}
                 <section className="space-y-3">
-                  <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">Order Settings</h3>
+                  <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">Order settings</h3>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <Label>Order Date <span className="text-destructive">*</span></Label>
+                      <Label>Order date <span className="text-destructive">*</span></Label>
                       <Input className="mt-1" type="date" value={form.order_date} onChange={f('order_date')} disabled={!isEditable} required />
                     </div>
                     <div>
-                      <Label>Expected Delivery</Label>
+                      <Label>Expected delivery</Label>
                       <Input className="mt-1" type="date" value={form.expected_delivery} onChange={f('expected_delivery')} disabled={!isEditable} />
                     </div>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <Label>Account Type</Label>
+                      <Label>Account type</Label>
                       <Select value={form.account_type} onValueChange={v => setForm(p => ({ ...p, account_type: v }))} disabled={!isEditable}>
                         <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
                         <SelectContent>
@@ -821,7 +821,7 @@ export default function LPOSheet({ mode, lpo, templateLPO, sourceRequest, open, 
                       </Select>
                     </div>
                     <div>
-                      <Label>Cost Centre</Label>
+                      <Label>Cost centre</Label>
                       <Select value={form.cost_center} onValueChange={v => setForm(p => ({ ...p, cost_center: v }))} disabled={!isEditable}>
                         <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
                         <SelectContent>
@@ -832,7 +832,7 @@ export default function LPOSheet({ mode, lpo, templateLPO, sourceRequest, open, 
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <Label>Expense Category</Label>
+                      <Label>Expense category</Label>
                       <Select value={form.expense_category || '__auto'} onValueChange={v => setForm(p => ({ ...p, expense_category: v === '__auto' ? '' : v }))} disabled={!isEditable}>
                         <SelectTrigger className="mt-1"><SelectValue placeholder="From the items" /></SelectTrigger>
                         <SelectContent>
@@ -842,7 +842,7 @@ export default function LPOSheet({ mode, lpo, templateLPO, sourceRequest, open, 
                       </Select>
                     </div>
                     <div>
-                      <Label>Payment Method</Label>
+                      <Label>Payment method</Label>
                       <Select value={form.payment_method || '__none'} onValueChange={v => setForm(p => ({ ...p, payment_method: v === '__none' ? '' : v }))} disabled={!isEditable}>
                         <SelectTrigger className="mt-1"><SelectValue placeholder="Select…" /></SelectTrigger>
                         <SelectContent>
@@ -873,7 +873,7 @@ export default function LPOSheet({ mode, lpo, templateLPO, sourceRequest, open, 
                     </h3>
                     {isEditable && (
                       <Button type="button" size="sm" variant="outline" onClick={() => setLines(p => [...p, newLine()])}>
-                        <Plus className="h-3.5 w-3.5 mr-1" />Add Row
+                        <Plus className="h-3.5 w-3.5 mr-1" />Add row
                       </Button>
                     )}
                   </div>
@@ -951,7 +951,7 @@ export default function LPOSheet({ mode, lpo, templateLPO, sourceRequest, open, 
                                     {u.units.map(x => <option key={x.name} value={x.name}>{x.name}</option>)}
                                   </select>
                                   {f != null && f !== 1 && line.quantity > 0 && (
-                                    <p className="mt-0.5 text-[11px] text-muted-foreground">= {fmtQty(line.quantity * f)} {u.stockUnit}</p>
+                                    <p className="mt-0.5 text-xs text-muted-foreground">= {fmtQty(line.quantity * f)} {u.stockUnit}</p>
                                   )}
                                 </>
                               );
@@ -966,7 +966,7 @@ export default function LPOSheet({ mode, lpo, templateLPO, sourceRequest, open, 
                             )}
                           </div>
                           <div>
-                            <Label className="text-xs">Unit Price (₦)</Label>
+                            <Label className="text-xs">Unit price (₦)</Label>
                             <Input
                               type="number" min="0" step="0.01" className="mt-0.5 h-8 text-sm"
                               value={line.unit_price}
@@ -1000,7 +1000,7 @@ export default function LPOSheet({ mode, lpo, templateLPO, sourceRequest, open, 
                   {/* Total */}
                   <div className="flex justify-end pt-1">
                     <div className="bg-indigo-50 border border-indigo-100 rounded-lg px-4 py-2 dark:bg-indigo-950/20 dark:border-indigo-900/30">
-                      <span className="text-xs text-muted-foreground">Order Total</span>
+                      <span className="text-xs text-muted-foreground">Order total</span>
                       <p className="text-xl font-bold text-indigo-700 dark:text-indigo-400">{formatNairaCompact(totalAmount)}</p>
                     </div>
                   </div>
@@ -1026,13 +1026,13 @@ export default function LPOSheet({ mode, lpo, templateLPO, sourceRequest, open, 
                   <>
                     <Separator />
                     <section className="space-y-2">
-                      <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">Goods Received Notes</h3>
+                      <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">Goods received notes</h3>
                       {receipts.map((r: any) => (
                         <div key={r.id} className="flex items-center justify-between rounded-lg border border-border/50 p-3 text-sm">
                           <div>
                             <p className="font-medium font-mono">{r.receipt_number}</p>
                             <p className="text-xs text-muted-foreground mt-0.5">
-                              {format(new Date(r.received_date), 'dd MMM yyyy')}
+                              {format(new Date(r.received_date), 'd MMM yyyy')}
                             </p>
                           </div>
                           <div className="text-right">
@@ -1062,7 +1062,7 @@ export default function LPOSheet({ mode, lpo, templateLPO, sourceRequest, open, 
                 <X className="h-4 w-4 mr-1" />Cancel
               </Button>
               <Button form="lpo-form" type="submit" disabled={saving} className="flex-1">
-                {saving ? 'Saving…' : internalMode === 'create' ? 'Create LPO' : 'Save Changes'}
+                {saving ? 'Saving…' : internalMode === 'create' ? 'Create LPO' : 'Save changes'}
               </Button>
             </SheetFooter>
           )}

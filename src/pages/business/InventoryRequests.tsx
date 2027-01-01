@@ -32,6 +32,7 @@ import { formatNairaCompact } from "@/lib/currency";
 import { recordStockMovements } from "@/lib/stockMovements";
 import { todayLagos } from "@/lib/dates";
 import { useSaleSkus } from "@/hooks/useSaleSkus";
+import { statusLabel } from '@/components/shell/ui';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -131,7 +132,7 @@ export default function InventoryRequests() {
   const [search, setSearch] = useState("");
 
   // New / edit request — one request can hold many item lines
-  const openOnArrival = !!useNewParam();
+  const openOnArrival = !!useNewParam(() => { setEditId(null); setShowNew(true); });
   const [showNew, setShowNew] = useState(openOnArrival);
   const [editId, setEditId] = useState<string | null>(null);
   const [lineItems, setLineItems] = useState<{ sku_id: string; quantity: string }[]>([{ sku_id: "", quantity: "" }]);
@@ -552,8 +553,8 @@ export default function InventoryRequests() {
             <FileText className="h-3 w-3" />
             {linked.lpo_number}
           </Badge>
-          <span className="text-xs text-muted-foreground capitalize">
-            {linked.status.replace(/_/g, " ")}
+          <span className="text-xs text-muted-foreground">
+            {statusLabel(linked.status)}
           </span>
         </div>
       );
@@ -603,7 +604,7 @@ export default function InventoryRequests() {
           Request sits in the search row below, so this block gives its space back. */}
       <div className="flex flex-wrap items-start justify-between gap-3 max-lg:justify-end max-md:hidden">
         <div className="max-lg:hidden">
-          <h1 className="text-2xl sm:text-3xl font-bold">Inventory Requests</h1>
+          <h1 className="text-2xl sm:text-3xl font-bold">Inventory requests</h1>
           <p className="text-muted-foreground mt-1 text-sm">
             {canManage
               ? "Review and approve staff requests, then raise an LPO or record a direct purchase."
@@ -611,7 +612,7 @@ export default function InventoryRequests() {
           </p>
         </div>
         <Button onClick={openNew}>
-          <Plus className="h-4 w-4 mr-2" />New Request
+          <Plus className="h-4 w-4 mr-2" />New request
         </Button>
       </div>
 
@@ -656,7 +657,7 @@ export default function InventoryRequests() {
         <TabsList>
           {canManage && (
             <TabsTrigger value="pending">
-              Pending Approval
+              Pending approval
               {pending > 0 && <Badge className="ml-2 text-xs">{pending}</Badge>}
             </TabsTrigger>
           )}
@@ -666,7 +667,7 @@ export default function InventoryRequests() {
               {approved > 0 && <Badge className="ml-2 text-xs">{approved}</Badge>}
             </TabsTrigger>
           )}
-          <TabsTrigger value="mine">{canManage ? "All Requests" : "My Requests"}</TabsTrigger>
+          <TabsTrigger value="mine">{canManage ? "All requests" : "My requests"}</TabsTrigger>
         </TabsList>
 
         {/* Pending tab — approve / reject */}
@@ -753,7 +754,7 @@ export default function InventoryRequests() {
       {/* ── New / Edit Request Dialog ── */}
       <Dialog open={showNew} onOpenChange={(open) => { setShowNew(open); if (!open) setEditId(null); }}>
         <DialogContent>
-          <DialogHeader><DialogTitle>{editId ? "Edit Inventory Request" : "New Inventory Request"}</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>{editId ? "Edit inventory request" : "New inventory request"}</DialogTitle></DialogHeader>
           <div className="space-y-4 py-2">
             <Tabs defaultValue="stock">
               <TabsList className="grid w-full grid-cols-2">
@@ -818,7 +819,7 @@ export default function InventoryRequests() {
           <DialogFooter>
             <Button variant="outline" onClick={() => { setShowNew(false); setEditId(null); }}>Cancel</Button>
             <Button onClick={() => submitRequest.mutate()} disabled={submitRequest.isPending}>
-              {submitRequest.isPending ? "Saving…" : editId ? "Save Changes" : "Submit Request"}
+              {submitRequest.isPending ? "Saving…" : editId ? "Save changes" : "Submit request"}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -827,7 +828,7 @@ export default function InventoryRequests() {
       {/* ── Reject Dialog ── */}
       <Dialog open={!!rejectTarget} onOpenChange={open => !open && setRejectTarget(null)}>
         <DialogContent>
-          <DialogHeader><DialogTitle>Reject Request</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>Reject request</DialogTitle></DialogHeader>
           <div className="space-y-3 py-2">
             <Label>Reason (optional)</Label>
             <Textarea rows={3} value={rejectReason} onChange={e => setRejectReason(e.target.value)}
@@ -836,7 +837,7 @@ export default function InventoryRequests() {
           <DialogFooter>
             <Button variant="outline" onClick={() => setRejectTarget(null)}>Cancel</Button>
             <Button variant="destructive" onClick={() => rejectRequest.mutate()} disabled={rejectRequest.isPending}>
-              {rejectRequest.isPending ? "Rejecting…" : "Confirm Reject"}
+              {rejectRequest.isPending ? "Rejecting…" : "Confirm reject"}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -846,7 +847,7 @@ export default function InventoryRequests() {
       <Dialog open={!!purchaseTarget} onOpenChange={open => !open && setPurchaseTarget(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Record Direct Purchase</DialogTitle>
+            <DialogTitle>Record direct purchase</DialogTitle>
           </DialogHeader>
           {purchaseTarget && (
             <div className="space-y-4 py-2">
@@ -935,7 +936,7 @@ export default function InventoryRequests() {
                   </Button>
                 )}
                 <Button size="sm" variant="outline" onClick={() => { setDetailsId(null); openDirectPurchase(detailsRow); }}>
-                  <ShoppingCart className="h-3.5 w-3.5 mr-1" />Direct Purchase
+                  <ShoppingCart className="h-3.5 w-3.5 mr-1" />Direct purchase
                 </Button>
               </>
             )}
@@ -1036,7 +1037,7 @@ function RequestsTable({
     } as ResponsiveColumn<InventoryRequest>] : []),
     {
       key: "date", header: "Date",
-      cell: (row) => <span className="text-sm text-muted-foreground whitespace-nowrap">{format(parseISO(row.created_at), "dd MMM yyyy")}</span>,
+      cell: (row) => <span className="text-sm text-muted-foreground whitespace-nowrap">{format(parseISO(row.created_at), "d MMM yyyy")}</span>,
     },
     {
       key: "status", header: "Status",
@@ -1139,7 +1140,7 @@ function RequestDetailsDialog({
   const miscLines = items.filter(isMisc);
   const miscTotal = miscLines.reduce((s, it) => s + Number(it.amount ?? 0), 0);
   const fmtDate = (d: string | null, withTime = false) =>
-    d ? format(parseISO(d), withTime ? "dd MMM yyyy, HH:mm" : "dd MMM yyyy") : null;
+    d ? format(parseISO(d), withTime ? "d MMM yyyy, HH:mm" : "d MMM yyyy") : null;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -1179,7 +1180,7 @@ function RequestDetailsDialog({
                 <Badge variant="outline" className="text-xs font-mono gap-1 text-indigo-700 border-indigo-200 bg-indigo-50">
                   <FileText className="h-3 w-3" />{linkedLPO.lpo_number}
                 </Badge>
-                <span className="ml-2 text-xs text-muted-foreground capitalize">{linkedLPO.status.replace(/_/g, " ")}</span>
+                <span className="ml-2 text-xs text-muted-foreground">{statusLabel(linkedLPO.status)}</span>
               </DetailField>
             )}
           </div>

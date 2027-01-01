@@ -39,7 +39,7 @@ export default function PendingApproval() {
         </div>
 
         <div className="space-y-3">
-          <h1 className="text-2xl font-bold tracking-tight">Awaiting Approval</h1>
+          <h1 className="text-2xl font-bold tracking-tight">Awaiting approval</h1>
           <p className="text-muted-foreground leading-relaxed">
             Your{' '}
             <span className="font-semibold capitalize text-foreground">
@@ -63,7 +63,7 @@ export default function PendingApproval() {
           className="w-full"
           onClick={handleSignOut}
         >
-          Sign Out
+          Sign out
         </Button>
 
       </div>

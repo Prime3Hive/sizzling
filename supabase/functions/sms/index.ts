@@ -61,8 +61,16 @@ const CORS = {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json" } });
 
+// Supabase is retiring the legacy `anon` and `service_role` keys. Once the
+// project's new keys exist, give them to this function as secrets
+// (SB_SECRET_KEY = sb_secret_…, SB_PUBLISHABLE_KEY = sb_publishable_…); names
+// starting SUPABASE_ are reserved, hence SB_. Until then the keys the platform
+// injects keep working.
+const SECRET_KEY = env("SB_SECRET_KEY") || env("SUPABASE_SERVICE_ROLE_KEY");
+const PUBLIC_KEY = env("SB_PUBLISHABLE_KEY") || env("SUPABASE_ANON_KEY");
+
 const admin = () =>
-  createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"), { auth: { persistSession: false } });
+  createClient(env("SUPABASE_URL"), SECRET_KEY, { auth: { persistSession: false } });
 
 // ── Termii ───────────────────────────────────────────────────────────────────
 
@@ -263,7 +271,7 @@ Deno.serve(async (req) => {
     // Someone signed in: ask the database, as them, what they may do.
     const auth = req.headers.get("Authorization") ?? "";
     if (!auth) return json({ error: "Sign in first." }, 401);
-    const asUser = createClient(env("SUPABASE_URL"), env("SUPABASE_ANON_KEY"),
+    const asUser = createClient(env("SUPABASE_URL"), PUBLIC_KEY,
       { global: { headers: { Authorization: auth } }, auth: { persistSession: false } });
     const access = await asUser.rpc("sms_my_access");
     if (access.error || !access.data?.view) return json({ error: "You don't have access to SMS." }, 403);

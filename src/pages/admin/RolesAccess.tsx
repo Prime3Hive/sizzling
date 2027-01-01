@@ -3,6 +3,7 @@
 // never typed here), requests, invitations, approval limits and stand-ins,
 // the access review, and the switch from the old model to the new.
 
+import { useReportedError } from '@/lib/reportError';
 import { plural } from '@/lib/utils';
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
@@ -101,14 +102,25 @@ function useAct() {
 export default function RolesAccess() {
   const [params, setParams] = useSearchParams();
   const tab = params.get('tab') ?? 'people';
-  const { data, isPending, error } = useRoleData();
+  const { data, isPending, error, refetch } = useRoleData();
+  useReportedError(error);
 
   if (error) {
+    // PGRST205 / PGRST202 (PostgREST) and 42P01 / 42883 (Postgres) mean a
+    // table or function is missing. Anything else is a fault, not a set-up
+    // step, and the details belong in Sentry, not on the screen.
+    const missing = ['PGRST205', 'PGRST202', '42P01', '42883'].includes((error as { code?: string }).code ?? '');
     return (
       <div className="space-y-6">
         <PageHeader title="Roles" description="Who holds which role, and what each role can do." />
-        <EmptyState icon={ShieldCheck} tone="neutral" title="The role tables are not installed yet"
-          body="Apply migrations 20261227100000_role_model.sql and 20261227200000_approval_engine.sql, then open this page again. Until then the portal works as before." />
+        {missing ? (
+          <EmptyState icon={ShieldCheck} tone="neutral" title="Roles are not set up yet"
+            body="The database is missing the role tables. Ask whoever deploys the portal to finish the set-up. Until then the portal works as before." />
+        ) : (
+          <EmptyState icon={ShieldCheck} tone="neutral" title="Roles could not be loaded"
+            body="Something went wrong on our side and it has been reported. Try again."
+            action={<Button variant="outline" onClick={() => refetch()}>Try again</Button>} />
+        )}
       </div>
     );
   }

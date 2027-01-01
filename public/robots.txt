@@ -1,14 +1,6 @@
-User-agent: Googlebot
-Allow: /
-
-User-agent: Bingbot
-Allow: /
-
-User-agent: Twitterbot
-Allow: /
-
-User-agent: facebookexternalhit
-Allow: /
-
+# The portal is for staff: nothing in it belongs in a search engine. Only the
+# public home page and the contact page may be listed.
 User-agent: *
-Allow: /
+Allow: /$
+Allow: /contact$
+Disallow: /

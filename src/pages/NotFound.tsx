@@ -1,22 +1,21 @@
-import { useLocation } from "react-router-dom";
-import { useEffect } from "react";
+import { Link, useLocation } from "react-router-dom";
+import { Compass } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/shell/ui";
 
+/** An address that matches no page. Shown inside the app shell, so the menu is still there. */
 const NotFound = () => {
-  const location = useLocation();
-
-  useEffect(() => {
-    console.error("404 Error: User attempted to access non-existent route:", location.pathname);
-  }, [location.pathname]);
-
+  const { pathname } = useLocation();
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gray-100">
-      <div className="text-center">
-        <h1 className="mb-4 text-4xl font-bold">404</h1>
-        <p className="mb-4 text-xl text-gray-600">Oops! Page not found</p>
-        <a href="/" className="text-blue-500 underline hover:text-blue-700">
-          Return to Home
-        </a>
-      </div>
+    <div>
+      <h1 className="sr-only">Page not found</h1>
+      <EmptyState
+        icon={Compass}
+        tone="neutral"
+        title="This page does not exist"
+        body={<>Nothing lives at <span className="break-all font-medium text-foreground">{pathname}</span>. The link may be old or mistyped.</>}
+        action={<Button asChild><Link to="/dashboard">Back to home</Link></Button>}
+      />
     </div>
   );
 };

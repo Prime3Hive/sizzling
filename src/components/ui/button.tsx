@@ -18,7 +18,8 @@ const buttonVariants = cva(
       },
       size: {
         default: "h-11 px-4 py-2 md:h-10",
-        sm: "h-9 rounded-md px-3",
+        // 40px on a phone, where a finger has to hit it; 36px from md up.
+        sm: "h-10 rounded-md px-3 md:h-9",
         lg: "h-11 rounded-md px-8",
         icon: "h-11 w-11 md:h-10 md:w-10",
       },

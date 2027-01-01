@@ -52,7 +52,7 @@ export default function PageLoader() {
             }}
           />
           <img
-            src="/favicon.png"
+            src="/icons/logo-64.png" srcSet="/icons/logo-64.png 1x, /icons/logo-128.png 2x"
             alt="Sizzling Spices"
             style={{ width: 56, height: 56, objectFit: "contain", position: "relative", zIndex: 1 }}
           />
@@ -101,7 +101,7 @@ export default function PageLoader() {
         </p>
         <p className="text-xs text-muted-foreground tracking-widest uppercase mt-1"
            style={{ animationDelay: "0.3s" }}>
-          Management System
+          Management system
         </p>
       </div>
 

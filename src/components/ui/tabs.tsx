@@ -31,7 +31,7 @@ const TabsTrigger = React.forwardRef<
   <TabsPrimitive.Trigger
     ref={ref}
     className={cn(
-      // min-h-9 (36px) keeps every tab a comfortable touch target; px-2.5 on
+      // 40px on a phone, 36px with a mouse; px-2.5 on
       // mobile fits more tabs per row before wrapping.
       "inline-flex min-h-9 shrink-0 items-center justify-center whitespace-nowrap rounded-sm px-2.5 max-sm:min-h-10 py-1.5 text-sm font-medium ring-offset-background transition-all data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 sm:px-3",
       className,

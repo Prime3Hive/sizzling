@@ -46,6 +46,7 @@ import { useInventorySettings } from "@/hooks/useInventorySettings";
 import { findStockShortfall, type ShortLine } from "@/lib/stockShortfall";
 import { StockShortfallDialog } from "./StockShortfallDialog";
 import { InvoiceEditBanner, RequestEditDialog, useInvoiceEditState } from "./InvoiceEditRequests";
+import { statusLabel } from '@/components/shell/ui';
 
 interface Props {
   invoice: Invoice | null;
@@ -161,7 +162,7 @@ export default function InvoiceViewDialog({ invoice, open, onOpenChange, onEdit,
     onSuccess: (invoiceNum) => {
       queryClient.invalidateQueries({ queryKey: ["invoices"] });
       toast({
-        title: "Converted to Invoice",
+        title: "Converted to invoice",
         description: `Invoice ${invoiceNum} has been issued.`,
       });
       onOpenChange(false);
@@ -332,7 +333,7 @@ export default function InvoiceViewDialog({ invoice, open, onOpenChange, onEdit,
               <div className="min-w-0">
                 <DialogTitle className="text-xl leading-tight [overflow-wrap:anywhere]">{displayNumber}</DialogTitle>
                 <p className="text-sm text-muted-foreground mt-0.5">
-                  {TYPE_LABELS[invoice.invoice_type]} · Issued {format(new Date(invoice.issue_date), "dd MMM yyyy")}
+                  {TYPE_LABELS[invoice.invoice_type]} · Issued {format(new Date(invoice.issue_date), "d MMM yyyy")}
                 </p>
               </div>
               <div className="flex gap-2 flex-wrap">
@@ -351,19 +352,19 @@ export default function InvoiceViewDialog({ invoice, open, onOpenChange, onEdit,
           {/* References */}
           <div className="rounded-lg bg-muted/40 p-3 text-sm space-y-1">
             <div className="grid grid-cols-2 gap-x-6">
-              <span className="text-muted-foreground">Quotation No.</span>
+              <span className="text-muted-foreground">Quotation no.</span>
               <span className="font-mono font-medium [overflow-wrap:anywhere]">{invoice.quotation_number}</span>
             </div>
             {invoice.invoice_number && (
               <div className="grid grid-cols-2 gap-x-6">
-                <span className="text-muted-foreground">Invoice No.</span>
+                <span className="text-muted-foreground">Invoice no.</span>
                 <span className="font-mono font-medium [overflow-wrap:anywhere]">{invoice.invoice_number}</span>
               </div>
             )}
             {invoice.converted_at && (
               <div className="grid grid-cols-2 gap-x-6">
                 <span className="text-muted-foreground">Converted on</span>
-                <span>{format(new Date(invoice.converted_at), "dd MMM yyyy")}</span>
+                <span>{format(new Date(invoice.converted_at), "d MMM yyyy")}</span>
               </div>
             )}
             {invoice.status !== "quotation" && (invoice as any).due_date && (
@@ -375,7 +376,7 @@ export default function InvoiceViewDialog({ invoice, open, onOpenChange, onEdit,
             {invoice.status === "quotation" && invoice.valid_until && (
               <div className="grid grid-cols-2 gap-x-6">
                 <span className="text-muted-foreground">Valid until</span>
-                <span>{format(new Date(invoice.valid_until), "dd MMM yyyy")}</span>
+                <span>{format(new Date(invoice.valid_until), "d MMM yyyy")}</span>
               </div>
             )}
           </div>
@@ -399,7 +400,7 @@ export default function InvoiceViewDialog({ invoice, open, onOpenChange, onEdit,
               <Separator />
               <section>
                 <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2">
-                  Event Details
+                  Event details
                 </h3>
                 <div className="text-sm grid grid-cols-2 gap-x-6 gap-y-1 [overflow-wrap:anywhere]">
                   {invoice.event_name && (
@@ -411,7 +412,7 @@ export default function InvoiceViewDialog({ invoice, open, onOpenChange, onEdit,
                   {invoice.event_date && (
                     <>
                       <span className="text-muted-foreground">Date</span>
-                      <span>{format(new Date(invoice.event_date), "dd MMM yyyy")}</span>
+                      <span>{format(new Date(invoice.event_date), "d MMM yyyy")}</span>
                     </>
                   )}
                   {invoice.event_venue && (
@@ -435,7 +436,7 @@ export default function InvoiceViewDialog({ invoice, open, onOpenChange, onEdit,
           <Separator />
           <section>
             <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2">
-              {invoice.invoice_type === "event" ? "Services & Packages" : "Items"}
+              {invoice.invoice_type === "event" ? "Services & packages" : "Items"}
             </h3>
             {/* The table keeps a readable width and scrolls sideways in this box
                 on a phone instead of stretching the sheet. */}
@@ -446,7 +447,7 @@ export default function InvoiceViewDialog({ invoice, open, onOpenChange, onEdit,
                     <th className="text-left p-2 pl-3 font-medium">Description</th>
                     <th className="text-right p-2 font-medium">Qty</th>
                     <th className="text-left p-2 font-medium">Unit</th>
-                    <th className="text-right p-2 font-medium">Unit Price</th>
+                    <th className="text-right p-2 font-medium">Unit price</th>
                     <th className="text-right p-2 pr-3 font-medium">Total</th>
                   </tr>
                 </thead>
@@ -484,7 +485,7 @@ export default function InvoiceViewDialog({ invoice, open, onOpenChange, onEdit,
               <div className="mt-2 rounded-lg border border-dashed bg-muted/20 p-3 flex items-center gap-3 text-sm">
                 <Users className="h-4 w-4 text-muted-foreground shrink-0" />
                 <span className="min-w-0 flex-1 font-medium">
-                  Waiter Service
+                  Waiter service
                   {invoice.number_of_waiters != null && invoice.cost_per_waiter != null && (
                     <span className="font-normal text-muted-foreground ml-2">
                       ({invoice.number_of_waiters} waiters × {formatNairaCompact(invoice.cost_per_waiter)})
@@ -516,7 +517,7 @@ export default function InvoiceViewDialog({ invoice, open, onOpenChange, onEdit,
             )}
             {invoice.service_charge_amount > 0 && (
               <div className="flex justify-between">
-                <span className="text-muted-foreground">Service Charge ({invoice.service_charge_percent}%)</span>
+                <span className="text-muted-foreground">Service charge ({invoice.service_charge_percent}%)</span>
                 <span>{formatNairaCompact(invoice.service_charge_amount)}</span>
               </div>
             )}
@@ -535,7 +536,7 @@ export default function InvoiceViewDialog({ invoice, open, onOpenChange, onEdit,
               <>
                 {invoice.amount_paid > 0 && (
                   <div className="flex justify-between text-green-700">
-                    <span>Amount Paid</span>
+                    <span>Amount paid</span>
                     <span>{formatNairaCompact(invoice.amount_paid)}</span>
                   </div>
                 )}
@@ -546,7 +547,7 @@ export default function InvoiceViewDialog({ invoice, open, onOpenChange, onEdit,
                   </div>
                 )}
                 <div className="flex justify-between font-semibold">
-                  <span>Balance Due</span>
+                  <span>Balance due</span>
                   <span>{formatNairaCompact(balanceDue)}</span>
                 </div>
               </>
@@ -591,7 +592,7 @@ export default function InvoiceViewDialog({ invoice, open, onOpenChange, onEdit,
                 <div className="flex items-center gap-2 mb-2">
                   <Building2 className="h-4 w-4 text-muted-foreground" />
                   <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                    Payment Account
+                    Payment account
                   </h3>
                 </div>
                 <div className="rounded-lg border bg-muted/20 p-3 text-sm grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -603,13 +604,13 @@ export default function InvoiceViewDialog({ invoice, open, onOpenChange, onEdit,
                   )}
                   {invoice.account_number && (
                     <div>
-                      <p className="text-xs text-muted-foreground mb-0.5">Account No.</p>
+                      <p className="text-xs text-muted-foreground mb-0.5">Account no.</p>
                       <p className="font-mono font-semibold tracking-wider [overflow-wrap:anywhere]">{invoice.account_number}</p>
                     </div>
                   )}
                   {invoice.account_name && (
                     <div>
-                      <p className="text-xs text-muted-foreground mb-0.5">Account Name</p>
+                      <p className="text-xs text-muted-foreground mb-0.5">Account name</p>
                       <p className="font-semibold">{invoice.account_name}</p>
                     </div>
                   )}
@@ -641,11 +642,11 @@ export default function InvoiceViewDialog({ invoice, open, onOpenChange, onEdit,
                         <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                           <Banknote className="h-3.5 w-3.5 text-green-600 shrink-0" />
                           <span className="text-muted-foreground whitespace-nowrap">
-                            {format(new Date(p.payment_date), "dd MMM yyyy")}
+                            {format(new Date(p.payment_date), "d MMM yyyy")}
                           </span>
                           {p.payment_method && (
-                            <Badge variant="outline" className="text-[10px] capitalize">
-                              {String(p.payment_method).replace("_", " ")}
+                            <Badge variant="outline" className="text-xs">
+                              {statusLabel(String(p.payment_method))}
                             </Badge>
                           )}
                           {p.reference && (
@@ -655,7 +656,7 @@ export default function InvoiceViewDialog({ invoice, open, onOpenChange, onEdit,
                         <span className="font-semibold shrink-0">
                           {formatNairaCompact(Number(p.amount))}
                           {Number(p.wht_amount ?? 0) > 0 && (
-                            <span className="text-[10px] text-muted-foreground font-normal ml-1">
+                            <span className="text-xs text-muted-foreground font-normal ml-1">
                               +{formatNairaCompact(Number(p.wht_amount))} WHT
                             </span>
                           )}
@@ -702,7 +703,7 @@ export default function InvoiceViewDialog({ invoice, open, onOpenChange, onEdit,
                         <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
                         <SelectContent>
                           <SelectItem value="cash">Cash</SelectItem>
-                          <SelectItem value="bank_transfer">Bank Transfer</SelectItem>
+                          <SelectItem value="bank_transfer">Bank transfer</SelectItem>
                           <SelectItem value="card">Card</SelectItem>
                           <SelectItem value="pos">POS</SelectItem>
                           <SelectItem value="cheque">Cheque</SelectItem>
@@ -719,7 +720,7 @@ export default function InvoiceViewDialog({ invoice, open, onOpenChange, onEdit,
                     </div>
                     <div className="col-span-2 sm:col-span-5">
                       <Button size="sm" className="h-8 w-full sm:w-auto" onClick={recordPayment} disabled={recordingPayment}>
-                        {recordingPayment ? "Recording…" : "Record Payment"}
+                        {recordingPayment ? "Recording…" : "Record payment"}
                       </Button>
                     </div>
                   </div>
@@ -735,7 +736,7 @@ export default function InvoiceViewDialog({ invoice, open, onOpenChange, onEdit,
           {/* Internal audit trail — not shown on print */}
           <Separator />
           <section className="text-xs text-muted-foreground space-y-1">
-            <p className="font-semibold uppercase tracking-wide text-[10px] mb-1.5">Audit Trail</p>
+            <p className="font-semibold uppercase tracking-wide text-xs mb-1.5">Audit trail</p>
             <div className="flex flex-wrap gap-x-1.5">
               <span className="shrink-0">Created by:</span>
               <span className="font-medium text-foreground">
@@ -744,7 +745,7 @@ export default function InvoiceViewDialog({ invoice, open, onOpenChange, onEdit,
                   : "—"}
               </span>
               <span className="text-muted-foreground/60">·</span>
-              <span>{format(new Date(invoice.created_at), "dd MMM yyyy, HH:mm")}</span>
+              <span>{format(new Date(invoice.created_at), "d MMM yyyy, HH:mm")}</span>
             </div>
             {invoice.updated_by && (
               <div className="flex flex-wrap gap-x-1.5">
@@ -753,7 +754,7 @@ export default function InvoiceViewDialog({ invoice, open, onOpenChange, onEdit,
                   {auditNames[invoice.updated_by] ?? "Loading…"}
                 </span>
                 <span className="text-muted-foreground/60">·</span>
-                <span>{format(new Date(invoice.updated_at), "dd MMM yyyy, HH:mm")}</span>
+                <span>{format(new Date(invoice.updated_at), "d MMM yyyy, HH:mm")}</span>
               </div>
             )}
           </section>
@@ -875,7 +876,7 @@ export default function InvoiceViewDialog({ invoice, open, onOpenChange, onEdit,
       <AlertDialog open={showConvertConfirm} onOpenChange={setShowConvertConfirm}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Convert to Invoice?</AlertDialogTitle>
+            <AlertDialogTitle>Convert to invoice?</AlertDialogTitle>
             <AlertDialogDescription>
               This will issue a formal invoice number ({invoice.invoice_type === "event" ? "EVI" : "DSI"}-…)
               and change the status to <strong>Invoice</strong>. This action cannot be undone.

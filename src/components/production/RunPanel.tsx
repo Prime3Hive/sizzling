@@ -182,7 +182,7 @@ export default function RunPanel({ run, onClose, data, canApprove, isAdmin, user
           {run.decided_by && run.status !== 'submitted' && (
             <p className="text-xs text-muted-foreground">
               {RUN_STATUS_LABEL[run.status === 'reversed' ? 'approved' : run.status]} by {nameOf(run.decided_by)}
-              {run.decided_at && ` on ${format(parseISO(run.decided_at), 'dd MMM yyyy, HH:mm')}`}
+              {run.decided_at && ` on ${format(parseISO(run.decided_at), 'd MMM yyyy, HH:mm')}`}
             </p>
           )}
           {run.status === 'reversed' && (

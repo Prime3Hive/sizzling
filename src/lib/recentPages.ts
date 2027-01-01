@@ -25,3 +25,12 @@ export function pushRecent(page: RecentPage) {
     /* storage unavailable — nothing to remember */
   }
 }
+
+/** Called on sign-out, so the next person on a shared device starts with an empty row. */
+export function clearRecent() {
+  try {
+    localStorage.removeItem(KEY);
+  } catch {
+    /* storage unavailable — nothing to clear */
+  }
+}

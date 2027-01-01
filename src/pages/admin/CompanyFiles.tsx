@@ -294,11 +294,11 @@ export default function CompanyFiles() {
       {/* Header. The phone's top bar already names the page, so only Back
           and New Folder stay there. */}
       <div className="flex items-center gap-2 sm:gap-4 max-lg:justify-between">
-        <Button variant="ghost" size="icon" className="shrink-0" onClick={() => navigate(-1)}>
-          <ArrowLeft className="h-5 w-5" />
+        <Button variant="ghost" size="icon" className="shrink-0" aria-label="Back" onClick={() => navigate(-1)}>
+          <ArrowLeft className="h-5 w-5" aria-hidden="true" />
         </Button>
         <div className="min-w-0 flex-1 max-lg:hidden">
-          <h1 className="text-2xl sm:text-3xl font-bold text-foreground">Company Files</h1>
+          <h1 className="text-2xl sm:text-3xl font-bold text-foreground">Company files</h1>
           <p className="text-muted-foreground mt-1 hidden sm:block">
             Organise and store company documents in folders
           </p>
@@ -364,8 +364,8 @@ export default function CompanyFiles() {
                   </div>
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild onClick={e => e.stopPropagation()}>
-                      <Button variant="ghost" size="icon" className="h-9 w-9 md:h-7 md:w-7 shrink-0 -mr-1">
-                        <MoreHorizontal className="h-4 w-4" />
+                      <Button variant="ghost" size="icon" className="h-9 w-9 md:h-7 md:w-7 shrink-0 -mr-1" aria-label={`More actions for folder ${folder.name}`}>
+                        <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
                       </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
@@ -422,7 +422,7 @@ export default function CompanyFiles() {
                   className="gap-2 shrink-0"
                 >
                   <Upload className="h-4 w-4" />
-                  {uploading ? 'Uploading…' : 'Upload Files'}
+                  {uploading ? 'Uploading…' : 'Upload files'}
                 </Button>
                 <input
                   ref={fileInputRef}
@@ -486,7 +486,7 @@ export default function CompanyFiles() {
                               <p className="text-sm font-medium truncate">{file.name}</p>
                               <p className="text-xs text-muted-foreground mt-0.5">
                                 {formatBytes(file.file_size)} &middot;{' '}
-                                {format(new Date(file.created_at), 'dd MMM yyyy')}
+                                {format(new Date(file.created_at), 'd MMM yyyy')}
                               </p>
                             </div>
                             <div className="flex gap-1 transition-opacity md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100">
@@ -496,8 +496,9 @@ export default function CompanyFiles() {
                                 className="h-9 w-9 md:h-8 md:w-8"
                                 onClick={() => handleDownload(file)}
                                 title="Download"
+                                aria-label={`Download ${file.name}`}
                               >
-                                <Download className="h-4 w-4" />
+                                <Download className="h-4 w-4" aria-hidden="true" />
                               </Button>
                               <Button
                                 variant="ghost"
@@ -505,8 +506,9 @@ export default function CompanyFiles() {
                                 className="h-9 w-9 md:h-8 md:w-8 text-destructive hover:text-destructive hover:bg-destructive/10"
                                 onClick={() => setDeleteFileTarget(file)}
                                 title="Delete"
+                                aria-label={`Delete ${file.name}`}
                               >
-                                <Trash2 className="h-4 w-4" />
+                                <Trash2 className="h-4 w-4" aria-hidden="true" />
                               </Button>
                             </div>
                           </div>
@@ -531,7 +533,7 @@ export default function CompanyFiles() {
           </DialogHeader>
           <div className="space-y-4">
             <div className="space-y-2">
-              <Label>Folder Name</Label>
+              <Label>Folder name</Label>
               <Input
                 value={folderForm.name}
                 onChange={e => setFolderForm(f => ({ ...f, name: e.target.value }))}
@@ -565,7 +567,7 @@ export default function CompanyFiles() {
               className="gap-2"
             >
               <FolderPlus className="h-4 w-4" />
-              {createFolderMutation.isPending ? 'Creating…' : 'Create Folder'}
+              {createFolderMutation.isPending ? 'Creating…' : 'Create folder'}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -581,7 +583,7 @@ export default function CompanyFiles() {
           </DialogHeader>
           <div className="space-y-4">
             <div className="space-y-2">
-              <Label>Folder Name</Label>
+              <Label>Folder name</Label>
               <Input
                 value={folderForm.name}
                 onChange={e => setFolderForm(f => ({ ...f, name: e.target.value }))}
@@ -611,7 +613,7 @@ export default function CompanyFiles() {
               onClick={() => editFolderMutation.mutate()}
               disabled={!folderForm.name.trim() || editFolderMutation.isPending}
             >
-              {editFolderMutation.isPending ? 'Saving…' : 'Save Changes'}
+              {editFolderMutation.isPending ? 'Saving…' : 'Save changes'}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -652,7 +654,7 @@ export default function CompanyFiles() {
               className="gap-2"
             >
               <Trash2 className="h-4 w-4" />
-              {deleteFolderMutation.isPending ? 'Deleting…' : 'Delete Folder'}
+              {deleteFolderMutation.isPending ? 'Deleting…' : 'Delete folder'}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -684,7 +686,7 @@ export default function CompanyFiles() {
               className="gap-2"
             >
               <Trash2 className="h-4 w-4" />
-              {deleteFileMutation.isPending ? 'Deleting…' : 'Delete File'}
+              {deleteFileMutation.isPending ? 'Deleting…' : 'Delete file'}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -70,7 +70,7 @@ export default function SessionTimeoutWarning() {
             <div className="flex h-10 w-10 items-center justify-center rounded-full bg-amber-100 text-amber-600 dark:bg-amber-900/30 shrink-0">
               <ShieldAlert className="h-5 w-5" />
             </div>
-            <AlertDialogTitle>Session Expiring</AlertDialogTitle>
+            <AlertDialogTitle>Session expiring</AlertDialogTitle>
           </div>
           <AlertDialogDescription asChild>
             <div className="space-y-3">

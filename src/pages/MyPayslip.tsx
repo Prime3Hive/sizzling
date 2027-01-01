@@ -1,3 +1,4 @@
+import { ProfileNotLinked } from '@/components/staff/ProfileNotLinked';
 import { useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -90,7 +91,7 @@ const MyPayslip = () => {
   const latestRecord = records[0];
 
   const periodLabel = (r: PayrollRecord) =>
-    `${format(new Date(r.period_start), "d MMM")} – ${format(new Date(r.period_end), "dd MMM yyyy")}`;
+    `${format(new Date(r.period_start), "d MMM")} – ${format(new Date(r.period_end), "d MMM yyyy")}`;
   const grossOf = (r: PayrollRecord) =>
     Number(r.basic_salary) + Number(r.allowances) + Number(r.commission ?? 0);
 
@@ -104,17 +105,7 @@ const MyPayslip = () => {
     );
   }
 
-  if (!staffProfile) {
-    return (
-      <div className="flex flex-col items-center justify-center py-24 text-center gap-4">
-        <Wallet className="h-14 w-14 text-muted-foreground opacity-40" />
-        <h2 className="text-xl font-semibold">No Staff Profile Linked</h2>
-        <p className="text-muted-foreground max-w-sm">
-          Your account hasn't been linked to a staff profile yet. Contact HR or Admin to link your account.
-        </p>
-      </div>
-    );
-  }
+  if (!staffProfile) return <ProfileNotLinked heading="My payslip" />;
 
   const latestGross = latestRecord ? grossOf(latestRecord) : 0;
   const keptPct = latestRecord && latestGross > 0
@@ -143,7 +134,7 @@ const MyPayslip = () => {
           <p className="mt-3 flex items-center gap-2 text-sm text-stone-300 dark:text-muted-foreground">
             <span aria-hidden className={`h-2 w-2 rounded-full ${latestRecord.status === "paid" ? "bg-emerald-400" : "bg-amber-400"}`} />
             {latestRecord.status === "paid"
-              ? `Paid${latestRecord.paid_at ? ` ${format(new Date(latestRecord.paid_at), "dd MMM yyyy")}` : ""}${latestRecord.bank_name ? ` to ${latestRecord.bank_name}${latestRecord.account_number ? ` ••${latestRecord.account_number.slice(-4)}` : ""}` : ""}`
+              ? `Paid${latestRecord.paid_at ? ` ${format(new Date(latestRecord.paid_at), "d MMM yyyy")}` : ""}${latestRecord.bank_name ? ` to ${latestRecord.bank_name}${latestRecord.account_number ? ` ••${latestRecord.account_number.slice(-4)}` : ""}` : ""}`
               : "Not paid yet"}
           </p>
           {keptPct !== null && (

@@ -50,8 +50,8 @@ export default function Sms() {
   const compose = (preset?: ComposerPreset) => setComposer({ preset: preset ?? null });
 
   // Opened from the phone's ＋ New sheet: straight into a new message.
-  const wantsNew = useNewParam();
   const maySend = access.data?.send === true;
+  const wantsNew = useNewParam(() => { if (maySend) setComposer({ preset: null }); });
   useEffect(() => {
     if (wantsNew && maySend) setComposer({ preset: null });
   }, [wantsNew, maySend]);
@@ -126,11 +126,10 @@ export default function Sms() {
         <div className="flex gap-3 rounded-2xl border border-dashed p-4 text-sm">
           <CircleAlert className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" aria-hidden />
           <div className="min-w-0">
-            <p className="font-semibold">SMS is not connected to Termii yet</p>
+            <p className="font-semibold">SMS is not set up yet. Ask an administrator.</p>
             <p className="text-muted-foreground">
-              {balance.data?.error ?? "The Termii API key has not been given to the portal."}{" "}
               You can still set up lists, templates and reminders; nothing is sent until it is connected.
-              {can.configure && " The steps are in DEPLOYMENT.md under \"SMS\"."}
+              {can.configure && " Settings shows what is missing."}
             </p>
           </div>
         </div>

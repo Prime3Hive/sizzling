@@ -17,6 +17,35 @@ export function openCommandPalette() {
   window.dispatchEvent(new Event(OPEN_EVENT));
 }
 
+/**
+ * Ranking for the palette. What a person types is usually a page's name, so the
+ * name decides first and the hint and search keywords only after: typing
+ * "expense" lists Expenses above a page that merely mentions expenses.
+ *   1.0  the name, or one part of it ("Finance · Expenses"), is exactly the search
+ *   0.9  a part of the name starts with it
+ *   0.8  a word in the name starts with it
+ *   0.7  the name contains it
+ *   0.4  the hint or keywords contain it
+ *   0.2  the letters appear in order somewhere (typos, abbreviations)
+ */
+export function rankCommand(value: string, search: string, keywords: string[] = []): number {
+  const q = search.trim().toLowerCase();
+  if (!q) return 1;
+  const name = value.toLowerCase();
+  const parts = name.split('·').map((p) => p.trim());
+  const singular = (s: string) => s.replace(/s$/, '');
+  if (parts.some((p) => p === q || singular(p) === singular(q))) return 1;
+  if (parts.some((p) => p.startsWith(q))) return 0.9;
+  if (name.split(/[^a-z0-9]+/).some((w) => w.startsWith(q))) return 0.8;
+  if (name.includes(q)) return 0.7;
+  const extra = keywords.join(' ').toLowerCase();
+  if (extra.includes(q)) return 0.4;
+  const hay = `${name} ${extra}`;
+  let i = 0;
+  for (const ch of hay) if (ch === q[i]) i++;
+  return i === q.length ? 0.2 : 0;
+}
+
 export default function CommandPalette() {
   const [open, setOpen] = useState(false);
   const navigate = useNavigate();
@@ -77,13 +106,13 @@ export default function CommandPalette() {
   }, [access]);
 
   return (
-    <CommandDialog open={open} onOpenChange={setOpen}>
+    <CommandDialog open={open} onOpenChange={setOpen} filter={rankCommand}>
       <CommandInput placeholder="Search pages, people and actions…" />
       <CommandList className="max-h-[min(440px,60svh)]">
         <CommandEmpty>No matches.</CommandEmpty>
         <CommandGroup heading="Go to">
           {pages.map((p) => (
-            <CommandItem key={p.to + p.label} value={`${p.label} ${p.hint} ${p.keywords ?? ''}`} onSelect={() => go(p.to)}>
+            <CommandItem key={p.to + p.label} value={p.label} keywords={[p.hint, p.keywords ?? '']} onSelect={() => go(p.to)}>
               <span className="flex-1 font-semibold">{p.label}</span>
               <span className="text-xs text-muted-foreground">{p.hint}</span>
             </CommandItem>
@@ -92,7 +121,7 @@ export default function CommandPalette() {
         {actions.length > 0 && (
           <CommandGroup heading="Actions">
             {actions.map((a) => (
-              <CommandItem key={a.label} value={`action ${a.label}`} onSelect={() => go(a.to)}>
+              <CommandItem key={a.label} value={a.label} keywords={['action']} onSelect={() => go(a.to)}>
                 <Plus className="mr-2 text-brand" aria-hidden />
                 <span className="font-semibold">{a.label}</span>
               </CommandItem>
@@ -100,7 +129,7 @@ export default function CommandPalette() {
           </CommandGroup>
         )}
         <CommandGroup heading="Help">
-          <CommandItem value="take the tour walkthrough guide show me around" onSelect={() => { setOpen(false); startTour(); }}>
+          <CommandItem value="Take the tour" keywords={['walkthrough guide show me around']} onSelect={() => { setOpen(false); startTour(); }}>
             <Compass className="mr-2 text-brand" aria-hidden />
             <span className="font-semibold">Take the tour</span>
           </CommandItem>
@@ -110,7 +139,8 @@ export default function CommandPalette() {
             {people.map((p) => (
               <CommandItem
                 key={p.id}
-                value={`person ${p.full_name} ${p.position ?? ''} ${p.departments?.name ?? ''}`}
+                value={`${p.full_name} ${p.position ?? ''} ${p.departments?.name ?? ''}`}
+                keywords={['person']}
                 onSelect={() => go(`/people?person=${p.id}`)}
               >
                 <InitialsAvatar name={p.full_name} size={28} className="mr-2.5" />

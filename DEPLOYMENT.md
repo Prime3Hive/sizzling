@@ -240,6 +240,8 @@ Until the migration is applied, Edit on an issued invoice and Ask to edit show a
 
 Text messages go out through Termii. Three things have to be in place: the database update, the `sms` Edge Function (the only place the Termii API key lives), and a timer that wakes the function for scheduled messages and reminders. Until all three are done the SMS page says "not connected" and nothing is sent; lists, templates and reminders can still be set up.
 
+SMS is also kept out of the menus until it works: the Text customers button, the New sheet entry and `/business/sms` appear only when `VITE_SMS_ENABLED=true` is set in Vercel (see `src/config/features.ts`). Set it as the last step, after a test text has been delivered, and redeploy.
+
 Do these in order.
 
 1. **Database.** Run `supabase/migrations/20261229200000_sms.sql`, then the Verify queries at the bottom of it. Nothing is sent by running it, and reminders start switched off.
@@ -309,3 +311,54 @@ Not used: Termii's own phonebook, contacts and campaign endpoints (lists and aud
 Not stated in the documentation, so to confirm on the first real send: which key signs delivery reports and how the signature is written out (the function accepts the API key or `TERMII_SECRET_KEY`, hex or base64); the shape of an error body (the function reads `message`, else the HTTP code); and pages for a long message (153 and 67 are assumed, as the networks do).
 
 Undo with `supabase/rollbacks/20261229200000_sms.down.sql` (this deletes lists, templates and the record of what was sent) and unschedule the timer.
+
+## Home page and portal on two addresses (1 Jan 2027)
+
+One build serves both. `sizzlingspicesng.com` (and `www.`) shows the public home
+page; `portal.sizzlingspicesng.com` shows sign-in and the portal. Any other
+address, such as the current Vercel one or localhost, behaves as the portal, and
+the home page can be previewed there at `/home`. The rule is in
+`src/config/site.ts`.
+
+Once the domain is bought:
+
+1. Vercel › Project › Domains: add `sizzlingspicesng.com`, `www.sizzlingspicesng.com`
+   and `portal.sizzlingspicesng.com` to this project, and set the DNS records
+   Vercel shows.
+2. Supabase › Authentication › URL Configuration: set Site URL to
+   `https://portal.sizzlingspicesng.com` and add
+   `https://portal.sizzlingspicesng.com/**` to Redirect URLs. Keep the old
+   Vercel address in the list until nobody uses it.
+3. Cloudflare Turnstile: add `portal.sizzlingspicesng.com` to the widget's
+   allowed hostnames, or sign-in will fail the bot check there.
+4. Nothing to change in `vercel.json`: the security headers name no domain.
+
+`/feedback` and `/contact` open on both addresses. Any other path opened on the
+home page's address is sent on to the same path on the portal. Links already
+given out on the old address (shared invoices, the feedback link) keep working.
+
+The home page's menu, prices and platters come from `src/lib/menuCatalogue.ts`.
+It has no photos, founding story or opening hours yet: add them in
+`src/pages/Landing.tsx` when they are supplied.
+
+## Launch fixes (2 Jan 2027)
+
+From the developer fix guide of 1 January 2027. The code is in this build; the steps below are the ones that happen outside it.
+
+1. **Database (DEV-01, DEV-02, DEV-04, DEV-20).** Run `supabase/migrations/20270102100000_launch_fixes.sql` in the SQL editor. It changes no data. It fixes Admin › Audit log and Admin › Roles (both failed with "structure of query does not match function result type"), and adds `fn_receivables_summary` and `fn_account_totals`. The build works before it is applied: receivables fall back to the older function and Accounting falls back to downloading the ledger. Then check:
+
+   ```sql
+   select count(*) from public.fn_people_access();
+   select count(*) from public.fn_audit_feed('all');
+   select * from public.fn_receivables_summary();
+   select count(*) from public.fn_account_totals(null, current_date);
+   ```
+
+   Undo with `supabase/rollbacks/20270102100000_launch_fixes.down.sql`.
+2. **New Supabase keys (DEV-03).** Supabase › Settings › API Keys › create the publishable and secret keys. In Vercel set `VITE_SUPABASE_PUBLISHABLE_KEY` to the `sb_publishable_…` key and redeploy. For the `sms` function run `npx supabase secrets set SB_SECRET_KEY="sb_secret_…" SB_PUBLISHABLE_KEY="sb_publishable_…"` and deploy it again. After a clean day, deactivate the legacy keys in the dashboard.
+3. **SMS (DEV-05).** Either finish "SMS to customers" above and set `VITE_SMS_ENABLED=true`, or leave it unset and SMS stays hidden.
+4. **Hosting (DEV-07).** After the deploy, `curl -I https://<site>/assets/does-not-exist.js` must answer 404 with no `immutable` in `cache-control`.
+5. **Search engines (DEV-25).** Every address except `/` and `/contact` is sent with `X-Robots-Tag: noindex`, and `robots.txt` disallows the rest. The link preview image is `/og-image.png`; its absolute address is filled in at build time from `VITE_PORTAL_URL`, or from Vercel's production domain.
+6. **Sentry (DEV-24).** Confirm `VITE_SENTRY_DSN` is set for the Production environment in Vercel. Source maps are not uploaded yet: that needs a Sentry auth token.
+7. **Receivables (DEV-04).** Every screen now shows one figure. Unpaid rows in `sales` are part of it; reviewing which of those are really settled, and posting the journals that bring account 1100 into line (Accounting › Books check), is finance work that is still to do.
+

@@ -3,6 +3,23 @@ import react from "@vitejs/plugin-react-swc";
 import path from "path";
 // Made-up data for testing screens; dev server only. See dev/worst-case/README.md.
 import { worstCaseData } from "./dev/worst-case/plugin.mjs";
+/**
+ * Link previews need an absolute image address. On Vercel the production
+ * domain is known at build time; elsewhere VITE_PORTAL_URL or the portal's
+ * planned address is used.
+ */
+function siteOrigin() {
+  const origin = (
+    process.env.VITE_PORTAL_URL
+    || (process.env.VERCEL_PROJECT_PRODUCTION_URL && `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`)
+    || "https://portal.sizzlingspicesng.com"
+  ).replace(/\/+$/, "");
+  return {
+    name: "site-origin",
+    transformIndexHtml: (html: string) => html.replace(/__SITE_ORIGIN__/g, origin),
+  };
+}
+
 /** "…/node_modules/@radix-ui/react-dialog/dist/index.mjs" -> "@radix-ui/react-dialog". */
 function packageOf(id: string): string | null {
   const at = id.lastIndexOf("node_modules/");
@@ -64,7 +81,7 @@ export default defineConfig(({ mode }) => ({
     host: "::",
     port: 8080,
   },
-  plugins: [react(), worstCaseData()],
+  plugins: [react(), worstCaseData(), siteOrigin()],
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),

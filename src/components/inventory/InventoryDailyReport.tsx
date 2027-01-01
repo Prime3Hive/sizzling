@@ -118,7 +118,7 @@ export default function InventoryDailyReport({ open: openProp, onOpenChange }: {
       )}
       <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Daily Inventory Report</DialogTitle>
+          <DialogTitle>Daily inventory report</DialogTitle>
           <DialogDescription>Usage, sales and available stock for a selected day.</DialogDescription>
         </DialogHeader>
 

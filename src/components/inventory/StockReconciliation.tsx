@@ -218,7 +218,7 @@ export function StockReconciliation({ skus: allSkus, stockTakes, onComplete }: S
           {recentStockTakes.length > 0 ? (
             <div className="space-y-2">
               <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-                Recent Stock Takes
+                Recent stock takes
               </p>
               {recentStockTakes.map(take => (
                 <div 
@@ -229,7 +229,7 @@ export function StockReconciliation({ skus: allSkus, stockTakes, onComplete }: S
                     <CheckCircle className="h-4 w-4 text-green-500" />
                     <div>
                       <p className="font-medium text-sm">
-                        {format(new Date(take.take_date), 'dd MMM yyyy')}
+                        {format(new Date(take.take_date), 'd MMM yyyy')}
                       </p>
                       <p className="text-xs text-muted-foreground">
                         {take.total_items_counted} items counted
@@ -256,7 +256,7 @@ export function StockReconciliation({ skus: allSkus, stockTakes, onComplete }: S
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <ClipboardCheck className="h-5 w-5" />
-              Stock Take - {format(new Date(), 'dd MMM yyyy')}
+              Stock Take - {format(new Date(), 'd MMM yyyy')}
             </DialogTitle>
             <DialogDescription>
               Enter what is on the shelf, in each item’s stock unit. Leave a line alone if it matches.
@@ -287,13 +287,13 @@ export function StockReconciliation({ skus: allSkus, stockTakes, onComplete }: S
             <div className="grid grid-cols-3 gap-4 p-4 bg-muted/50 rounded-lg">
               <div className="text-center">
                 <p className="text-2xl font-bold">{skus.length}</p>
-                <p className="text-xs text-muted-foreground">Items to Count</p>
+                <p className="text-xs text-muted-foreground">Items to count</p>
               </div>
               <div className="text-center">
                 <p className={`text-2xl font-bold ${itemsWithVariance.length > 0 ? 'text-orange-600' : 'text-green-600'}`}>
                   {itemsWithVariance.length}
                 </p>
-                <p className="text-xs text-muted-foreground">Items with Variance</p>
+                <p className="text-xs text-muted-foreground">Items with variance</p>
               </div>
               <div className="text-center">
                 <p className={`text-2xl font-bold ${totalVarianceValue !== 0 ? 'text-orange-600' : 'text-green-600'}`}>
@@ -312,8 +312,8 @@ export function StockReconciliation({ skus: allSkus, stockTakes, onComplete }: S
                   <TableRow>
                     <TableHead>Item</TableHead>
                     <TableHead>Category</TableHead>
-                    <TableHead className="text-right">System Qty</TableHead>
-                    <TableHead className="text-right">Counted Qty</TableHead>
+                    <TableHead className="text-right">System qty</TableHead>
+                    <TableHead className="text-right">Counted qty</TableHead>
                     <TableHead className="text-right">Variance</TableHead>
                   </TableRow>
                 </TableHeader>

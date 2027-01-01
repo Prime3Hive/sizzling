@@ -129,19 +129,53 @@ function displayParts(value: DateInput): { y: number; m: number; d: number; hh: 
   return partsInLagos(d);
 }
 
-/** The one date format: 11 Dec 2026. */
+// The display formats below are the portal's only ones (DEV-28). They match what
+// the en-NG locale prints, written out by hand so every device shows the same
+// text whatever locale data its browser ships.
+//   short date   1 Jan 2027
+//   long date    Friday, 1 January 2027
+//   range        31 Aug – 7 Sep 2026
+//   month        Oct 2026
+
+const MONTHS_LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+/** The short date: 1 Jan 2027. */
 export function formatDate(value: DateInput, fallback = '—'): string {
   const p = displayParts(value);
-  return p ? `${pad(p.d)} ${MONTHS[p.m - 1]} ${p.y}` : fallback;
+  return p ? `${p.d} ${MONTHS[p.m - 1]} ${p.y}` : fallback;
 }
 
-/** Date and time in Lagos: 11 Dec 2026, 14:05. */
+/** Date and time in Lagos: 1 Jan 2027, 14:05. */
 export function formatDateTime(value: DateInput, fallback = '—'): string {
   const p = displayParts(value);
-  return p ? `${pad(p.d)} ${MONTHS[p.m - 1]} ${p.y}, ${p.hh}:${p.mm}` : fallback;
+  return p ? `${p.d} ${MONTHS[p.m - 1]} ${p.y}, ${p.hh}:${p.mm}` : fallback;
 }
 
-/** A period for a heading: 01 Dec 2026 to 31 Dec 2026. */
+/** The long date: Friday, 1 January 2027. */
+export function formatLongDate(value: DateInput, fallback = '—'): string {
+  const p = displayParts(value);
+  if (!p) return fallback;
+  const weekday = WEEKDAYS[new Date(Date.UTC(p.y, p.m - 1, p.d)).getUTCDay()];
+  return `${weekday}, ${p.d} ${MONTHS_LONG[p.m - 1]} ${p.y}`;
+}
+
+/** A month: Oct 2026. */
+export function formatMonth(value: DateInput, fallback = '—'): string {
+  const p = displayParts(value);
+  return p ? `${MONTHS[p.m - 1]} ${p.y}` : fallback;
+}
+
+/**
+ * A period: 31 Aug – 7 Sep 2026. The year is written once when both ends share
+ * it, and the month once when they share that too (3 – 9 Dec 2026).
+ */
 export function formatRange(start: DateInput, end: DateInput): string {
-  return `${formatDate(start)} to ${formatDate(end)}`;
+  const a = displayParts(start);
+  const b = displayParts(end);
+  if (!a || !b) return `${formatDate(start)} – ${formatDate(end)}`;
+  if (a.y !== b.y) return `${formatDate(start)} – ${formatDate(end)}`;
+  if (a.m !== b.m) return `${a.d} ${MONTHS[a.m - 1]} – ${formatDate(end)}`;
+  if (a.d !== b.d) return `${a.d} – ${formatDate(end)}`;
+  return formatDate(end);
 }

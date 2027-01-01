@@ -407,7 +407,7 @@ const ProfitLoss = () => {
     doc.setFontSize(10);
     doc.setFont('helvetica', 'normal');
     doc.text(
-      `${selectedYear}  |  ${format(new Date(), 'dd MMM yyyy')}`,
+      `${selectedYear}  |  ${format(new Date(), 'd MMM yyyy')}`,
       W - margin, 14, { align: 'right' },
     );
 
@@ -458,7 +458,7 @@ const ProfitLoss = () => {
     doc.text(`Net Margin: ${totalProfitMargin.toFixed(1)}%`, margin + 4, y + 5.5);
     doc.setTextColor(80, 80, 80);
     doc.setFont('helvetica', 'normal');
-    const filterLabel = plFilter === 'all' ? 'All P&L' : plFilter === 'daily' ? 'Daily Sales Only' : 'Event Sales Only';
+    const filterLabel = plFilter === 'all' ? 'All P&L' : plFilter === 'daily' ? 'Daily sales only' : 'Event sales only';
     doc.text(`Filter: ${filterLabel}`, W - margin, y + 5.5, { align: 'right' });
 
     y += 14;
@@ -577,7 +577,7 @@ const ProfitLoss = () => {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="max-lg:hidden">
           <h1 className="text-2xl sm:text-3xl font-bold font-display text-foreground">
-            Profit & Loss
+            Profit & loss
           </h1>
           <p className="text-muted-foreground mt-0.5">
             Financial performance overview — {selectedYear}
@@ -702,7 +702,7 @@ const ProfitLoss = () => {
           <div className={`h-1 ${activeGP >= 0 ? 'bg-emerald-500' : 'bg-destructive'}`} />
           <CardContent className="pt-4 pb-4">
             <div className="flex items-start justify-between mb-2">
-              <p className="text-xs text-muted-foreground uppercase tracking-wider font-medium">Gross Profit</p>
+              <p className="text-xs text-muted-foreground uppercase tracking-wider font-medium">Gross profit</p>
               <div className={`h-8 w-8 rounded-lg flex items-center justify-center ${activeGP >= 0 ? 'bg-emerald-500/10' : 'bg-destructive/10'}`}>
                 <TrendingUp className={`h-4 w-4 ${activeGP >= 0 ? 'text-emerald-600' : 'text-destructive'}`} />
               </div>
@@ -745,7 +745,7 @@ const ProfitLoss = () => {
           <div className={`h-1 ${activeNP >= 0 ? 'bg-violet-500' : 'bg-destructive'}`} />
           <CardContent className="pt-4 pb-4">
             <div className="flex items-start justify-between mb-2">
-              <p className="text-xs text-muted-foreground uppercase tracking-wider font-medium">Net Profit</p>
+              <p className="text-xs text-muted-foreground uppercase tracking-wider font-medium">Net profit</p>
               <div className={`h-8 w-8 rounded-lg flex items-center justify-center ${activeNP >= 0 ? 'bg-violet-500/10' : 'bg-destructive/10'}`}>
                 {activeNP >= 0
                   ? <TrendingUp className="h-4 w-4 text-violet-600" />
@@ -776,10 +776,10 @@ const ProfitLoss = () => {
             </p>
             <div className="flex items-center gap-4 text-xs text-muted-foreground">
               <span className="flex items-center gap-1.5">
-                <span className="w-3 h-0.5 bg-emerald-500 inline-block rounded-full" />Gross Profit
+                <span className="w-3 h-0.5 bg-emerald-500 inline-block rounded-full" />Gross profit
               </span>
               <span className="flex items-center gap-1.5">
-                <span className="w-3 h-0.5 bg-violet-500 inline-block rounded-full" />Net Profit
+                <span className="w-3 h-0.5 bg-violet-500 inline-block rounded-full" />Net profit
               </span>
             </div>
           </div>
@@ -812,10 +812,10 @@ const ProfitLoss = () => {
             <BarChart3 className="h-4 w-4" />P&L Table
           </TabsTrigger>
           <TabsTrigger value="ledger" className="data-[state=active]:bg-background data-[state=active]:shadow-card gap-1.5">
-            <BookOpen className="h-4 w-4" />Expense Ledger
+            <BookOpen className="h-4 w-4" />Expense ledger
           </TabsTrigger>
           <TabsTrigger value="sales" className="data-[state=active]:bg-background data-[state=active]:shadow-card gap-1.5">
-            <ShoppingCart className="h-4 w-4" />Weekly Sales
+            <ShoppingCart className="h-4 w-4" />Weekly sales
           </TabsTrigger>
           <TabsTrigger value="analytics" className="data-[state=active]:bg-background data-[state=active]:shadow-card gap-1.5">
             <Activity className="h-4 w-4" />Analytics
@@ -836,14 +836,15 @@ const ProfitLoss = () => {
                     <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
                     <Input
                       placeholder="Search month..."
+                      aria-label="Search month"
                       value={tableSearch}
                       onChange={e => setTableSearch(e.target.value)}
                       className="pl-8 h-8 w-36 text-sm"
                     />
                   </div>
                   {tableSearch && (
-                    <Button variant="ghost" size="icon" className="h-9 w-9 md:h-8 md:w-8" onClick={() => setTableSearch('')}>
-                      <X className="h-3.5 w-3.5" />
+                    <Button variant="ghost" size="icon" className="h-9 w-9 md:h-8 md:w-8" aria-label="Clear search" onClick={() => setTableSearch('')}>
+                      <X className="h-3.5 w-3.5" aria-hidden="true" />
                     </Button>
                   )}
                 </div>
@@ -855,13 +856,13 @@ const ProfitLoss = () => {
                   <TableHeader>
                     <TableRow className="bg-muted/30 hover:bg-muted/30 border-b border-border/50">
                       <TableHead className="sticky left-0 bg-muted/30 z-10 font-semibold pl-4 w-[110px]">Month</TableHead>
-                      <TableHead className="text-right min-w-[100px]">Daily Sales</TableHead>
-                      <TableHead className="text-right min-w-[100px]">Event Sales</TableHead>
+                      <TableHead className="text-right min-w-[100px]">Daily sales</TableHead>
+                      <TableHead className="text-right min-w-[100px]">Event sales</TableHead>
                       <TableHead className="text-right min-w-[90px]">Invoice</TableHead>
                       {showOther && <TableHead className="text-right min-w-[90px]">Other</TableHead>}
-                      <TableHead className="text-right min-w-[110px] font-semibold">Total Revenue</TableHead>
+                      <TableHead className="text-right min-w-[110px] font-semibold">Total revenue</TableHead>
                       <TableHead className="text-right min-w-[95px]">COGS</TableHead>
-                      <TableHead className="text-right min-w-[110px] font-semibold">Gross Profit</TableHead>
+                      <TableHead className="text-right min-w-[110px] font-semibold">Gross profit</TableHead>
                       <TableHead className="text-right min-w-[90px]">OpEX</TableHead>
                       <TableHead className="text-right min-w-[90px]">Payroll</TableHead>
                       <TableHead className="text-right min-w-[95px]">Commission</TableHead>
@@ -962,27 +963,27 @@ const ProfitLoss = () => {
           <div className="grid gap-4 md:grid-cols-3">
             {[
               {
-                label: 'Daily Orders',
+                label: 'Daily orders',
                 accent: 'bg-blue-500',
                 rows: [
                   { label: 'Sales', value: totals.dailySales, cost: false },
-                  { label: 'Invoice Revenue', value: totals.dailyInvoiceRevenue, cost: false },
+                  { label: 'Invoice revenue', value: totals.dailyInvoiceRevenue, cost: false },
                   { label: 'COGS', value: -totals.dailyCOGS, cost: true },
-                  { label: 'Gross Profit', value: totals.dailyGrossProfit, sep: true },
+                  { label: 'Gross profit', value: totals.dailyGrossProfit, sep: true },
                   { label: 'OpEX', value: -totals.dailyOpEX, cost: true },
-                  { label: 'Net Profit', value: totals.dailyNetProfit, sep: true },
+                  { label: 'Net profit', value: totals.dailyNetProfit, sep: true },
                 ],
               },
               {
-                label: 'Event Orders',
+                label: 'Event orders',
                 accent: 'bg-violet-500',
                 rows: [
                   { label: 'Sales', value: totals.eventSales, cost: false },
-                  { label: 'Invoice Revenue', value: totals.eventInvoiceRevenue, cost: false },
+                  { label: 'Invoice revenue', value: totals.eventInvoiceRevenue, cost: false },
                   { label: 'COGS', value: -totals.eventCOGS, cost: true },
-                  { label: 'Gross Profit', value: totals.eventGrossProfit, sep: true },
+                  { label: 'Gross profit', value: totals.eventGrossProfit, sep: true },
                   { label: 'OpEX', value: -totals.eventOpEX, cost: true },
-                  { label: 'Net Profit', value: totals.eventNetProfit, sep: true },
+                  { label: 'Net profit', value: totals.eventNetProfit, sep: true },
                 ],
               },
               {
@@ -1079,7 +1080,7 @@ const ProfitLoss = () => {
           <div className="grid gap-4 lg:grid-cols-5">
             <Card className="lg:col-span-3 border-border/50">
               <CardHeader>
-                <CardTitle className="text-base">Profit Trajectory</CardTitle>
+                <CardTitle className="text-base">Profit trajectory</CardTitle>
                 <CardDescription>Gross and net profit month by month</CardDescription>
               </CardHeader>
               <CardContent>
@@ -1110,7 +1111,7 @@ const ProfitLoss = () => {
 
             <Card className="lg:col-span-2 border-border/50">
               <CardHeader>
-                <CardTitle className="text-base">Cost Composition</CardTitle>
+                <CardTitle className="text-base">Cost composition</CardTitle>
                 <CardDescription>Annual cost breakdown by type</CardDescription>
               </CardHeader>
               <CardContent>
@@ -1213,9 +1214,9 @@ const ProfitLoss = () => {
                     <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">Revenue</h3>
                     <div className="space-y-2 text-sm">
                       {[
-                        { label: 'Daily Sales', val: detailMonth.dailySales },
-                        { label: 'Event Sales', val: detailMonth.eventSales },
-                        { label: 'Invoice Revenue', val: detailMonth.invoiceRevenue },
+                        { label: 'Daily sales', val: detailMonth.dailySales },
+                        { label: 'Event sales', val: detailMonth.eventSales },
+                        { label: 'Invoice revenue', val: detailMonth.invoiceRevenue },
                       ].map(r => (
                         <div key={r.label} className="flex justify-between">
                           <span className="text-muted-foreground">{r.label}</span>
@@ -1224,7 +1225,7 @@ const ProfitLoss = () => {
                       ))}
                       <Separator />
                       <div className="flex justify-between font-semibold">
-                        <span>Total Revenue</span>
+                        <span>Total revenue</span>
                         <span>{formatNairaCompact(detailMonth.totalSales)}</span>
                       </div>
                     </div>
@@ -1232,7 +1233,7 @@ const ProfitLoss = () => {
 
                   {/* COGS */}
                   <section>
-                    <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">Cost of Goods Sold</h3>
+                    <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">Cost of goods sold</h3>
                     <div className="space-y-2 text-sm">
                       {[
                         { label: 'Daily COGS', val: detailMonth.dailyCOGS },
@@ -1262,7 +1263,7 @@ const ProfitLoss = () => {
                     : 'bg-red-50 border border-red-100 dark:bg-red-950/20 dark:border-red-900/30'
                   }`}>
                     <div className="flex justify-between items-center text-sm font-bold">
-                      <span>Gross Profit</span>
+                      <span>Gross profit</span>
                       <ValueCell value={detailMonth.totalGrossProfit} />
                     </div>
                     {detailMonth.totalSales > 0 && (
@@ -1274,7 +1275,7 @@ const ProfitLoss = () => {
 
                   {/* OpEX */}
                   <section>
-                    <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">Operating Expenses</h3>
+                    <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">Operating expenses</h3>
                     <div className="space-y-2 text-sm">
                       {[
                         { label: 'Operating expenses', val: detailMonth.ledgerOpEX },
@@ -1300,7 +1301,7 @@ const ProfitLoss = () => {
                     : 'bg-red-50 border border-red-100 dark:bg-red-950/20 dark:border-red-900/30'
                   }`}>
                     <div>
-                      <p className="text-xs text-muted-foreground mb-0.5">Net Profit / Loss</p>
+                      <p className="text-xs text-muted-foreground mb-0.5">Net profit / loss</p>
                       <p className={`text-2xl font-bold ${detailMonth.totalNetProfit >= 0
                         ? 'text-violet-700 dark:text-violet-400'
                         : 'text-destructive'
@@ -1337,7 +1338,7 @@ const ProfitLoss = () => {
                               <div className="min-w-0 flex-1">
                                 <p className="font-medium truncate">{e.description || e.category}</p>
                                 <p className="text-xs text-muted-foreground mt-0.5">
-                                  {e.category} · {format(new Date(e.date), 'MMM d')}
+                                  {e.category} · {format(new Date(e.date), 'd MMM')}
                                 </p>
                               </div>
                               <div className="text-right shrink-0">
@@ -1373,7 +1374,7 @@ const ProfitLoss = () => {
                               <div className="min-w-0 flex-1">
                                 <p className="font-medium truncate">{s.customer_name || s.sale_number}</p>
                                 <p className="text-xs text-muted-foreground mt-0.5">
-                                  {format(new Date(s.sale_date), 'MMM d')} ·{' '}
+                                  {format(new Date(s.sale_date), 'd MMM')} ·{' '}
                                   {(s.sale_type || 'daily') === 'daily' ? 'Shop' : 'Event'}
                                 </p>
                               </div>

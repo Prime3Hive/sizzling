@@ -655,6 +655,19 @@ const SECTIONS: Section[] = [
         to: '/messages',
         show: (a) => a.isAdmin,
       },
+      {
+        id: 'customer-feedback',
+        title: 'Customer feedback',
+        who: ['Admin'],
+        summary: 'Star ratings and comments from the public feedback page (/feedback), which anyone with the link can fill in without signing in. Each new response also appears in your notifications.',
+        steps: [
+          'Go to Admin › Messages › Feedback and press Copy link.',
+          'Send the link to customers by WhatsApp or SMS, or print it as a QR code.',
+          'Open a response to read it. Archive it when it has been dealt with.',
+        ],
+        to: '/messages?tab=feedback',
+        show: (a) => a.isAdmin,
+      },
     ],
   },
   {

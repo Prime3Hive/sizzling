@@ -57,7 +57,7 @@ export async function callSms<T>(body: Record<string, unknown>): Promise<T> {
       message = ((await res?.json?.()) as { error?: string } | undefined)?.error ?? '';
     } catch { /* no body */ }
     if (!message && /not found|404|failed to send|fetch/i.test(error.message ?? '')) {
-      message = 'The SMS service has not been set up yet. Ask an admin to finish the set-up (DEPLOYMENT.md, "SMS").';
+      message = 'SMS is not set up yet. Ask an administrator.';
     }
     throw new Error(message || 'The SMS service could not be reached. Try again.');
   }

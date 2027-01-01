@@ -2,6 +2,7 @@
 // cancellations and exports. Rows are written by the database (triggers and
 // log_export), never by this page, and cannot be edited through the app.
 
+import { useReportedError } from '@/lib/reportError';
 import { useState } from 'react';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { History, Loader2 } from 'lucide-react';
@@ -48,6 +49,7 @@ export default function AuditLog() {
     retry: false,
   });
 
+  useReportedError(q.error);
   const rows = q.data?.pages.flat() ?? [];
   const who = (r: AuditRow) => r.actor_name ?? (r.actor ? 'A user' : 'The system');
 
@@ -88,7 +90,7 @@ export default function AuditLog() {
       {q.isPending ? <Skeleton className="h-72 w-full" />
         : q.error ? (
           <EmptyState icon={History} tone="neutral" title="The audit log could not be loaded"
-            body={(q.error as Error).message} action={<Button variant="outline" onClick={() => q.refetch()}>Try again</Button>} />
+            body="Something went wrong on our side and it has been reported. Try again." action={<Button variant="outline" onClick={() => q.refetch()}>Try again</Button>} />
         ) : rows.length === 0 ? (
           <EmptyState icon={History} tone="neutral" title="Nothing recorded here yet"
             body="Changes appear as soon as they are made." />

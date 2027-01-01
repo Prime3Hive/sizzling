@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, ReactNode } from 'react';
 import { User, Session } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
+import { clearRecent } from '@/lib/recentPages';
 
 interface AuthContextType {
   user: User | null;
@@ -39,6 +40,9 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
         if (event === 'PASSWORD_RECOVERY') {
           try { sessionStorage.setItem('password-recovery', '1'); } catch { /* private mode */ }
         }
+        // Whatever ended the session (the menu, the idle timer, another tab),
+        // the last person's recent pages go with it.
+        if (event === 'SIGNED_OUT') clearRecent();
         setSession(session);
         setUser(session?.user ?? null);
         setLoading(false);

@@ -119,8 +119,8 @@ export default function BankAccounts() {
 
   const accountColumns: ResponsiveColumn<BankAccount>[] = [
     { key: 'bank', header: 'Bank', primary: true, cell: (a) => <span className="font-medium">{a.bank_name}</span> },
-    { key: 'number', header: 'Account Number', cell: (a) => <span className="font-mono tracking-wider">{a.account_number}</span> },
-    { key: 'name', header: 'Account Name', cell: (a) => a.account_name },
+    { key: 'number', header: 'Account number', cell: (a) => <span className="font-mono tracking-wider">{a.account_number}</span> },
+    { key: 'name', header: 'Account name', cell: (a) => a.account_name },
     {
       key: 'status', header: 'Status',
       cell: (a) => (
@@ -133,13 +133,14 @@ export default function BankAccounts() {
       key: 'actions', header: 'Actions', align: 'right', mobileFooter: true,
       cell: (a) => (
         <div className="flex items-center gap-2 md:justify-end">
-          <Button size="sm" variant="ghost" onClick={() => openEdit(a)}>
-            <Pencil className="h-3.5 w-3.5" />
+          <Button size="sm" variant="ghost" onClick={() => openEdit(a)} aria-label={`Edit ${a.bank_name} account ${a.account_number}`}>
+            <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
           </Button>
           <Button size="sm" variant="ghost"
             className={a.is_active ? "text-destructive hover:text-destructive" : "text-green-600 hover:text-green-700"}
+            aria-label={`${a.is_active ? 'Deactivate' : 'Activate'} ${a.bank_name} account ${a.account_number}`}
             onClick={() => setToggleTarget(a)}>
-            {a.is_active ? <PowerOff className="h-3.5 w-3.5" /> : <Power className="h-3.5 w-3.5" />}
+            {a.is_active ? <PowerOff className="h-3.5 w-3.5" aria-hidden="true" /> : <Power className="h-3.5 w-3.5" aria-hidden="true" />}
           </Button>
         </div>
       ),
@@ -151,7 +152,7 @@ export default function BankAccounts() {
       <div className="flex items-center justify-between flex-wrap gap-3 max-lg:justify-end">
         {/* The phone's top bar already names the page. */}
         <div className="max-lg:hidden">
-          <h1 className="text-2xl font-bold">Bank Accounts</h1>
+          <h1 className="text-2xl font-bold">Bank accounts</h1>
           <p className="text-sm text-muted-foreground mt-1">
             Manage company bank accounts available for selection during invoice creation.
           </p>
@@ -194,14 +195,14 @@ export default function BankAccounts() {
         <DialogContent className="max-w-md">
           <form onSubmit={handleSubmit}>
             <DialogHeader>
-              <DialogTitle>{editing ? "Edit Bank Account" : "Add Bank Account"}</DialogTitle>
+              <DialogTitle>{editing ? "Edit bank account" : "Add bank account"}</DialogTitle>
               <DialogDescription>
                 These details appear on invoices for clients to remit payment.
               </DialogDescription>
             </DialogHeader>
             <div className="grid gap-4 py-4">
               <div className="space-y-1.5">
-                <Label htmlFor="bank_name">Bank Name *</Label>
+                <Label htmlFor="bank_name">Bank name *</Label>
                 <Input
                   id="bank_name"
                   placeholder="e.g. Zenith Bank"
@@ -210,7 +211,7 @@ export default function BankAccounts() {
                 />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="account_number">Account Number *</Label>
+                <Label htmlFor="account_number">Account number *</Label>
                 <Input
                   id="account_number"
                   placeholder="e.g. 1015041015"
@@ -219,7 +220,7 @@ export default function BankAccounts() {
                 />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="account_name">Account Name *</Label>
+                <Label htmlFor="account_name">Account name *</Label>
                 <Input
                   id="account_name"
                   placeholder="e.g. Sizzling Spices"
@@ -234,7 +235,7 @@ export default function BankAccounts() {
               </Button>
               <Button type="submit" disabled={saveMutation.isPending}>
                 {saveMutation.isPending && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
-                {editing ? "Save Changes" : "Add Account"}
+                {editing ? "Save changes" : "Add account"}
               </Button>
             </DialogFooter>
           </form>

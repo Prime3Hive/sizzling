@@ -1,3 +1,4 @@
+import { SMS_ENABLED } from "@/config/features";
 import { plural } from "@/lib/utils";
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
@@ -39,7 +40,7 @@ const NOT_READY = "Customer records need the database update of 26 Dec 2026 (mas
 export default function Customers() {
   const { user } = useAuth();
   const { isAdmin, hasPermission, can } = useRoles();
-  const canText = can("sms", "view", hasPermission("sms", "view"));
+  const canText = SMS_ENABLED && can("sms", "view", hasPermission("sms", "view"));
   const isFinance = isAdmin || hasPermission("finance", "update");
   const canReadFinance = isAdmin || hasPermission("finance", "view");
   const { toast } = useToast();

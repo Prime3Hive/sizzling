@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
-import { Bell, DollarSign, FileText, CalendarDays, CalendarCheck, AlertTriangle, MessageSquare, Info } from 'lucide-react';
+import { Bell, DollarSign, FileText, CalendarDays, CalendarCheck, AlertTriangle, MessageSquare, Info, Star } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -37,6 +37,8 @@ const getNotificationRoute = (type: string, relatedId?: string | null): string =
     case 'inventory': return '/business/inventory-requests';
     // Stock went negative: related_id is the item's sku id.
     case 'inventory_stock': return relatedId ? `/business/inventory/item/${relatedId}` : '/business/inventory';
+    // A customer sent feedback from the public /feedback page.
+    case 'feedback': return '/messages?tab=feedback';
     default: return '';
   }
 };
@@ -99,6 +101,7 @@ export default function NotificationBell() {
       case 'leave_request':return <CalendarDays className="h-4 w-4 text-orange-500" aria-hidden="true" />;
       case 'complaint':    return <AlertTriangle className="h-4 w-4 text-yellow-600" aria-hidden="true" />;
       case 'inventory_stock': return <AlertTriangle className="h-4 w-4 text-destructive" aria-hidden="true" />;
+      case 'feedback':     return <Star          className="h-4 w-4 text-brand"      aria-hidden="true" />;
       case 'message':      return <MessageSquare className="h-4 w-4 text-primary"    aria-hidden="true" />;
       case 'attendance':
       case 'attendance_report':

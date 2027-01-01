@@ -51,7 +51,7 @@ export default function Yaji() {
   const data = useProductionData('yaji');
   const { items, recipes, runs, lots, warehouses, itemById, lotById, nameOf, refresh, isLoading, error, lineReady } = data;
 
-  const wantsNew = useNewParam();
+  const wantsNew = useNewParam((kind) => { if (kind === '1' && canRecord) openRecord(null); });
   const [tab, setTab] = useState('stock');
   const [recordOpen, setRecordOpen] = useState(wantsNew === '1' && canRecord);
   const [recordRecipe, setRecordRecipe] = useState<string | null>(null);

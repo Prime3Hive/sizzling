@@ -17,6 +17,8 @@ import NoAccess from "./components/NoAccess";
 import { SecondStepGate } from "./components/security/SecondStepGate";
 import { useNavAccess } from "./components/shell/useNavAccess";
 import { WORKSPACES, landingOf } from "./components/shell/navigation";
+import { PORTAL_URL, isMarketingHost } from "./config/site";
+import { SMS_ENABLED } from "./config/features";
 
 /**
  * lazy() wrapper that survives stale deploys. When a code-split chunk fails to
@@ -91,6 +93,8 @@ const RolesAccess       = lazy(() => import("./pages/admin/RolesAccess"));
 const Security          = lazy(() => import("./pages/Security"));
 const StaffReportsAdmin = lazy(() => import("./pages/admin/StaffReportsAdmin"));
 const Contact           = lazy(() => import("./pages/Contact"));
+const Landing           = lazy(() => import("./pages/Landing"));
+const Feedback          = lazy(() => import("./pages/Feedback"));
 const PendingApproval   = lazy(() => import("./pages/PendingApproval"));
 const Procurement       = lazy(() => import("./pages/Procurement"));
 const NotFound          = lazy(() => import("./pages/NotFound"));
@@ -138,6 +142,20 @@ const FinanceIndex = () => {
   return to ? <Navigate to={to} replace /> : <NoAccess />;
 };
 
+// sizzlingspicesng.com shows the public home page; every other address
+// (portal.sizzlingspicesng.com, localhost, previews) is the portal.
+const onMarketingHost = typeof window !== "undefined" && isMarketingHost(window.location.hostname);
+
+// A portal address opened on the home page's domain (an old bookmark, a typed
+// /auth) carries on to the same page of the portal.
+const ToPortal = () => {
+  React.useEffect(() => {
+    const { pathname, search, hash } = window.location;
+    window.location.replace(`${PORTAL_URL}${pathname}${search}${hash}`);
+  }, []);
+  return <PageLoader />;
+};
+
 const App = () => (
   <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
     <QueryClientProvider client={queryClient}>
@@ -150,10 +168,22 @@ const App = () => (
           <BrowserRouter>
             <SmoothScroll />
             <Suspense fallback={<PageLoader />}>
+            {onMarketingHost ? (
             <Routes>
+              <Route path="/" element={<Landing />} />
+              <Route path="/feedback" element={<Feedback />} />
+              <Route path="/contact" element={<Contact />} />
+              <Route path="*" element={<ToPortal />} />
+            </Routes>
+            ) : (
+            <Routes>
+              {/* The public home page, for previewing away from its own domain */}
+              <Route path="/home" element={<Landing />} />
               <Route path="/auth" element={<Auth />} />
               {/* Public, no-login contact + newsletter page */}
               <Route path="/contact" element={<Contact />} />
+              {/* Public, no-login customer feedback form */}
+              <Route path="/feedback" element={<Feedback />} />
               {/* Public, no-login view of one invoice, opened from a secure link */}
               <Route path="/i/:token" element={<SharedInvoice />} />
               <Route path="/" element={<SecondStepGate><AppShell /></SecondStepGate>}>
@@ -318,11 +348,12 @@ const App = () => (
                     <Customers />
                   </Can>
                 } />
-                <Route path="business/sms" element={
+                {/* Off until Termii is connected: see src/config/features.ts */}
+                <Route path="business/sms" element={SMS_ENABLED ? (
                   <Can permission="sms.view" module="sms" redirect="/dashboard">
                     <Sms />
                   </Can>
-                } />
+                ) : <Navigate to="/business/customers" replace />} />
                 {/* :id opens that invoice over the list, so each invoice has its own link */}
                 <Route path="business/invoices/:id?" element={
                   <Can permission="invoice.view" module="invoices" redirect="/dashboard">
@@ -414,10 +445,16 @@ const App = () => (
                     <Procurement />
                   </Can>
                 } />
+                {/* Unknown address: say so inside the shell, with the menu still there.
+                    ADD ALL CUSTOM ROUTES ABOVE THIS CATCH-ALL. */}
+                <Route path="*" element={
+                  <ProtectedRoute allowPending>
+                    <NotFound />
+                  </ProtectedRoute>
+                } />
               </Route>
-              {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
-              <Route path="*" element={<NotFound />} />
             </Routes>
+            )}
             </Suspense>
           </BrowserRouter>
         </RoleProvider>

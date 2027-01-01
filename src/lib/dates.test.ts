@@ -53,11 +53,11 @@ describe('calendar arithmetic', () => {
 
 describe('formatDate', () => {
   it('shows a date-only string as written', () => {
-    expect(formatDate('2026-12-08')).toBe('08 Dec 2026');
+    expect(formatDate('2026-12-08')).toBe('8 Dec 2026');
   });
   it('shows a timestamp on its Lagos day', () => {
-    expect(formatDate('2026-11-30T23:30:00Z')).toBe('01 Dec 2026');
-    expect(formatDateTime('2026-11-30T23:30:00Z')).toBe('01 Dec 2026, 00:30');
+    expect(formatDate('2026-11-30T23:30:00Z')).toBe('1 Dec 2026');
+    expect(formatDateTime('2026-11-30T23:30:00Z')).toBe('1 Dec 2026, 00:30');
   });
   it('never throws on a missing or bad value', () => {
     expect(formatDate(null)).toBe('—');

@@ -195,7 +195,7 @@ const WeeklySalesEntry = ({ sales, selectedYear, onSaleAdded }: WeeklySalesEntry
       <div className="grid gap-4 py-4">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="grid gap-2">
-            <Label>Date / Week Ending</Label>
+            <Label>Date / week ending</Label>
             <Input
               name="sale_date"
               type="date"
@@ -204,12 +204,12 @@ const WeeklySalesEntry = ({ sales, selectedYear, onSaleAdded }: WeeklySalesEntry
             />
           </div>
           <div className="grid gap-2">
-            <Label>Sales Type</Label>
+            <Label>Sales type</Label>
             <Select name="sale_type" defaultValue={defaults?.sale_type || 'daily'}>
               <SelectTrigger><SelectValue /></SelectTrigger>
               <SelectContent>
-                <SelectItem value="daily">Shop Sales</SelectItem>
-                <SelectItem value="event">Event Sales</SelectItem>
+                <SelectItem value="daily">Shop sales</SelectItem>
+                <SelectItem value="event">Event sales</SelectItem>
               </SelectContent>
             </Select>
           </div>
@@ -230,7 +230,7 @@ const WeeklySalesEntry = ({ sales, selectedYear, onSaleAdded }: WeeklySalesEntry
           </p>
         </div>
         <div className="grid gap-2">
-          <Label>Total Amount (₦)</Label>
+          <Label>Total amount (₦)</Label>
           <Input
             name="total_amount"
             type="number"
@@ -257,7 +257,7 @@ const WeeklySalesEntry = ({ sales, selectedYear, onSaleAdded }: WeeklySalesEntry
           </span>
         </label>
         <div className="grid gap-2">
-          <Label>Description / Label</Label>
+          <Label>Description / label</Label>
           <Input
             name="customer_name"
             defaultValue={defaults?.customer_name || ''}
@@ -271,7 +271,7 @@ const WeeklySalesEntry = ({ sales, selectedYear, onSaleAdded }: WeeklySalesEntry
       </div>
       <DialogFooter>
         <Button type="submit" disabled={isSubmitting}>
-          {isSubmitting ? 'Saving...' : 'Save Entry'}
+          {isSubmitting ? 'Saving...' : 'Save entry'}
         </Button>
       </DialogFooter>
     </form>
@@ -282,7 +282,7 @@ const WeeklySalesEntry = ({ sales, selectedYear, onSaleAdded }: WeeklySalesEntry
       {/* Controls */}
       <div className="flex flex-wrap items-center gap-3">
         <div>
-          <h3 className="text-lg font-semibold">Weekly Sales</h3>
+          <h3 className="text-lg font-semibold">Weekly sales</h3>
           <p className="text-sm text-muted-foreground">{MONTHS[monthIndex]} {selectedYear}</p>
         </div>
         <div className="ml-auto flex items-center gap-2 flex-wrap">
@@ -311,11 +311,11 @@ const WeeklySalesEntry = ({ sales, selectedYear, onSaleAdded }: WeeklySalesEntry
           <Dialog open={showDialog} onOpenChange={setShowDialog}>
             <DialogTrigger asChild>
               <Button size="sm" className="gap-1">
-                <Plus className="h-4 w-4" />Add Entry
+                <Plus className="h-4 w-4" />Add entry
               </Button>
             </DialogTrigger>
             <DialogContent>
-              <SaleForm onSubmit={handleAddSale} title="Record Weekly Sales" />
+              <SaleForm onSubmit={handleAddSale} title="Record weekly sales" />
             </DialogContent>
           </Dialog>
         </div>
@@ -324,7 +324,7 @@ const WeeklySalesEntry = ({ sales, selectedYear, onSaleAdded }: WeeklySalesEntry
       {/* Weekly summary */}
       <Card className="border-border/50">
         <CardHeader className="pb-3">
-          <CardTitle className="text-base">Weekly Breakdown</CardTitle>
+          <CardTitle className="text-base">Weekly breakdown</CardTitle>
         </CardHeader>
         <CardContent>
           <Table>
@@ -332,8 +332,8 @@ const WeeklySalesEntry = ({ sales, selectedYear, onSaleAdded }: WeeklySalesEntry
               <TableRow>
                 <TableHead>Week</TableHead>
                 <TableHead>Period</TableHead>
-                <TableHead className="text-right">Shop Sales</TableHead>
-                <TableHead className="text-right">Event Sales</TableHead>
+                <TableHead className="text-right">Shop sales</TableHead>
+                <TableHead className="text-right">Event sales</TableHead>
                 <TableHead className="text-right font-semibold">Total</TableHead>
                 <TableHead className="text-right">Entries</TableHead>
               </TableRow>
@@ -343,7 +343,7 @@ const WeeklySalesEntry = ({ sales, selectedYear, onSaleAdded }: WeeklySalesEntry
                 <TableRow key={w.weekNum} className="hover:bg-muted/20">
                   <TableCell className="font-medium">Week {w.weekNum}</TableCell>
                   <TableCell className="text-sm text-muted-foreground">
-                    {format(w.start, 'dd MMM')} – {format(w.end, 'dd MMM')}
+                    {format(w.start, 'd MMM')} – {format(w.end, 'd MMM')}
                   </TableCell>
                   <TableCell className="text-right">{formatNairaCompact(w.shopSales)}</TableCell>
                   <TableCell className="text-right">{formatNairaCompact(w.eventSales)}</TableCell>
@@ -372,7 +372,7 @@ const WeeklySalesEntry = ({ sales, selectedYear, onSaleAdded }: WeeklySalesEntry
         <Card className="border-border/50">
           <CardHeader className="pb-3">
             <div className="flex items-center justify-between">
-              <CardTitle className="text-base">All Sales Entries</CardTitle>
+              <CardTitle className="text-base">All sales entries</CardTitle>
               {search && (
                 <p className="text-xs text-muted-foreground">
                   {filteredSales.length} of {monthSales.length} entries
@@ -402,7 +402,7 @@ const WeeklySalesEntry = ({ sales, selectedYear, onSaleAdded }: WeeklySalesEntry
                     .sort((a, b) => new Date(a.sale_date).getTime() - new Date(b.sale_date).getTime())
                     .map(s => (
                       <TableRow key={s.id} className="hover:bg-muted/20">
-                        <TableCell className="text-sm">{format(new Date(s.sale_date), 'dd MMM yyyy')}</TableCell>
+                        <TableCell className="text-sm">{format(new Date(s.sale_date), 'd MMM yyyy')}</TableCell>
                         <TableCell className="text-sm text-muted-foreground font-mono text-xs">{s.sale_number}</TableCell>
                         <TableCell className="text-sm">{s.customer_name || '—'}</TableCell>
                         <TableCell>

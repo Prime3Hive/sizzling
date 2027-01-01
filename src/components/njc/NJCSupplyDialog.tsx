@@ -112,7 +112,7 @@ export default function NJCSupplyDialog({
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>{isEditing ? "Edit Invoice" : "Create New Invoice"}</DialogTitle>
+          <DialogTitle>{isEditing ? "Edit invoice" : "Create new invoice"}</DialogTitle>
           <DialogDescription>Enter the NJC supply invoice details with line items</DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit}>
@@ -120,15 +120,15 @@ export default function NJCSupplyDialog({
             {/* Invoice header */}
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
               <div className="space-y-2">
-                <Label>Invoice Date</Label>
+                <Label>Invoice date</Label>
                 <Input type="date" value={form.supply_date} onChange={(e) => setForm({ ...form, supply_date: e.target.value })} required />
               </div>
               <div className="space-y-2">
-                <Label>Invoice Title</Label>
+                <Label>Invoice title</Label>
                 <Input value={form.invoice_title} onChange={(e) => setForm({ ...form, invoice_title: e.target.value })} placeholder="PROVISION OF SNACKS" />
               </div>
               <div className="space-y-2">
-                <Label>Payment Status</Label>
+                <Label>Payment status</Label>
                 <Select value={form.payment_status} onValueChange={(v) => setForm({ ...form, payment_status: v })}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
@@ -162,7 +162,7 @@ export default function NJCSupplyDialog({
             {/* Line items */}
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <Label className="text-base font-semibold">Line Items</Label>
+                <Label className="text-base font-semibold">Line items</Label>
                 <Button type="button" variant="outline" size="sm" onClick={addItem}>
                   <Plus className="h-4 w-4 mr-1" /> Add Item
                 </Button>
@@ -173,7 +173,7 @@ export default function NJCSupplyDialog({
                     <TableRow>
                       <TableHead className="w-[140px]">Date</TableHead>
                       <TableHead>Description</TableHead>
-                      <TableHead className="w-[120px]">Per Head (₦)</TableHead>
+                      <TableHead className="w-[120px]">Per head (₦)</TableHead>
                       <TableHead className="w-[100px]">No. of Persons</TableHead>
                       <TableHead className="w-[120px] text-right">Total</TableHead>
                       <TableHead className="w-[50px]"></TableHead>
@@ -215,9 +215,9 @@ export default function NJCSupplyDialog({
             <div className="flex justify-end">
               <div className="w-72 space-y-1 text-sm">
                 <div className="flex justify-between"><span>Subtotal:</span><span className="font-medium">{formatNairaCompact(subtotal)}</span></div>
-                <div className="flex justify-between"><span>Service Charge ({scPercent}%):</span><span>{formatNairaCompact(serviceCharge)}</span></div>
+                <div className="flex justify-between"><span>Service charge ({scPercent}%):</span><span>{formatNairaCompact(serviceCharge)}</span></div>
                 <div className="flex justify-between"><span>VAT ({vatPercent}%):</span><span>{formatNairaCompact(vat)}</span></div>
-                <div className="flex justify-between border-t pt-1 font-bold text-base"><span>Grand Total:</span><span>{formatNairaCompact(grandTotal)}</span></div>
+                <div className="flex justify-between border-t pt-1 font-bold text-base"><span>Grand total:</span><span>{formatNairaCompact(grandTotal)}</span></div>
               </div>
             </div>
 

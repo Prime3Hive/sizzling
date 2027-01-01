@@ -68,7 +68,7 @@ function DateField({
             className={cn('h-11 w-full justify-start text-left font-normal', !value && 'text-muted-foreground')}
           >
             <CalendarIcon className="mr-2 h-4 w-4 shrink-0" aria-hidden />
-            {value ? format(value, 'dd MMM yyyy') : placeholder}
+            {value ? format(value, 'd MMM yyyy') : placeholder}
           </Button>
         </PopoverTrigger>
         <PopoverContent className="w-auto p-0" align="start">

@@ -32,6 +32,7 @@ import { useExpenseCategories } from '@/hooks/useExpenseReference';
 import { guessExpenseCategory } from '@/lib/expenseCategories';
 import ChecklistAdmin from '@/components/reports/ChecklistAdmin';
 import ReportDetailsDialog, { type StaffReportRecord } from '@/components/reports/ReportDetailsDialog';
+import { statusLabel } from '@/components/shell/ui';
 
 type Report = StaffReportRecord;
 interface Assignment { id: string; user_id: string; report_type: ReportType; cadence: string; due_time: string | null; active: boolean; }
@@ -403,15 +404,15 @@ export default function StaffReportsAdmin() {
     <div className="space-y-6 max-md:space-y-4">
       {/* On a phone the top bar already names the page. */}
       <div className="max-lg:hidden">
-        <h1 className="text-2xl sm:text-3xl font-bold">Staff Reports</h1>
+        <h1 className="text-2xl sm:text-3xl font-bold">Staff reports</h1>
         <p className="text-muted-foreground text-sm mt-1">Review and grade staff reports, assign required reports, and manage the credit (payables) register.</p>
       </div>
 
       <Tabs defaultValue="review">
         <TabsList className="flex-wrap h-auto">
           <TabsTrigger value="review">Review{pending.length > 0 && <Badge className="ml-2 text-xs">{pending.length}</Badge>}</TabsTrigger>
-          <TabsTrigger value="all">All Reports</TabsTrigger>
-          <TabsTrigger value="general"><FileText className="h-4 w-4 mr-1.5" />General Report</TabsTrigger>
+          <TabsTrigger value="all">All reports</TabsTrigger>
+          <TabsTrigger value="general"><FileText className="h-4 w-4 mr-1.5" />General report</TabsTrigger>
           <TabsTrigger value="checklists"><ListChecks className="h-4 w-4 mr-1.5" />Checklists</TabsTrigger>
           <TabsTrigger value="performance">Performance</TabsTrigger>
           <TabsTrigger value="assignments">Assignments</TabsTrigger>
@@ -441,10 +442,10 @@ export default function StaffReportsAdmin() {
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
                         <p className="font-medium">{nameOf(r.user_id)}</p>
-                        <p className="text-xs text-muted-foreground">For {format(parseISO(r.report_date), 'dd MMM yyyy')} · submitted {format(parseISO(r.submitted_at), 'dd MMM, HH:mm')}</p>
+                        <p className="text-xs text-muted-foreground">For {format(parseISO(r.report_date), 'd MMM yyyy')} · submitted {format(parseISO(r.submitted_at), 'd MMM, HH:mm')}</p>
                       </div>
                       <div className="flex items-center gap-2">
-                        <Badge className={`text-xs border capitalize ${REPORT_STATUS_COLOR[r.status as keyof typeof REPORT_STATUS_COLOR] ?? ''}`}>{r.status}</Badge>
+                        <Badge className={`text-xs border ${REPORT_STATUS_COLOR[r.status as keyof typeof REPORT_STATUS_COLOR] ?? ''}`}>{statusLabel(r.status)}</Badge>
                         {r.grade && <Badge className={`text-xs border ${gradeColor(r.grade)}`}>{r.grade}{r.performance_score != null ? ` · ${r.performance_score}` : ''}</Badge>}
                         <Button size="sm" variant="outline" onClick={() => openReview(r)}>{r.status === 'submitted' ? 'Review' : 'View'}</Button>
                       </div>
@@ -547,8 +548,8 @@ export default function StaffReportsAdmin() {
                         <TableCell className="font-medium">{p.supplier}</TableCell>
                         <TableCell className="text-sm text-muted-foreground">{p.description ?? '—'}</TableCell>
                         <TableCell>{formatNairaCompact(p.amount)}</TableCell>
-                        <TableCell className="text-sm">{format(parseISO(p.incurred_date), 'dd MMM yyyy')}</TableCell>
-                        <TableCell className="text-sm">{p.due_date ? format(parseISO(p.due_date), 'dd MMM yyyy') : '—'}</TableCell>
+                        <TableCell className="text-sm">{format(parseISO(p.incurred_date), 'd MMM yyyy')}</TableCell>
+                        <TableCell className="text-sm">{p.due_date ? format(parseISO(p.due_date), 'd MMM yyyy') : '—'}</TableCell>
                         <TableCell><Badge className={`text-xs border ${p.status === 'paid' ? 'bg-green-100 text-green-700 border-green-200' : 'bg-amber-100 text-amber-700 border-amber-200'}`}>{p.status}</Badge></TableCell>
                         <TableCell className="text-right">
                           {p.status === 'unpaid' && (
@@ -704,10 +705,10 @@ function ReportTable({ rows, nameOf, emptyMsg, onRow, actionLabel }: {
                 <TableRow key={r.id}>
                   <TableCell className="font-medium">{nameOf(r.user_id)}</TableCell>
                   <TableCell>{REPORT_TYPES[r.report_type]?.label ?? r.report_type}</TableCell>
-                  <TableCell className="text-sm">{format(parseISO(r.report_date), 'dd MMM yyyy')}</TableCell>
-                  <TableCell className="text-sm text-muted-foreground">{format(parseISO(r.submitted_at), 'dd MMM, HH:mm')}</TableCell>
+                  <TableCell className="text-sm">{format(parseISO(r.report_date), 'd MMM yyyy')}</TableCell>
+                  <TableCell className="text-sm text-muted-foreground">{format(parseISO(r.submitted_at), 'd MMM, HH:mm')}</TableCell>
                   <TableCell>{r.amount != null ? formatNairaCompact(r.amount) : '—'}</TableCell>
-                  <TableCell><Badge className={`text-xs border capitalize ${REPORT_STATUS_COLOR[r.status as keyof typeof REPORT_STATUS_COLOR] ?? ''}`}>{r.status}</Badge></TableCell>
+                  <TableCell><Badge className={`text-xs border ${REPORT_STATUS_COLOR[r.status as keyof typeof REPORT_STATUS_COLOR] ?? ''}`}>{statusLabel(r.status)}</Badge></TableCell>
                   <TableCell><Badge className={`text-xs border ${gradeColor(r.grade ?? '—')}`}>{r.grade ?? '—'}{r.performance_score != null ? ` · ${r.performance_score}` : ''}</Badge></TableCell>
                   <TableCell className="text-right"><Button size="sm" variant="outline" onClick={() => onRow(r)}>{actionLabel}</Button></TableCell>
                 </TableRow>

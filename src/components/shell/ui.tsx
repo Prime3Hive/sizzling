@@ -63,17 +63,42 @@ const STATUS_TONE: Record<string, Tone> = {
 };
 
 export function toneOf(status: string): Tone {
-  return STATUS_TONE[status.toLowerCase()] ?? 'neutral';
+  return STATUS_TONE[status.toLowerCase().replace(/_/g, ' ')] ?? 'neutral';
+}
+
+// Stored values whose label is not just the value in sentence case.
+const STATUS_LABEL: Record<string, string> = {
+  full_time: 'Full-time', part_time: 'Part-time',
+  out_of_stock: 'Out of stock', running_low: 'Running low',
+  pos: 'POS', lpo: 'LPO', cogs: 'COGS', opex: 'OpEx', njc: 'NJC', sms: 'SMS', hr: 'HR',
+  partial: 'Part-paid', unpaid: 'Unpaid', in_progress: 'In progress',
+};
+
+/**
+ * The label for a stored value, in sentence case: `approved` → Approved,
+ * `bank_transfer` → Bank transfer, `full_time` → Full-time. A missing value is
+ * an em dash. Every status, type and method shown to a person goes through
+ * here (directly, or through StatusPill) so one value reads the same everywhere.
+ */
+export function statusLabel(value: string | null | undefined): string {
+  const raw = (value ?? '').trim();
+  if (!raw) return '—';
+  const key = raw.toLowerCase().replace(/[\s-]+/g, '_');
+  if (STATUS_LABEL[key]) return STATUS_LABEL[key];
+  // Text that already has capitals inside it (a name, an acronym) is left as written.
+  const words = raw.replace(/_/g, ' ');
+  const body = /[A-Z]/.test(words.slice(1)) && /[a-z]/.test(words) ? words : words.toLowerCase();
+  return body.charAt(0).toUpperCase() + body.slice(1);
 }
 
 export function StatusPill({ status, label, tone, className }: {
   status?: string; label?: string; tone?: Tone; className?: string;
 }) {
-  const text = label ?? status ?? '';
-  const t = tone ?? toneOf(status ?? text);
+  const text = statusLabel(label ?? status);
+  const t = tone ?? toneOf(status ?? label ?? '');
   return (
     <span className={cn(
-      'inline-flex h-6 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-xs font-bold capitalize',
+      'inline-flex h-6 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-xs font-bold',
       TONE[t], className,
     )}>
       <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-current" />
@@ -283,7 +308,7 @@ export function FilterChips<T extends string>({ options, value, onChange, classN
             aria-pressed={on}
             onClick={() => onChange(o.value)}
             className={cn(
-              'inline-flex h-9 shrink-0 items-center gap-2 rounded-full border px-3.5 text-[13px] font-semibold transition-colors',
+              'inline-flex h-10 shrink-0 items-center gap-2 rounded-full border px-3.5 text-[13px] font-semibold transition-colors sm:h-9',
               on
                 ? 'border-foreground bg-foreground text-background'
                 : 'border-border bg-card text-foreground/80 hover:border-foreground/30',

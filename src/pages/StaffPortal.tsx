@@ -22,17 +22,17 @@ const StaffPortal = () => {
     <div className="space-y-6 max-md:space-y-4">
       {/* The phone's top bar already names the page. */}
       <div className="max-lg:hidden">
-        <h1 className="text-2xl sm:text-3xl font-bold font-display text-foreground">Staff Portal</h1>
+        <h1 className="text-2xl sm:text-3xl font-bold font-display text-foreground">Staff portal</h1>
         <p className="text-muted-foreground mt-1">Submit leave requests, log complaints, and communicate with management</p>
       </div>
 
       <Tabs value={activeTab} onValueChange={handleTabChange} className="space-y-6 max-md:space-y-4">
         <TabsList className="bg-muted/50 p-1 flex-wrap h-auto gap-1">
           <TabsTrigger value="leave" className="data-[state=active]:bg-background data-[state=active]:shadow-card">
-            <CalendarDays className="h-4 w-4 mr-2" />Leave Requests
+            <CalendarDays className="h-4 w-4 mr-2" />Leave requests
           </TabsTrigger>
           <TabsTrigger value="attendance" className="data-[state=active]:bg-background data-[state=active]:shadow-card">
-            <CalendarCheck className="h-4 w-4 mr-2" />My Attendance
+            <CalendarCheck className="h-4 w-4 mr-2" />My attendance
           </TabsTrigger>
           <TabsTrigger value="complaints" className="data-[state=active]:bg-background data-[state=active]:shadow-card">
             <AlertTriangle className="h-4 w-4 mr-2" />Complaints
@@ -41,13 +41,13 @@ const StaffPortal = () => {
             <Mail className="h-4 w-4 mr-2" />Messages
           </TabsTrigger>
           <TabsTrigger value="reports" className="data-[state=active]:bg-background data-[state=active]:shadow-card">
-            <ClipboardList className="h-4 w-4 mr-2" />My Reports
+            <ClipboardList className="h-4 w-4 mr-2" />My reports
           </TabsTrigger>
           <TabsTrigger value="checklists" className="data-[state=active]:bg-background data-[state=active]:shadow-card">
-            <ListChecks className="h-4 w-4 mr-2" />My Checklists
+            <ListChecks className="h-4 w-4 mr-2" />My checklists
           </TabsTrigger>
           <TabsTrigger value="documents" className="data-[state=active]:bg-background data-[state=active]:shadow-card">
-            <FileText className="h-4 w-4 mr-2" />My Documents
+            <FileText className="h-4 w-4 mr-2" />My documents
           </TabsTrigger>
         </TabsList>
 

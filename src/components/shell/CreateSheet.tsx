@@ -2,6 +2,7 @@
 // their phone, one tap away, and each tile lands inside that page's own create
 // form (via ?new=, see useNewParam) so nothing is duplicated here.
 
+import { SMS_ENABLED } from '@/config/features';
 import { Link } from 'react-router-dom';
 import {
   CalendarCheck, CalendarDays, ChevronRight, Factory, FileText, HandCoins, MessageSquareText, Package, Receipt, ReceiptText, X,
@@ -57,7 +58,7 @@ export function createActions(a: NavAccess): { mine: Action[]; team: Action[] } 
   if (a.hasPermission('sales', 'create')) {
     team.push({ to: '/business/payments?new=1', label: 'Record a payment received', sub: '', icon: HandCoins, tone: '' });
   }
-  if (a.hasPermission('sms', 'create')) {
+  if (SMS_ENABLED && a.hasPermission('sms', 'create')) {
     team.push({ to: '/business/sms?new=1', label: 'Text your customers', sub: '', icon: MessageSquareText, tone: '' });
   }
   return { mine, team };

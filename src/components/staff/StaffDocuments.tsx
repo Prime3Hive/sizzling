@@ -194,7 +194,7 @@ const StaffDocuments = ({ staffProfileId, staffName }: StaffDocumentsProps) => {
               </DialogTrigger>
               <DialogContent>
                 <DialogHeader>
-                  <DialogTitle>Upload Document</DialogTitle>
+                  <DialogTitle>Upload document</DialogTitle>
                 </DialogHeader>
                 <div className="space-y-4">
                   <div className="space-y-2">
@@ -218,7 +218,7 @@ const StaffDocuments = ({ staffProfileId, staffName }: StaffDocumentsProps) => {
                     disabled={!selectedFile || uploading}
                     className="w-full"
                   >
-                    {uploading ? "Uploading..." : "Upload Document"}
+                    {uploading ? "Uploading..." : "Upload document"}
                   </Button>
                 </div>
               </DialogContent>

@@ -754,7 +754,7 @@ export default function InvoiceFormDialog({ open, onOpenChange, editingInvoice, 
               /* Any other customer: show editable fields */
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                 <div className="space-y-1">
-                  <Label htmlFor="customer_name">Customer Name *</Label>
+                  <Label htmlFor="customer_name">Customer name *</Label>
                   <Input
                     id="customer_name"
                     value={form.customer_name}
@@ -796,7 +796,7 @@ export default function InvoiceFormDialog({ open, onOpenChange, editingInvoice, 
                     id="customer_tin"
                     value={form.customer_tin}
                     onChange={(e) => setField("customer_tin", e.target.value)}
-                    placeholder="Tax Identification Number"
+                    placeholder="Tax identification number"
                   />
                 </div>
               </div>
@@ -809,11 +809,11 @@ export default function InvoiceFormDialog({ open, onOpenChange, editingInvoice, 
               <Separator />
               <section>
                 <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground mb-3">
-                  Event Details
+                  Event details
                 </h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="space-y-1">
-                    <Label htmlFor="event_name">Event Name</Label>
+                    <Label htmlFor="event_name">Event name</Label>
                     <Input
                       id="event_name"
                       value={form.event_name}
@@ -822,7 +822,7 @@ export default function InvoiceFormDialog({ open, onOpenChange, editingInvoice, 
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label htmlFor="event_date">Event Date</Label>
+                    <Label htmlFor="event_date">Event date</Label>
                     <Input
                       id="event_date"
                       type="date"
@@ -840,7 +840,7 @@ export default function InvoiceFormDialog({ open, onOpenChange, editingInvoice, 
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label htmlFor="number_of_guests">Number of Guests</Label>
+                    <Label htmlFor="number_of_guests">Number of guests</Label>
                     <Input
                       id="number_of_guests"
                       type="number"
@@ -929,7 +929,7 @@ export default function InvoiceFormDialog({ open, onOpenChange, editingInvoice, 
             <div className="flex items-center justify-between mb-3">
               <div>
                 <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-                  {isEvent ? "Services & Packages" : "Line Items"}
+                  {isEvent ? "Services & packages" : "Line items"}
                 </h3>
                 {isEvent && (
                   <p className="text-xs text-muted-foreground mt-0.5">
@@ -1024,7 +1024,7 @@ export default function InvoiceFormDialog({ open, onOpenChange, editingInvoice, 
                       </Select>
                     </div>
                     <div className="col-span-3 sm:col-span-2 space-y-1">
-                      <Label className="text-xs">Unit Price (₦)</Label>
+                      <Label className="text-xs">Unit price (₦)</Label>
                       <Input
                         className="h-8 text-xs"
                         type="number"
@@ -1114,7 +1114,7 @@ export default function InvoiceFormDialog({ open, onOpenChange, editingInvoice, 
                   <div className="flex items-center gap-2">
                     <Users className="h-4 w-4 text-muted-foreground" />
                     <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-                      Waiter Service
+                      Waiter service
                     </h3>
                   </div>
                   <div className="flex items-center gap-2">
@@ -1132,7 +1132,7 @@ export default function InvoiceFormDialog({ open, onOpenChange, editingInvoice, 
                 {form.waiter_required && (
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 rounded-lg border border-dashed p-3 bg-muted/20">
                     <div className="space-y-1">
-                      <Label htmlFor="number_of_waiters">Number of Waiters</Label>
+                      <Label htmlFor="number_of_waiters">Number of waiters</Label>
                       <Input
                         id="number_of_waiters"
                         type="number"
@@ -1143,7 +1143,7 @@ export default function InvoiceFormDialog({ open, onOpenChange, editingInvoice, 
                       />
                     </div>
                     <div className="space-y-1">
-                      <Label htmlFor="cost_per_waiter">Cost per Waiter (₦)</Label>
+                      <Label htmlFor="cost_per_waiter">Cost per waiter (₦)</Label>
                       <Input
                         id="cost_per_waiter"
                         type="number"
@@ -1155,7 +1155,7 @@ export default function InvoiceFormDialog({ open, onOpenChange, editingInvoice, 
                       />
                     </div>
                     <div className="space-y-1">
-                      <Label>Waiter Total</Label>
+                      <Label>Waiter total</Label>
                       <div className="h-10 flex items-center font-semibold text-sm">
                         {formatNairaCompact(waiterTotal)}
                       </div>
@@ -1187,7 +1187,7 @@ export default function InvoiceFormDialog({ open, onOpenChange, editingInvoice, 
               </div>
               {isEvent && (
                 <div className="space-y-1">
-                  <Label htmlFor="service_charge_percent">Service Charge (%)</Label>
+                  <Label htmlFor="service_charge_percent">Service charge (%)</Label>
                   <Input
                     id="service_charge_percent"
                     type="number"
@@ -1244,7 +1244,7 @@ export default function InvoiceFormDialog({ open, onOpenChange, editingInvoice, 
               )}
               {serviceAmt > 0 && (
                 <div className="flex justify-between">
-                  <span className="text-muted-foreground">Service Charge ({form.service_charge_percent}%)</span>
+                  <span className="text-muted-foreground">Service charge ({form.service_charge_percent}%)</span>
                   <span>{formatNairaCompact(serviceAmt)}</span>
                 </div>
               )}
@@ -1277,7 +1277,7 @@ export default function InvoiceFormDialog({ open, onOpenChange, editingInvoice, 
             <div className="flex items-center gap-2">
               <Building2 className="h-4 w-4 text-muted-foreground" />
               <h3 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-                Payment Account Details
+                Payment account details
               </h3>
             </div>
             <p className="text-xs text-muted-foreground">
@@ -1342,7 +1342,7 @@ export default function InvoiceFormDialog({ open, onOpenChange, editingInvoice, 
                 />
               </div>
               <div className="space-y-1">
-                <Label htmlFor="terms">Terms &amp; Conditions</Label>
+                <Label htmlFor="terms">Terms &amp; conditions</Label>
                 <Textarea
                   id="terms"
                   value={form.terms}

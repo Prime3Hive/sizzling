@@ -16,6 +16,7 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { PageHeader } from '@/components/shell/ui';
+import { formatDate } from '@/lib/dates';
 import { AuthenticatorChallenge, AuthenticatorSetup } from '@/components/security/AuthenticatorSetup';
 
 function Section({ icon: Icon, title, children }: { icon: React.ElementType; title: string; children: React.ReactNode }) {
@@ -139,7 +140,7 @@ export default function Security() {
                 <li key={a.id} className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
                   <span>
                     <span className="font-medium">Authenticator app</span>
-                    <span className="block text-xs text-muted-foreground">Added {new Date(a.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
+                    <span className="block text-xs text-muted-foreground">Added {formatDate(a.createdAt)}</span>
                   </span>
                   <Button variant="outline" size="sm" onClick={() => setRemoving(a.id)}>Remove</Button>
                 </li>

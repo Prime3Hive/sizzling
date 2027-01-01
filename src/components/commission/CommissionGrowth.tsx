@@ -102,7 +102,7 @@ export default function CommissionGrowth({ month, settings }: { month: string; s
     return shown.map((w, i) => ({
       key: w.start,
       label: format(parseISO(w.end), 'd MMM'),
-      detail: `${format(parseISO(w.start), 'd MMM')} – ${format(parseISO(w.end), 'dd MMM yyyy')}`,
+      detail: `${format(parseISO(w.start), 'd MMM')} – ${format(parseISO(w.end), 'd MMM yyyy')}`,
       sales: w.sales,
       target: settings.weekly_target,
       pool: w.total,

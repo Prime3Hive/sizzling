@@ -18,7 +18,7 @@ export default function NoAccess() {
         Your role doesn’t include it. If you need it for your work, ask an administrator to check your access
         in People &amp; access.
       </p>
-      <Button asChild><Link to="/dashboard">Go to Home</Link></Button>
+      <Button asChild><Link to="/dashboard">Go to home</Link></Button>
     </div>
   );
 }

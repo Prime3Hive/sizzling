@@ -136,7 +136,7 @@ export function ListToolbar({
           <SlidersHorizontal className="h-4 w-4" aria-hidden />
           <span className="ml-1.5">Filters</span>
           {activeCount > 0 && (
-            <span className="ml-1.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[11px] font-bold text-primary-foreground">
+            <span className="ml-1.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-xs font-bold text-primary-foreground">
               {activeCount}
             </span>
           )}

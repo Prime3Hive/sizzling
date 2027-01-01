@@ -341,7 +341,7 @@ export default function ReceiveGoodsDialog({ lpo, open, onOpenChange, onSuccess 
           <DialogHeader>
             <DialogTitle className="text-white text-xl flex items-center gap-2">
               <PackageCheck className="h-5 w-5" />
-              Receive Goods
+              Receive goods
             </DialogTitle>
           </DialogHeader>
           <div className="mt-2 flex flex-wrap items-center gap-3 text-white/80 text-sm">
@@ -359,7 +359,7 @@ export default function ReceiveGoodsDialog({ lpo, open, onOpenChange, onSuccess 
               {/* Receipt Details */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <Label>Received Date <span className="text-destructive">*</span></Label>
+                  <Label>Received date <span className="text-destructive">*</span></Label>
                   <Input
                     type="date"
                     value={receivedDate}
@@ -375,7 +375,7 @@ export default function ReceiveGoodsDialog({ lpo, open, onOpenChange, onSuccess 
               <section className="space-y-3">
                 <div className="flex items-center justify-between">
                   <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">
-                    Items to Receive
+                    Items to receive
                   </h3>
                   <p className="text-xs text-muted-foreground">
 Quantities and prices are in the unit ordered. Stock is added in the item’s stock unit.
@@ -388,7 +388,7 @@ Quantities and prices are in the unit ordered. Stock is added in the item’s st
                     <span>Item</span>
                     <span className="text-right">Ordered</span>
                     <span className="text-right">Prev.</span>
-                    <span className="text-right">Unit Price (₦)</span>
+                    <span className="text-right">Unit price (₦)</span>
                     <span className="text-right">Qty</span>
                     <span className="text-right">Value</span>
                   </div>
@@ -460,7 +460,7 @@ Quantities and prices are in the unit ordered. Stock is added in the item’s st
                           />
                           {/* Show variance from LPO price */}
                           {(priceUp || priceDown) && (
-                            <p className={`flex items-center justify-end gap-0.5 text-[10px] font-medium ${priceUp ? 'text-red-500' : 'text-emerald-600'}`}>
+                            <p className={`flex items-center justify-end gap-0.5 text-xs font-medium ${priceUp ? 'text-red-500' : 'text-emerald-600'}`}>
                               {priceUp
                                 ? <TrendingUp className="h-2.5 w-2.5" />
                                 : <TrendingDown className="h-2.5 w-2.5" />}
@@ -504,7 +504,7 @@ Quantities and prices are in the unit ordered. Stock is added in the item’s st
               <div className="flex justify-end gap-3">
                 {hasPriceVariance && (
                   <div className={`rounded-lg px-4 py-2 text-right border ${variance > 0 ? 'bg-red-50 border-red-100' : 'bg-emerald-50 border-emerald-100'}`}>
-                    <p className="text-xs text-muted-foreground">Price Variance</p>
+                    <p className="text-xs text-muted-foreground">Price variance</p>
                     <p className={`text-base font-bold ${variance > 0 ? 'text-red-600' : 'text-emerald-600'}`}>
                       {variance > 0 ? '+' : ''}{formatNairaCompact(variance)}
                     </p>
@@ -512,7 +512,7 @@ Quantities and prices are in the unit ordered. Stock is added in the item’s st
                   </div>
                 )}
                 <div className="bg-emerald-50 border border-emerald-100 rounded-lg px-4 py-2 dark:bg-emerald-950/20 dark:border-emerald-900/30 text-right">
-                  <p className="text-xs text-muted-foreground">Total Receiving</p>
+                  <p className="text-xs text-muted-foreground">Total receiving</p>
                   <p className="text-xl font-bold text-emerald-700 dark:text-emerald-400">
                     {formatNairaCompact(totalReceiving)}
                   </p>
