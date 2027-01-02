@@ -576,9 +576,9 @@ export default function Finance() {
           the page, so only the period picker stays. */}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="max-lg:hidden">
-          <h1 className="text-2xl font-bold tracking-tight">Finance overview</h1>
+          <h1 className="text-2xl font-bold tracking-tight">Cash &amp; receivables</h1>
           <p className="text-sm text-muted-foreground mt-0.5">
-            Unified view of revenue, cash, expenses, budgets and receivables
+            Money received, what customers still owe, and the period's activity. The company summary is under Finance › Overview.
           </p>
         </div>
         <div className="flex items-center gap-1 rounded-lg border bg-muted/30 p-1">

@@ -1,3 +1,4 @@
+import { DateInput } from "@/components/ui/date-input";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -470,11 +471,11 @@ export default function InventoryItem() {
         <div className="grid grid-cols-2 gap-3 sm:flex">
           <div className="space-y-1.5">
             <Label htmlFor="hist-from" className="text-xs">From</Label>
-            <Input id="hist-from" type="date" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} />
+            <DateInput id="hist-from" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="hist-to" className="text-xs">To</Label>
-            <Input id="hist-to" type="date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} />
+            <DateInput id="hist-to" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} />
           </div>
         </div>
         {(typeFilter !== "all" || from || to) && (

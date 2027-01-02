@@ -1,3 +1,4 @@
+import { DateInput } from "@/components/ui/date-input";
 import { useState, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -662,7 +663,7 @@ export default function Accounting() {
                 <div className="flex flex-wrap items-end gap-2">
                   <div className="space-y-1">
                     <Label className="text-xs">As of</Label>
-                    <Input type="date" aria-label="Trial balance as of" className="h-9 w-40" value={asOf} onChange={(e) => setAsOf(e.target.value)} />
+                    <DateInput aria-label="Trial balance as of" className="h-9 w-40" value={asOf} onChange={(e) => setAsOf(e.target.value)} />
                   </div>
                   <ExportMenu size="sm" className="h-9" disabled={tbLoading} table={() => ({
                     title: "Trial balance",
@@ -739,8 +740,8 @@ export default function Accounting() {
                   <CardDescription>Revenue and expenses over the selected period</CardDescription>
                 </div>
                 <div className="flex flex-wrap items-end gap-2">
-                  <div className="space-y-1"><Label className="text-xs">From</Label><Input type="date" aria-label="Income statement from" className="h-9 w-36" value={isFrom} onChange={(e) => setIsFrom(e.target.value)} /></div>
-                  <div className="space-y-1"><Label className="text-xs">To</Label><Input type="date" aria-label="Income statement to" className="h-9 w-36" value={isTo} onChange={(e) => setIsTo(e.target.value)} /></div>
+                  <div className="space-y-1"><Label className="text-xs">From</Label><DateInput aria-label="Income statement from" className="h-9 w-36" value={isFrom} onChange={(e) => setIsFrom(e.target.value)} /></div>
+                  <div className="space-y-1"><Label className="text-xs">To</Label><DateInput aria-label="Income statement to" className="h-9 w-36" value={isTo} onChange={(e) => setIsTo(e.target.value)} /></div>
                   <ExportMenu size="sm" className="h-9" disabled={tbLoading} table={() => ({
                     title: "Income statement",
                     subtitle: formatRange(isFrom, isTo),
@@ -821,7 +822,7 @@ export default function Accounting() {
                   <CardDescription>Financial position as of the selected date</CardDescription>
                 </div>
                 <div className="flex flex-wrap items-end gap-2">
-                  <div className="space-y-1"><Label className="text-xs">As of</Label><Input type="date" aria-label="Balance sheet as of" className="h-9 w-40" value={bsAsOf} onChange={(e) => setBsAsOf(e.target.value)} /></div>
+                  <div className="space-y-1"><Label className="text-xs">As of</Label><DateInput aria-label="Balance sheet as of" className="h-9 w-40" value={bsAsOf} onChange={(e) => setBsAsOf(e.target.value)} /></div>
                   <ExportMenu size="sm" className="h-9" disabled={tbLoading} table={() => ({
                     title: "Balance sheet",
                     subtitle: `As of ${formatDate(bsAsOf)}`,
@@ -1007,8 +1008,8 @@ export default function Accounting() {
                   </CardDescription>
                 </div>
                 <div className="flex flex-wrap items-end gap-2">
-                  <div className="space-y-1"><Label className="text-xs">From</Label><Input type="date" aria-label="Books check from" className="h-9 w-36" value={bcFrom} onChange={(e) => setBcFrom(e.target.value)} /></div>
-                  <div className="space-y-1"><Label className="text-xs">To</Label><Input type="date" aria-label="Books check to" className="h-9 w-36" value={bcTo} onChange={(e) => setBcTo(e.target.value)} /></div>
+                  <div className="space-y-1"><Label className="text-xs">From</Label><DateInput aria-label="Books check from" className="h-9 w-36" value={bcFrom} onChange={(e) => setBcFrom(e.target.value)} /></div>
+                  <div className="space-y-1"><Label className="text-xs">To</Label><DateInput aria-label="Books check to" className="h-9 w-36" value={bcTo} onChange={(e) => setBcTo(e.target.value)} /></div>
                 </div>
               </div>
             </CardHeader>
@@ -1079,7 +1080,7 @@ export default function Accounting() {
                 <div className="rounded-lg border p-3"><p className="text-xs text-muted-foreground">Difference</p><p className={`text-lg font-semibold tabular-nums ${invCheck && Math.abs(invCheck.difference) < 1 ? "text-green-600" : "text-amber-600"}`}>{invCheck ? (Math.abs(invCheck.difference) < 1 ? "✓ agrees" : formatNairaCompact(invCheck.difference)) : "—"}</p></div>
               </div>
               <div className="flex flex-wrap items-end gap-3">
-                <div className="space-y-1"><Label className="text-xs">Date</Label><Input type="date" aria-label="Date" className="h-9 w-40" value={syncDate} onChange={(e) => setSyncDate(e.target.value)} /></div>
+                <div className="space-y-1"><Label className="text-xs">Date</Label><DateInput aria-label="Date" className="h-9 w-40" value={syncDate} onChange={(e) => setSyncDate(e.target.value)} /></div>
                 <div className="space-y-1">
                   <Label className="text-xs">Offset</Label>
                   <Select value={syncOffset} onValueChange={(v) => setSyncOffset(v as "5010" | "3000")}>
@@ -1139,7 +1140,7 @@ export default function Accounting() {
                   </div>
                   <div className="space-y-1">
                     <Label className="text-xs">Up to</Label>
-                    <Input type="date" aria-label="Up to" className="h-9 w-40" value={recTo} onChange={(e) => setRecTo(e.target.value)} />
+                    <DateInput aria-label="Up to" className="h-9 w-40" value={recTo} onChange={(e) => setRecTo(e.target.value)} />
                   </div>
                   <div className="space-y-1">
                     <Label className="text-xs">Statement balance (₦)</Label>
@@ -1309,7 +1310,7 @@ export default function Accounting() {
               </div>
               <div className="space-y-1">
                 <Label className="text-xs">Date paid</Label>
-                <Input type="date" aria-label="Date paid" className="h-9" value={remitDate} onChange={(e) => setRemitDate(e.target.value)} />
+                <DateInput aria-label="Date paid" className="h-9" value={remitDate} onChange={(e) => setRemitDate(e.target.value)} />
               </div>
             </div>
             <div className="space-y-1">
@@ -1338,7 +1339,7 @@ export default function Accounting() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1">
                 <Label className="text-xs">Date</Label>
-                <Input type="date" className="h-9" value={entryDate} onChange={(e) => setEntryDate(e.target.value)} />
+                <DateInput className="h-9" value={entryDate} onChange={(e) => setEntryDate(e.target.value)} />
               </div>
               <div className="space-y-1">
                 <Label className="text-xs">Memo</Label>

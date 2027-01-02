@@ -1,3 +1,4 @@
+import { DateInput } from "@/components/ui/date-input";
 import { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -86,7 +87,7 @@ export function CreditNoteDialog({ open, onOpenChange, invoice, onDone }: Props)
             </div>
             <div className="space-y-1">
               <Label htmlFor="cn-date">Date</Label>
-              <Input id="cn-date" type="date" min={invoice.issue_date} max={todayLagos()} value={date} onChange={(e) => setDate(e.target.value)} />
+              <DateInput id="cn-date" min={invoice.issue_date} max={todayLagos()} value={date} onChange={(e) => setDate(e.target.value)} />
             </div>
           </div>
           <Button type="button" variant="link" className="h-auto p-0 text-xs" onClick={() => setAmount(String(limits.maxCredit))}>

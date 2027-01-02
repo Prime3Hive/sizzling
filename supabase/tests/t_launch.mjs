@@ -52,4 +52,30 @@ if (cash && rev) {
   ok('ledger totals (skipped: the test chart has no 1000/4000)', true);
 }
 
+// fn_startup: one call for what the app reads when it opens.
+await db.exec(`ALTER TABLE staff_profiles ADD COLUMN IF NOT EXISTS position varchar, ADD COLUMN IF NOT EXISTS department_id uuid;
+  CREATE TABLE IF NOT EXISTS skus (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), name varchar, stock_quantity numeric, reorder_level numeric, is_archived boolean DEFAULT false)`);
+const kitchen = (await one(`SELECT id FROM departments WHERE name = 'Kitchen'`)).id;
+await db.exec(`UPDATE user_roles SET department_id = '${kitchen}' WHERE user_id = '${clerk}';
+  INSERT INTO department_permissions (department_id, module_name, can_view) VALUES ('${kitchen}', 'inventory', true);
+  INSERT INTO user_permissions (user_id, module_name, can_view, can_create) VALUES ('${clerk}', 'sales', true, true);
+  INSERT INTO staff_profiles (full_name, linked_user_id, position, department_id) VALUES ('Chidi C. Clerk', '${clerk}', 'line_cook', '${kitchen}')`);
+const start = fs.readFileSync(MIG + '20270102200000_startup_and_home.sql', 'utf8');
+const startupOnly = start.slice(start.indexOf('CREATE OR REPLACE FUNCTION public.fn_startup()'), start.indexOf('-- ── 2. DEV-21'));
+for (const n of [1, 2]) {
+  try { await db.exec(startupOnly); ok(`fn_startup applies (run ${n})`, true); }
+  catch (e) { ok(`fn_startup applies (run ${n})`, false, e.message); process.exit(1); }
+}
+await as(clerk);
+const st = (await one(`SELECT fn_startup() s`)).s;
+ok('start-up: own role row and department', st.user_role.user_id === clerk && st.user_role.role === 'employee' && st.department?.name === 'Kitchen', JSON.stringify(st.user_role));
+ok('start-up: both permission sets', st.department_permissions.length === 1 && st.department_permissions[0].module_name === 'inventory'
+  && st.user_permissions.length === 1 && st.user_permissions[0].can_create === true);
+ok('start-up: access is what fn_my_access answers', JSON.stringify(st.access) === JSON.stringify((await one(`SELECT fn_my_access() a`)).a));
+ok('start-up: staff profile and the second-step setting', st.staff_profile?.full_name === 'Chidi C. Clerk' && st.staff_profile.department === 'Kitchen' && st.require_admin_mfa === false);
+await as(admin);
+ok('start-up: each person gets their own', (await one(`SELECT fn_startup() s`)).s.user_role.user_id === admin);
+await as(null);
+ok('start-up: nothing when signed out', (await one(`SELECT fn_startup() s`)).s === null);
+
 await done();

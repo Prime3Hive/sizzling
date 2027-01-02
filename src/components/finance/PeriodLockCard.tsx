@@ -1,3 +1,4 @@
+import { DateInput } from "@/components/ui/date-input";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -60,7 +61,7 @@ export function PeriodLockCard({ isAdmin }: { isAdmin: boolean }) {
       {isAdmin && (
         <CardContent className="flex flex-wrap items-end gap-3">
           <div className="space-y-1"><Label className="text-xs" htmlFor="lock-through">Close through</Label>
-            <Input id="lock-through" type="date" className="h-9 w-40" value={through} onChange={(e) => setThrough(e.target.value)} /></div>
+            <DateInput id="lock-through" className="h-9 w-40" value={through} onChange={(e) => setThrough(e.target.value)} /></div>
           <div className="space-y-1 flex-1 min-w-[200px]"><Label className="text-xs" htmlFor="lock-note">Note</Label>
             <Input id="lock-note" className="h-9" value={note} onChange={(e) => setNote(e.target.value)} placeholder="For example: November reconciled" /></div>
           <Button variant="outline" onClick={() => lock.mutate()} disabled={lock.isPending}>

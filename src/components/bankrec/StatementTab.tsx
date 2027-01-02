@@ -1,3 +1,4 @@
+import { DateInput } from '@/components/ui/date-input';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
@@ -202,7 +203,7 @@ export function StatementTab({ account, monthStart, ledgerAccounts, canWrite, is
           <div className="grid gap-4 py-2">
             <div className="grid gap-1.5">
               <Label htmlFor="open-date">As at the start of</Label>
-              <Input id="open-date" type="date" value={openDate} onChange={(e) => setOpenDate(e.target.value)} />
+              <DateInput id="open-date" value={openDate} onChange={(e) => setOpenDate(e.target.value)} />
               <p className="text-xs text-muted-foreground">Statement lines dated before this are left out of the reconciliation.</p>
             </div>
             <div className="grid gap-1.5">

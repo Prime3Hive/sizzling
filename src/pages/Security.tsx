@@ -129,7 +129,7 @@ export default function Security() {
           Someone who learns your password still cannot get in without your phone.
         </p>
 
-        {step.loading ? <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-label="Loading" /> : settingUp ? (
+        {step.loading || step.authenticatorsLoading ? <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-label="Loading" /> : settingUp ? (
           <AuthenticatorSetup
             onDone={async () => { setSettingUp(false); await step.refresh(); toast({ title: 'Second step is on for your login' }); }}
             onCancel={() => setSettingUp(false)} />
@@ -178,7 +178,7 @@ export default function Security() {
               )}
             </div>
             <Switch id="require-admin-mfa" checked={step.requiredForAdmins}
-              disabled={busy || step.loading || !(hasApp && verified)}
+              disabled={busy || step.loading || step.authenticatorsLoading || !(hasApp && verified)}
               onCheckedChange={setRequired} />
           </div>
         </Section>

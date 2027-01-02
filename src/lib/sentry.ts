@@ -13,6 +13,8 @@ export const initSentry = () => {
   Sentry.init({
     dsn,
     environment: import.meta.env.MODE,
+    // The commit this build came from; the build uploads source maps under the same name.
+    release: (import.meta.env.VITE_RELEASE as string | undefined) || undefined,
     integrations: [
       Sentry.browserTracingIntegration(),
       // Replays are masked. This portal renders salaries, payslips, bank

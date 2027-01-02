@@ -2,6 +2,7 @@
 // cancellations and exports. Rows are written by the database (triggers and
 // log_export), never by this page, and cannot be edited through the app.
 
+import { DateInput } from '@/components/ui/date-input';
 import { useReportedError } from '@/lib/reportError';
 import { useState } from 'react';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
@@ -78,11 +79,11 @@ export default function AuditLog() {
         <div className="grid grid-cols-2 gap-3 sm:flex">
           <div className="min-w-0 space-y-1">
             <Label htmlFor="audit-from" className="text-xs">From</Label>
-            <Input id="audit-from" type="date" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} />
+            <DateInput id="audit-from" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} />
           </div>
           <div className="min-w-0 space-y-1">
             <Label htmlFor="audit-to" className="text-xs">To</Label>
-            <Input id="audit-to" type="date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} />
+            <DateInput id="audit-to" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} />
           </div>
         </div>
       </div>

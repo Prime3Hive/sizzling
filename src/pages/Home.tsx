@@ -199,7 +199,42 @@ function RecentActivity() {
 
 // ── Lead home: admin, manager, HR ────────────────────────────────────────────
 
-function useFinanceSnapshot(enabled: boolean, withPayroll: boolean) {
+interface HomeSummary {
+  finance: {
+    months: { month: string; revenue: number; cost: number }[];
+    to_date: { revenue: number; cost: number };
+    last_to_date: { revenue: number; cost: number };
+    cash: number;
+    receivables: Record<string, number>;
+  } | null;
+  payroll: { pending_amount: number; pending_count: number } | null;
+  stock: { low_count: number; low_names: string[] } | null;
+}
+
+/**
+ * Home's figures in one request (fn_home_summary, migration 20270102200000).
+ * `data` is null when the database does not have the function yet; the
+ * separate requests below then run instead.
+ */
+function useHomeSummary(enabled: boolean) {
+  return useQuery<HomeSummary | null>({
+    queryKey: ['home-summary'],
+    enabled,
+    staleTime: 60_000,
+    queryFn: async () => {
+      const { data, error } = await db.rpc('fn_home_summary');
+      if (error) {
+        if (error.code === 'PGRST202') return null;
+        throw error;
+      }
+      return (data ?? null) as HomeSummary | null;
+    },
+  });
+}
+
+function useFinanceSnapshot(enabled: boolean, withPayroll: boolean, summary: ReturnType<typeof useHomeSummary>) {
+  // The separate requests run only when the one-call summary is not there.
+  const fallback = enabled && !summary.isPending && !summary.data?.finance;
   const now = new Date();
   const sixAgo = format(new Date(now.getFullYear(), now.getMonth() - 5, 1), 'yyyy-MM-dd');
   const monthStart = format(new Date(now.getFullYear(), now.getMonth(), 1), 'yyyy-MM-dd');
@@ -211,14 +246,12 @@ function useFinanceSnapshot(enabled: boolean, withPayroll: boolean) {
   const lastSameDay = format(new Date(lastStart.getFullYear(), lastStart.getMonth(), Math.min(now.getDate(), lastDays)), 'yyyy-MM-dd');
 
   // Revenue, spend and cash come from the ledger, like every finance page;
-  // what customers owe comes from the one receivables function. Nothing is
-  // downloaded here to be added up in the browser except the two short lists
-  // below.
-  const pl = useProfitAndLoss(sixAgo, today, enabled);
-  const plToDate = useProfitAndLoss(monthStart, today, enabled);
-  const plLastToDate = useProfitAndLoss(format(lastStart, 'yyyy-MM-dd'), lastSameDay, enabled);
-  const cashIn = useCashCollected(monthStart, today, enabled);
-  const owed = useReceivables(enabled);
+  // what customers owe comes from the one receivables function.
+  const pl = useProfitAndLoss(sixAgo, today, fallback);
+  const plToDate = useProfitAndLoss(monthStart, today, fallback);
+  const plLastToDate = useProfitAndLoss(format(lastStart, 'yyyy-MM-dd'), lastSameDay, fallback);
+  const cashIn = useCashCollected(monthStart, today, fallback);
+  const owed = useReceivables(fallback);
 
   const q = useQuery({
     queryKey: ['home-finance', withPayroll],
@@ -237,18 +270,40 @@ function useFinanceSnapshot(enabled: boolean, withPayroll: boolean) {
         payroll: ((payroll as any).data ?? []) as any[],
       };
     },
-    enabled,
+    enabled: fallback,
   });
 
   return useMemo(() => {
-    const d = q.data;
-    if (!d || owed.isPending) return null;
     const months = Array.from({ length: 6 }, (_, i) => {
       const m = new Date(now.getFullYear(), now.getMonth() - (5 - i), 1);
       return { y: m.getFullYear(), m: m.getMonth(), label: format(m, 'MMM') };
     });
-    const glRow = (y: number, m: number) =>
-      pl.rows.find((r) => Number(r.month.slice(0, 4)) === y && Number(r.month.slice(5, 7)) - 1 === m);
+    const sameMonth = (iso: string, y: number, m: number) => Number(iso.slice(0, 4)) === y && Number(iso.slice(5, 7)) - 1 === m;
+
+    const f = summary.data?.finance;
+    if (f) {
+      const row = (y: number, m: number) => f.months.find((r) => sameMonth(String(r.month), y, m));
+      const r = f.receivables ?? {};
+      const thisRow = row(now.getFullYear(), now.getMonth());
+      return {
+        revenue: months.map(({ y, m, label }) => ({ label, value: Number(row(y, m)?.revenue ?? 0) })),
+        thisRevenue: Number(thisRow?.revenue ?? 0),
+        thisSpend: Number(thisRow?.cost ?? 0),
+        revenueToDate: Number(f.to_date.revenue), lastRevenueToDate: Number(f.last_to_date.revenue),
+        spendToDate: Number(f.to_date.cost), lastSpendToDate: Number(f.last_to_date.cost),
+        receivables: Number(r.total ?? 0),
+        overdue: Number(r.overdue_count ?? 0), overdueAmount: Number(r.overdue_amount ?? 0),
+        over30: Number(r.over_30_count ?? 0), over30Amount: Number(r.over_30_amount ?? 0),
+        over90: Number(r.over_90_count ?? 0), over90Amount: Number(r.over_90_amount ?? 0),
+        payrollPending: Number(summary.data?.payroll?.pending_amount ?? 0),
+        payrollCount: Number(summary.data?.payroll?.pending_count ?? 0),
+        cash: Number(f.cash ?? 0),
+      };
+    }
+
+    const d = q.data;
+    if (!d || owed.isPending) return null;
+    const glRow = (y: number, m: number) => pl.rows.find((r) => sameMonth(r.month, y, m));
     const revenue = months.map(({ y, m, label }) => ({ label, value: glRow(y, m)?.revenue ?? 0 }));
     const thisRow = glRow(now.getFullYear(), now.getMonth());
     // Overdue is counted one way everywhere: past the due date with a balance
@@ -275,7 +330,7 @@ function useFinanceSnapshot(enabled: boolean, withPayroll: boolean) {
       cash: cashIn.data ?? 0,
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [q.data, pl.rows, plToDate.rows, plLastToDate.rows, cashIn.data, owed.data, owed.isPending]);
+  }, [summary.data, q.data, pl.rows, plToDate.rows, plLastToDate.rows, cashIn.data, owed.data, owed.isPending]);
 }
 
 function LeadHome() {
@@ -285,19 +340,24 @@ function LeadHome() {
   // Company money is loaded only for people allowed to see it: nothing is
   // fetched and then hidden.
   const financials = can('financial_report', 'view', isAdmin || isManager, true);
-  const fin = useFinanceSnapshot(financials, can('payroll', 'view', isAdmin, true));
+  const canSeeStock = can('item', 'view', isAdmin || hasPermission('inventory', 'view'));
+  const summary = useHomeSummary(financials || canSeeStock);
+  const fin = useFinanceSnapshot(financials, can('payroll', 'view', isAdmin, true), summary);
   const monthName = format(new Date(), 'MMMM');
 
-  const canSeeStock = can('item', 'view', isAdmin || hasPermission('inventory', 'view'));
-  const { data: lowStock = [] } = useQuery({
+  const summaryStock = summary.data?.stock;
+  const { data: lowList = [] } = useQuery({
     queryKey: ['home-low-stock'],
     queryFn: async () => {
       // Same rule as the Inventory page and the Finance overview.
       const { data } = await (supabase as any).from('skus').select('name, stock_quantity, reorder_level').eq('is_archived', false);
       return (data ?? []).filter((s: any) => needsReorder(s));
     },
-    enabled: canSeeStock,
+    // Only when the one-call summary did not bring the stock line.
+    enabled: canSeeStock && !summary.isPending && !summaryStock,
   });
+  const lowCount = summaryStock ? Number(summaryStock.low_count) : lowList.length;
+  const lowNames: string[] = summaryStock ? summaryStock.low_names : lowList.slice(0, 3).map((s: any) => s.name);
 
   // Stock figures are only right while usage keeps being recorded. Days since
   // the last usage, counted the way Inventory > Analytics counts it.
@@ -365,9 +425,9 @@ function LeadHome() {
   }
   if (canSeeStock) {
     cards.push(
-      <AttentionCard key="stock" to="/business/inventory" icon={Package} tone="red" calm={!lowStock.length}
-        title={lowStock.length ? `${lowStock.length} item${lowStock.length === 1 ? '' : 's'} below reorder level` : 'Stock levels are healthy'}
-        sub={lowStock.length ? lowStock.slice(0, 3).map((s: any) => s.name).join(', ') : 'Nothing below its reorder level'} />,
+      <AttentionCard key="stock" to="/business/inventory" icon={Package} tone="red" calm={!lowCount}
+        title={lowCount ? `${lowCount} item${lowCount === 1 ? '' : 's'} below reorder level` : 'Stock levels are healthy'}
+        sub={lowCount ? lowNames.join(', ') : 'Nothing below its reorder level'} />,
     );
     if (daysSinceUsage != null && daysSinceUsage >= 7) {
       cards.push(

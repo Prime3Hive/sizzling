@@ -1,3 +1,4 @@
+import { DateInput } from "@/components/ui/date-input";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
@@ -112,7 +113,7 @@ export default function StockValuationDialog({ open, onOpenChange, items, resetA
           <div className="flex flex-wrap items-end gap-3">
             <div className="space-y-1.5">
               <Label htmlFor="valuation-date">As at</Label>
-              <Input id="valuation-date" type="date" max={today} value={asAt} onChange={(e) => setAsAt(e.target.value)} className="w-44" />
+              <DateInput id="valuation-date" max={today} value={asAt} onChange={(e) => setAsAt(e.target.value)} className="w-44" />
             </div>
             <ExportMenu table={table} disabled={!ready || isError || rows.length === 0} />
           </div>

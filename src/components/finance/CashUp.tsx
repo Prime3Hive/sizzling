@@ -1,3 +1,4 @@
+import { DateInput } from "@/components/ui/date-input";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -131,7 +132,7 @@ export function CashUp({ accounts, isAdmin, onPosted }: Props) {
         <CardContent className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
             <div className="space-y-1"><Label className="text-xs" htmlFor="ct-date">Date</Label>
-              <Input id="ct-date" type="date" max={today} value={tDate} onChange={(e) => setTDate(e.target.value)} /></div>
+              <DateInput id="ct-date" max={today} value={tDate} onChange={(e) => setTDate(e.target.value)} /></div>
             <div className="space-y-1"><Label className="text-xs">From</Label>
               <Select value={tFrom} onValueChange={setTFrom}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
@@ -188,7 +189,7 @@ export function CashUp({ accounts, isAdmin, onPosted }: Props) {
         <CardContent className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <div className="space-y-1"><Label className="text-xs" htmlFor="cc-date">Day counted</Label>
-              <Input id="cc-date" type="date" max={today} value={cDate} onChange={(e) => setCDate(e.target.value)} /></div>
+              <DateInput id="cc-date" max={today} value={cDate} onChange={(e) => setCDate(e.target.value)} /></div>
             <div className="space-y-1"><Label className="text-xs" htmlFor="cc-counted">Cash counted (₦)</Label>
               <Input id="cc-counted" inputMode="decimal" value={cCounted} onChange={(e) => setCCounted(e.target.value)} placeholder="0.00" /></div>
             <div className="space-y-1 sm:col-span-2"><Label className="text-xs" htmlFor="cc-note">Note (needed when it differs from the books)</Label>

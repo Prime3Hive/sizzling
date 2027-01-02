@@ -1,3 +1,4 @@
+import { DateInput } from "@/components/ui/date-input";
 import { SMS_ENABLED } from "@/config/features";
 import { plural } from "@/lib/utils";
 import { useMemo, useState } from "react";
@@ -316,9 +317,9 @@ function StatementDialog({ customer, onClose }: { customer: Customer; onClose: (
         </DialogHeader>
         <div className="flex flex-wrap items-end gap-3">
           <div className="space-y-1"><Label className="text-xs" htmlFor="st-from">From</Label>
-            <Input id="st-from" type="date" className="h-9 w-40" value={from} onChange={(e) => setFrom(e.target.value)} /></div>
+            <DateInput id="st-from" className="h-9 w-40" value={from} onChange={(e) => setFrom(e.target.value)} /></div>
           <div className="space-y-1"><Label className="text-xs" htmlFor="st-to">To</Label>
-            <Input id="st-to" type="date" className="h-9 w-40" value={to} onChange={(e) => setTo(e.target.value)} /></div>
+            <DateInput id="st-to" className="h-9 w-40" value={to} onChange={(e) => setTo(e.target.value)} /></div>
           <Button variant="outline" size="sm" disabled={!data?.length} onClick={downloadCsv}>Download CSV</Button>
         </div>
 

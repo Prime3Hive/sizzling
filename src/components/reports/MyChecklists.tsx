@@ -1,3 +1,4 @@
+import { DateInput } from '@/components/ui/date-input';
 import { Paged } from '@/components/ui/paged';
 import { useMemo, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -20,7 +21,8 @@ import {
   CHECKLIST_STATUS_COLOR, checklistTypeLabel, checklistAutoScore, completionScore,
   type ChecklistItem, type ChecklistResult,
 } from '@/lib/checklists';
-import { todayLagos } from "@/lib/dates";
+import { todayLagos } from "@/lib/dates";
+
 import { statusLabel } from '@/components/shell/ui';
 
 interface Template { id: string; name: string; checklist_type: string; description: string | null; items: ChecklistItem[]; }
@@ -209,7 +211,7 @@ export default function MyChecklists() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:items-end">
                   <div className="space-y-2">
                     <Label>For date</Label>
-                    <Input type="date" value={date} onChange={e => setDate(e.target.value)} />
+                    <DateInput value={date} onChange={e => setDate(e.target.value)} />
                   </div>
                   <div className="text-right">
                     <Badge variant="outline">{livePct}% complete</Badge>

@@ -70,7 +70,9 @@ describe('navigation', () => {
   });
 
   it('files the staff portal leave tab under People for admins and Me for staff', () => {
-    expect(locate('/staff-portal', '?tab=leave', as('admin'))?.workspace.id).toBe('people');
+    // People › Leave is the administration page; a person's own leave is under Me for everyone.
+    expect(locate('/leave', '', as('admin'))?.workspace.id).toBe('people');
+    expect(locate('/staff-portal', '?tab=leave', as('admin'))?.workspace.id).toBe('me');
     expect(locate('/staff-portal', '?tab=leave', as('employee'))?.workspace.id).toBe('me');
   });
 

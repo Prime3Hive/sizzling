@@ -1,3 +1,4 @@
+import { DateInput } from '@/components/ui/date-input';
 import React, { useState, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -196,9 +197,9 @@ const WeeklySalesEntry = ({ sales, selectedYear, onSaleAdded }: WeeklySalesEntry
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="grid gap-2">
             <Label>Date / week ending</Label>
-            <Input
+            <DateInput
               name="sale_date"
-              type="date"
+              
               defaultValue={defaults?.sale_date || format(new Date(), 'yyyy-MM-dd')}
               required
             />

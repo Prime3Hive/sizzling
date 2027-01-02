@@ -1,3 +1,4 @@
+import { DateInput } from "@/components/ui/date-input";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNewParam } from '@/hooks/useNewParam';
 import { useState, useEffect } from "react";
@@ -350,10 +351,10 @@ const Payments = () => {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="grid gap-2">
                     <Label htmlFor="payment_date">Payment date</Label>
-                    <Input 
+                    <DateInput 
                       id="payment_date" 
                       name="payment_date" 
-                      type="date" 
+                       
                       defaultValue={format(new Date(), 'yyyy-MM-dd')}
                     />
                   </div>
@@ -493,11 +494,11 @@ const Payments = () => {
             <div className="flex flex-wrap items-end gap-2">
               <div className="grid gap-1">
                 <Label htmlFor="recv-from" className="text-xs">From</Label>
-                <Input id="recv-from" type="date" value={from} max={to} onChange={(e) => setFrom(e.target.value)} className="h-9 w-40" />
+                <DateInput id="recv-from" value={from} max={to} onChange={(e) => setFrom(e.target.value)} className="h-9 w-40" />
               </div>
               <div className="grid gap-1">
                 <Label htmlFor="recv-to" className="text-xs">To</Label>
-                <Input id="recv-to" type="date" value={to} min={from} onChange={(e) => setTo(e.target.value)} className="h-9 w-40" />
+                <DateInput id="recv-to" value={to} min={from} onChange={(e) => setTo(e.target.value)} className="h-9 w-40" />
               </div>
               <Select value={kindFilter} onValueChange={(v) => setKindFilter(v as typeof kindFilter)}>
                 <SelectTrigger className="h-9 w-44" aria-label="Type of payment"><SelectValue /></SelectTrigger>

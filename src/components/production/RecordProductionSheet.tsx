@@ -1,3 +1,4 @@
+import { DateInput } from '@/components/ui/date-input';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, Loader2, Plus, Trash2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
@@ -303,7 +304,7 @@ export default function RecordProductionSheet({ open, onOpenChange, items, recip
             </div>
           </Field>
           <Field id="prod-date" label="Production date" required>
-            <Input id="prod-date" type="date" max={today()} value={date} onChange={(e) => { setDate(e.target.value); touch(); }} />
+            <DateInput id="prod-date" max={today()} value={date} onChange={(e) => { setDate(e.target.value); touch(); }} />
           </Field>
           <Field id="prod-wh" label="Store in">
             <Select value={warehouse} onValueChange={(v) => { setWarehouse(v); touch(); }}>

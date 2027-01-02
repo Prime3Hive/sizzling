@@ -1,3 +1,4 @@
+import { DateInput } from '@/components/ui/date-input';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle, ChevronDown, ChevronUp, ClipboardList, History, Layers, Loader2, Plus, Trash2,
@@ -474,9 +475,9 @@ export default function BulkExpenseDialog({ onDone }: Props) {
             <h3 className="text-sm font-semibold">Applies to every row</h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               <Field id="bulk-date" label="Date" required hint="A row can carry its own date.">
-                <Input
+                <DateInput
                   id="bulk-date"
-                  type="date"
+                  
                   value={shared.date}
                   max={todayIso()}
                   onChange={(e) => { setShared((s) => ({ ...s, date: e.target.value })); changed(); }}
@@ -702,9 +703,9 @@ export default function BulkExpenseDialog({ onDone }: Props) {
 
                   <div className="lg:col-span-2">
                     <label htmlFor={`bulk-date-${i}`} className="lg:sr-only text-xs font-medium">Date</label>
-                    <Input
+                    <DateInput
                       id={`bulk-date-${i}`}
-                      type="date"
+                      
                       value={row.date || shared.date}
                       max={todayIso()}
                       onChange={(e) => setRow(i, { date: e.target.value === shared.date ? '' : e.target.value })}

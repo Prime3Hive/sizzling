@@ -1,3 +1,4 @@
+import { DateInput } from "@/components/ui/date-input";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
@@ -896,11 +897,11 @@ export default function Inventory() {
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="mv-from" className="text-xs">From</Label>
-              <Input id="mv-from" type="date" value={movementFrom} max={movementTo || undefined} onChange={(e) => setMovementFrom(e.target.value)} />
+              <DateInput id="mv-from" value={movementFrom} max={movementTo || undefined} onChange={(e) => setMovementFrom(e.target.value)} />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="mv-to" className="text-xs">To</Label>
-              <Input id="mv-to" type="date" value={movementTo} min={movementFrom || undefined} onChange={(e) => setMovementTo(e.target.value)} />
+              <DateInput id="mv-to" value={movementTo} min={movementFrom || undefined} onChange={(e) => setMovementTo(e.target.value)} />
             </div>
             {movementFiltersOn && (
               <Button variant="ghost" size="sm" className="justify-self-start"

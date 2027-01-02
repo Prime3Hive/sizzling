@@ -1,3 +1,4 @@
+import { DateInput } from '@/components/ui/date-input';
 import React, { useState, useEffect, useMemo } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -376,9 +377,9 @@ const Budgets = () => {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label htmlFor="startDate">Start date</Label>
-                  <Input
+                  <DateInput
                     id="startDate"
-                    type="date"
+                    
                     value={formData.startDate}
                     onChange={(e) => setFormData(prev => ({ ...prev, startDate: e.target.value }))}
                     required
@@ -387,9 +388,9 @@ const Budgets = () => {
 
                 <div className="space-y-2">
                   <Label htmlFor="endDate">End date</Label>
-                  <Input
+                  <DateInput
                     id="endDate"
-                    type="date"
+                    
                     value={formData.endDate}
                     onChange={(e) => setFormData(prev => ({ ...prev, endDate: e.target.value }))}
                     required

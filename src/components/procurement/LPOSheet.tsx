@@ -1,3 +1,4 @@
+import { DateInput } from '@/components/ui/date-input';
 import React, { useState, useEffect, useMemo } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
@@ -803,11 +804,11 @@ export default function LPOSheet({ mode, lpo, templateLPO, sourceRequest, open, 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <Label>Order date <span className="text-destructive">*</span></Label>
-                      <Input className="mt-1" type="date" value={form.order_date} onChange={f('order_date')} disabled={!isEditable} required />
+                      <DateInput className="mt-1" value={form.order_date} onChange={f('order_date')} disabled={!isEditable} required />
                     </div>
                     <div>
                       <Label>Expected delivery</Label>
-                      <Input className="mt-1" type="date" value={form.expected_delivery} onChange={f('expected_delivery')} disabled={!isEditable} />
+                      <DateInput className="mt-1" value={form.expected_delivery} onChange={f('expected_delivery')} disabled={!isEditable} />
                     </div>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

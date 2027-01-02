@@ -1,3 +1,4 @@
+import { DateInput } from '@/components/ui/date-input';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, Plus, Scissors } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -468,9 +469,9 @@ export default function ExpenseFormDialog({
         </Field>
 
         <Field id="expense-date" label="Date" required error={errorFor('date')}>
-          <Input
+          <DateInput
             id="expense-date"
-            type="date"
+            
             value={form.date}
             max={todayIso()}
             onChange={(e) => set({ date: e.target.value })}

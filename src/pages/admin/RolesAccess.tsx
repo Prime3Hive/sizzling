@@ -3,6 +3,7 @@
 // never typed here), requests, invitations, approval limits and stand-ins,
 // the access review, and the switch from the old model to the new.
 
+import { DateInput } from '@/components/ui/date-input';
 import { useReportedError } from '@/lib/reportError';
 import { plural } from '@/lib/utils';
 import { useEffect, useMemo, useState } from 'react';
@@ -316,7 +317,7 @@ function PersonRolesPanel({ d, person, onClose }: { d: RoleData; person: PersonA
               <Label htmlFor="exc-reason" className="text-xs">Reason</Label>
               <Textarea id="exc-reason" rows={2} value={excReason} onChange={(e) => setExcReason(e.target.value)} />
               <Label htmlFor="exc-ends" className="text-xs">Until</Label>
-              <Input id="exc-ends" type="date" value={excEnds} onChange={(e) => setExcEnds(e.target.value)} className="max-w-44" />
+              <DateInput id="exc-ends" value={excEnds} onChange={(e) => setExcEnds(e.target.value)} className="max-w-44" />
               <Button size="sm" variant="outline" disabled={!!busy || excReason.trim().length < 10 || !excEnds}
                 onClick={async () => {
                   for (const c of clashes) {
@@ -629,8 +630,8 @@ function LimitsTab({ d }: { d: RoleData }) {
               </SelectContent>
             </Select>
           </div>
-          <div className="space-y-1.5"><Label htmlFor="del-from">From</Label><Input id="del-from" type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></div>
-          <div className="space-y-1.5"><Label htmlFor="del-to">To</Label><Input id="del-to" type="date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} /></div>
+          <div className="space-y-1.5"><Label htmlFor="del-from">From</Label><DateInput id="del-from" value={from} onChange={(e) => setFrom(e.target.value)} /></div>
+          <div className="space-y-1.5"><Label htmlFor="del-to">To</Label><DateInput id="del-to" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} /></div>
           <Button disabled={!!busy || delegate === NONE || !from || !to}
             onClick={async () => { if (await act('del', () => db.rpc('set_delegation', { p_delegate: delegate, p_starts_on: from, p_ends_on: to }), 'Stand-in saved')) { setDelegate(NONE); setFrom(''); setTo(''); } }}>
             Save

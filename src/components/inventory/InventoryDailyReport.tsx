@@ -1,3 +1,4 @@
+import { DateInput } from "@/components/ui/date-input";
 import { useState, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -125,7 +126,7 @@ export default function InventoryDailyReport({ open: openProp, onOpenChange }: {
         <div className="flex items-end justify-between gap-3 flex-wrap">
           <div className="space-y-1">
             <Label className="text-xs">Date</Label>
-            <Input type="date" className="h-9 w-44" value={date} onChange={(e) => setDate(e.target.value)} />
+            <DateInput className="h-9 w-44" value={date} onChange={(e) => setDate(e.target.value)} />
           </div>
           <Button variant="outline" size="sm" onClick={exportCSV} disabled={rows.length === 0}>
             <Download className="h-4 w-4 mr-2" /> Export CSV

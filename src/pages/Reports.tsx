@@ -211,9 +211,9 @@ const Reports = () => {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="max-lg:hidden">
           <h1 className="text-2xl sm:text-3xl font-bold text-foreground flex items-center gap-2">
-            <BarChart3 className="h-6 w-6 text-primary" />Finance report
+            <BarChart3 className="h-6 w-6 text-primary" />Reports
           </h1>
-          <p className="text-muted-foreground">Revenue, costs, profit, cash and receivables for the selected period.</p>
+          <p className="text-muted-foreground">Statements for a period you choose, ready to export.</p>
         </div>
         <div className="flex gap-2 flex-wrap max-sm:-mx-4 max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:px-4 max-sm:scrollbar-none max-sm:[&>*]:shrink-0">
           <Select value={timeRange} onValueChange={setTimeRange}>
@@ -260,13 +260,12 @@ const Reports = () => {
         { label: "Net", value: loading ? "…" : `${r.netProfit < 0 ? "−" : ""}${formatNairaCompact(Math.abs(r.netProfit))}`, alert: !loading && r.netProfit < 0 },
         { label: "Cash", value: loading ? "…" : formatNairaCompact(r.cashCollected) },
       ]}>
-      <div className="grid gap-4 grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+      {/* The period's three headline figures. What is owed now, and the cost
+          breakdown, are on Finance › Overview and in the statement below. */}
+      <div className="grid gap-4 grid-cols-1 sm:grid-cols-3">
         <Kpi label="Gross revenue" value={formatNairaCompact(r.grossRevenue)} sub={rangeLabel} icon={DollarSign} accent="bg-green-100 text-green-700" />
         <Kpi label="Net profit" value={`${r.netProfit < 0 ? "−" : ""}${formatNairaCompact(Math.abs(r.netProfit))}`} sub={`${r.margin.toFixed(1)}% margin`} icon={r.netProfit >= 0 ? TrendingUp : TrendingDown} accent={r.netProfit >= 0 ? "bg-primary/10 text-primary" : "bg-destructive/10 text-destructive"} valueClass={r.netProfit >= 0 ? "text-success" : "text-destructive"} />
         <Kpi label="Cash collected" value={formatNairaCompact(r.cashCollected)} sub="Received in period" icon={Banknote} accent="bg-blue-100 text-blue-700" />
-        <Kpi label="Receivables" value={formatNairaCompact(r.receivables)} sub="Outstanding now" icon={CreditCard} accent="bg-amber-100 text-amber-700" />
-        <Kpi label="Total costs" value={formatNairaCompact(r.totalCosts)} sub={`Exp ${formatNairaShort(r.expenseTotal)} · Pay ${formatNairaShort(r.payrollCost)}`} icon={Receipt} accent="bg-red-100 text-red-700" />
-        <Kpi label="Payroll" value={formatNairaCompact(r.payrollCost)} sub={rangeLabel} icon={Wallet} accent="bg-orange-100 text-orange-700" />
       </div>
       </PhoneSummary>
 

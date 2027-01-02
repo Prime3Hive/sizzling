@@ -1,3 +1,4 @@
+import { DateInput } from "@/components/ui/date-input";
 import { useRef, useState, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -691,8 +692,8 @@ export default function InvoiceViewDialog({ invoice, open, onOpenChange, onEdit,
                     </div>
                     <div className="space-y-1">
                       <Label className="text-xs">Date</Label>
-                      <Input
-                        className="h-8 text-xs" type="date"
+                      <DateInput
+                        className="h-8 text-xs" 
                         value={payForm.date}
                         onChange={(e) => setPayForm(f => ({ ...f, date: e.target.value }))}
                       />

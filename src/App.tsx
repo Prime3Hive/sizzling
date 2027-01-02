@@ -82,6 +82,7 @@ const Payroll           = lazy(() => import("./pages/Payroll"));
 const Attendance        = lazy(() => import("./pages/Attendance"));
 const MyProfile         = lazy(() => import("./pages/MyProfile"));
 const StaffPortal       = lazy(() => import("./pages/StaffPortal"));
+const LeaveAdmin        = lazy(() => import("./pages/LeaveAdmin"));
 const CompanyCalendar   = lazy(() => import("./pages/CompanyCalendar"));
 const MyPayslip         = lazy(() => import("./pages/MyPayslip"));
 const CompanyFiles      = lazy(() => import("./pages/admin/CompanyFiles"));
@@ -263,6 +264,11 @@ const App = () => (
                   <ProtectedRoute>
                     <StaffPortal />
                   </ProtectedRoute>
+                } />
+                <Route path="leave" element={
+                  <Can permission="leave.edit" all roles={['admin']} redirect="/staff-portal?tab=leave">
+                    <LeaveAdmin />
+                  </Can>
                 } />
                 <Route path="calendar" element={
                   <ProtectedRoute>

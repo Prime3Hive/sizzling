@@ -39,6 +39,11 @@ interface RoleData {
   userPermissions: Permission[];
   /** Roles and permissions from the role tables; null before that migration is applied. */
   access: MyAccess | null;
+  /**
+   * Must admins pass the second sign-in step? Known only when the one-call
+   * start-up function answered; otherwise useSecondStep asks for it itself.
+   */
+  requireAdminMfa?: boolean;
 }
 
 interface RoleContextType {
@@ -65,6 +70,8 @@ interface RoleContextType {
   can: CanFn;
   /** Roles, permissions and the mode that decides. */
   access: MyAccess;
+  /** Whether admins must pass the second sign-in step; undefined if start-up did not say. */
+  requireAdminMfa: boolean | undefined;
   refetchRole: () => Promise<void>;
 }
 
@@ -93,6 +100,30 @@ export const RoleProvider = ({ children }: RoleProviderProps) => {
     queryKey: ['user-role-data', user?.id],
     queryFn: async (): Promise<RoleData> => {
       if (!user?.id) return { userRole: null, department: null, permissions: [], userPermissions: [], access: null };
+
+      // One round trip for everything below (migration 20270102200000). It
+      // used to take four, one after another, before any page could ask for
+      // its own data. PGRST202 means the function is not installed: carry on
+      // with the separate requests. Any other failure throws, which keeps the
+      // last good answer on screen.
+      const startup = await (supabase as any).rpc('fn_startup');
+      if (!startup.error && startup.data) {
+        const s = startup.data;
+        // The shell's name and job title come from the same answer.
+        queryClient.setQueryData(['me-staff-profile', user.id], s.staff_profile
+          ? { id: s.staff_profile.id, full_name: s.staff_profile.full_name, position: s.staff_profile.position,
+              departments: s.staff_profile.department ? { name: s.staff_profile.department } : null }
+          : null);
+        return {
+          userRole: (s.user_role ?? null) as UserRole | null,
+          department: (s.department ?? null) as Department | null,
+          permissions: (s.department_permissions ?? []) as Permission[],
+          userPermissions: (s.user_permissions ?? []) as Permission[],
+          access: s.access ? ({ ...LEGACY_ACCESS, ...s.access } as MyAccess) : null,
+          requireAdminMfa: !!s.require_admin_mfa,
+        };
+      }
+      if (startup.error && startup.error.code !== 'PGRST202') throw startup.error;
 
       const { data: roleRow, error: roleError } = await supabase
         .from('user_roles')
@@ -283,6 +314,7 @@ export const RoleProvider = ({ children }: RoleProviderProps) => {
     canFeature,
     can,
     access,
+    requireAdminMfa: roleData?.requireAdminMfa,
     refetchRole,
   };
 

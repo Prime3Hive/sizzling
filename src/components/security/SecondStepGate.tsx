@@ -32,6 +32,9 @@ export function SecondStepGate({ children }: { children: React.ReactNode }) {
     required: step.requiredForAdmins, level: step.level,
   });
   if (!ask) return <>{children}</>;
+  // Only now is the list of authenticator apps needed: someone who has
+  // already entered a code, or is not asked for one, never waits on it.
+  if (step.authenticatorsLoading) return <PageLoader />;
 
   const existing = step.authenticators[0];
   return (

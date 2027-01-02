@@ -1,3 +1,4 @@
+import { DateInput } from '@/components/ui/date-input';
 import React, { useState, useEffect, useMemo } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
@@ -360,8 +361,8 @@ export default function ReceiveGoodsDialog({ lpo, open, onOpenChange, onSuccess 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
                   <Label>Received date <span className="text-destructive">*</span></Label>
-                  <Input
-                    type="date"
+                  <DateInput
+                    
                     value={receivedDate}
                     onChange={e => setReceivedDate(e.target.value)}
                     required

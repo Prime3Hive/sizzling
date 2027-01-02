@@ -1,3 +1,4 @@
+import { DateInput } from '@/components/ui/date-input';
 import { useNewParam } from '@/hooks/useNewParam';
 import { useState, useMemo, useEffect } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
@@ -498,8 +499,8 @@ export default function Invoices() {
           activeCount={(dateFrom ? 1 : 0) + (dateTo ? 1 : 0) + (paymentFilter !== "all" ? 1 : 0)}
           onClear={clearFilters}
           filters={[
-            { label: "From", node: <Input type="date" className="w-36" aria-label="From date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} /> },
-            { label: "To", node: <Input type="date" className="w-36" aria-label="To date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} /> },
+            { label: "From", node: <DateInput className="w-36" aria-label="From date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} /> },
+            { label: "To", node: <DateInput className="w-36" aria-label="To date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} /> },
             {
               label: "Payment",
               node: (

@@ -1,3 +1,4 @@
+import { DateInput } from "@/components/ui/date-input";
 import { useState, useEffect, useRef } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useRoles } from "@/hooks/useRoles";
@@ -1353,7 +1354,7 @@ const StaffProfiles = () => {
                       <Input id="phone_number" type="tel" value={formData.phone_number} onChange={e => f("phone_number", e.target.value)} />
                     </FormField>
                     <FormField id="date_of_birth" label="Date of birth">
-                      <Input id="date_of_birth" type="date" value={formData.date_of_birth} onChange={e => f("date_of_birth", e.target.value)} />
+                      <DateInput id="date_of_birth" value={formData.date_of_birth} onChange={e => f("date_of_birth", e.target.value)} />
                     </FormField>
                     <FormField label="Gender">
                       <Select value={formData.gender} onValueChange={v => f("gender", v)}>
@@ -1416,7 +1417,7 @@ const StaffProfiles = () => {
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <FormField id="employment_date" label="Employment date">
-                      <Input id="employment_date" type="date" value={formData.employment_date} onChange={e => f("employment_date", e.target.value)} />
+                      <DateInput id="employment_date" value={formData.employment_date} onChange={e => f("employment_date", e.target.value)} />
                     </FormField>
                     <FormField id="year_of_joining" label="Year of joining">
                       <Input id="year_of_joining" type="number" value={formData.year_of_joining} onChange={e => f("year_of_joining", parseInt(e.target.value))} />
@@ -1507,9 +1508,9 @@ const StaffProfiles = () => {
           <form onSubmit={confirmMarkLeft} className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <FormField id="exit_date" label="Last working day" required>
-                <Input
+                <DateInput
                   id="exit_date"
-                  type="date"
+                  
                   required
                   value={exitForm.exit_date}
                   onChange={e => setExitForm(prev => ({ ...prev, exit_date: e.target.value }))}

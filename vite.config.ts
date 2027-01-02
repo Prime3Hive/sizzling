@@ -1,6 +1,7 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react-swc";
 import path from "path";
+import { sentryVitePlugin } from "@sentry/vite-plugin";
 // Made-up data for testing screens; dev server only. See dev/worst-case/README.md.
 import { worstCaseData } from "./dev/worst-case/plugin.mjs";
 /**
@@ -19,6 +20,15 @@ function siteOrigin() {
     transformIndexHtml: (html: string) => html.replace(/__SITE_ORIGIN__/g, origin),
   };
 }
+
+// Readable stack traces in Sentry (DEV-24). Source maps are built and uploaded
+// only when the build has a Sentry token (SENTRY_AUTH_TOKEN, SENTRY_ORG and
+// SENTRY_PROJECT, set in Vercel for Production); they are deleted from the
+// output afterwards, so they are never served. Without the token nothing here
+// runs. The release is the commit being built, and the app reports the same
+// name (VITE_RELEASE) so an error is matched to its maps.
+const RELEASE = process.env.VERCEL_GIT_COMMIT_SHA || "";
+const SENTRY_UPLOAD = !!(process.env.SENTRY_AUTH_TOKEN && process.env.SENTRY_ORG && process.env.SENTRY_PROJECT);
 
 /** "…/node_modules/@radix-ui/react-dialog/dist/index.mjs" -> "@radix-ui/react-dialog". */
 function packageOf(id: string): string | null {
@@ -81,13 +91,25 @@ export default defineConfig(({ mode }) => ({
     host: "::",
     port: 8080,
   },
-  plugins: [react(), worstCaseData(), siteOrigin()],
+  plugins: [
+    react(), worstCaseData(), siteOrigin(),
+    ...(SENTRY_UPLOAD ? [sentryVitePlugin({
+      org: process.env.SENTRY_ORG,
+      project: process.env.SENTRY_PROJECT,
+      authToken: process.env.SENTRY_AUTH_TOKEN,
+      release: RELEASE ? { name: RELEASE } : undefined,
+      sourcemaps: { filesToDeleteAfterUpload: ["dist/**/*.map"] },
+      telemetry: false,
+    })] : []),
+  ],
+  define: { "import.meta.env.VITE_RELEASE": JSON.stringify(RELEASE) },
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),
     },
   },
   build: {
+    sourcemap: SENTRY_UPLOAD ? "hidden" : false,
     rollupOptions: {
       output: {
         // Rollup adds a manual chunk's static dependencies to that chunk unless

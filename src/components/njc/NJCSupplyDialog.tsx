@@ -1,3 +1,4 @@
+import { DateInput } from "@/components/ui/date-input";
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -121,7 +122,7 @@ export default function NJCSupplyDialog({
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
               <div className="space-y-2">
                 <Label>Invoice date</Label>
-                <Input type="date" value={form.supply_date} onChange={(e) => setForm({ ...form, supply_date: e.target.value })} required />
+                <DateInput value={form.supply_date} onChange={(e) => setForm({ ...form, supply_date: e.target.value })} required />
               </div>
               <div className="space-y-2">
                 <Label>Invoice title</Label>
@@ -142,7 +143,7 @@ export default function NJCSupplyDialog({
               {form.payment_status === "paid" && (
                 <div className="space-y-2">
                   <Label htmlFor="njc-paid-on">Paid on</Label>
-                  <Input id="njc-paid-on" type="date" max={todayLagos()} min={form.supply_date}
+                  <DateInput id="njc-paid-on" max={todayLagos()} min={form.supply_date}
                     value={form.paid_on ?? ""} onChange={(e) => setForm({ ...form, paid_on: e.target.value })} required />
                   <p className="text-xs text-muted-foreground">The day the money reached the bank.</p>
                 </div>
@@ -183,7 +184,7 @@ export default function NJCSupplyDialog({
                     {form.items.map((item, idx) => (
                       <TableRow key={idx}>
                         <TableCell>
-                          <Input type="date" value={item.item_date} onChange={(e) => updateItem(idx, "item_date", e.target.value)} required className="h-8 text-xs" />
+                          <DateInput value={item.item_date} onChange={(e) => updateItem(idx, "item_date", e.target.value)} required className="h-8 text-xs" />
                         </TableCell>
                         <TableCell>
                           <Input value={item.description} onChange={(e) => updateItem(idx, "description", e.target.value)} placeholder="Snacks (GROUP A)" required className="h-8 text-xs" />

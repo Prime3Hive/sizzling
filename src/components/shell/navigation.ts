@@ -82,7 +82,8 @@ export const WORKSPACES: Workspace[] = [
         show: (a) => can(a, 'attendance', 'create', a.canFeature('mark_attendance')) },
       { label: 'Payroll', to: '/payroll', keywords: 'salary pay run',
         show: (a) => can(a, 'payroll', 'view', a.isAdmin, true) },
-      { label: 'Leave', to: '/staff-portal?tab=leave', keywords: 'holiday time off',
+      // Everyone's requests, for whoever decides them. A person's own leave is under Me.
+      { label: 'Leave', to: '/leave', keywords: 'holiday time off approve leave requests',
         show: (a) => can(a, 'leave', 'edit', a.isAdmin, true) },
       { label: 'Complaints', to: '/staff-portal?tab=complaints',
         show: (a) => can(a, 'complaint', 'edit', a.isAdmin || a.isHR) },
@@ -170,7 +171,8 @@ export const WORKSPACES: Workspace[] = [
     tabs: [
       { label: 'Overview', to: '/finance/overview', keywords: 'dashboard profit cash receivables',
         show: (a) => can(a, 'financial_report', 'view', a.isAdmin, true) },
-      { label: 'Ledger', to: '/business/finance', keywords: 'finance ledger entries',
+      // Named for what it holds. It was called Ledger, but the journal is under Accounting.
+      { label: 'Cash & receivables', to: '/business/finance', keywords: 'finance ledger money received owed receivables ageing feed',
         show: (a) => can(a, 'journal', 'view', a.hasPermission('finance', 'view')) },
       { label: 'Bank reconciliation', to: '/business/bank-reconciliation', keywords: 'bank statement match reconcile charges', show: (a) => can(a, 'bank_reconciliation', 'view', a.hasPermission('finance', 'view')) },
       { label: 'Accounting', to: '/accounting', keywords: 'journal chart of accounts trial balance',

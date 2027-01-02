@@ -1,3 +1,4 @@
+import { DateInput } from "@/components/ui/date-input";
 import { Money } from "@/components/shell/ui";
 import { PhoneSummary } from "@/components/shell/phone";
 import { useState, useMemo } from "react";
@@ -424,11 +425,11 @@ const NJCSupplies = () => {
           <div className="flex flex-wrap items-end gap-4">
             <div className="space-y-1">
               <label className="text-xs text-muted-foreground">From</label>
-              <Input type="date" aria-label="From date" className="w-40 h-9" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} />
+              <DateInput aria-label="From date" className="w-40 h-9" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} />
             </div>
             <div className="space-y-1">
               <label className="text-xs text-muted-foreground">To</label>
-              <Input type="date" aria-label="To date" className="w-40 h-9" value={dateTo} onChange={(e) => setDateTo(e.target.value)} />
+              <DateInput aria-label="To date" className="w-40 h-9" value={dateTo} onChange={(e) => setDateTo(e.target.value)} />
             </div>
             <div className="space-y-1">
               <label className="text-xs text-muted-foreground">Status</label>

@@ -1,3 +1,4 @@
+import { DateInput } from '@/components/ui/date-input';
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -802,8 +803,8 @@ const Payroll = () => {
                     </Select>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div className="grid gap-2"><Label>Period start</Label><Input name="period_start" type="date" required /></div>
-                    <div className="grid gap-2"><Label>Period end</Label><Input name="period_end" type="date" required /></div>
+                    <div className="grid gap-2"><Label>Period start</Label><DateInput name="period_start" required /></div>
+                    <div className="grid gap-2"><Label>Period end</Label><DateInput name="period_end" required /></div>
                   </div>
                   {pendingCommission.length > 0 && (
                     <div className="rounded-md border border-green-200 bg-green-50 p-3 text-xs text-green-900 dark:border-green-500/30 dark:bg-green-500/10 dark:text-green-200">

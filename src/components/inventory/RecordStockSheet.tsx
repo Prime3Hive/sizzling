@@ -1,3 +1,4 @@
+import { DateInput } from '@/components/ui/date-input';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, ArrowDownToLine, ArrowUpFromLine, ListChecks, Loader2, Plus, SlidersHorizontal, X } from 'lucide-react';
 import { toast } from '@/hooks/use-toast';
@@ -533,7 +534,7 @@ export default function RecordStockSheet({ open, onOpenChange, skus, allowNegati
 
         <div className="grid gap-4 sm:grid-cols-[12rem_1fr]">
           <Field id="stock-date" label="Date">
-            <Input id="stock-date" type="date" max={today()} value={date} onChange={(e) => { setDate(e.target.value); touch(); }} />
+            <DateInput id="stock-date" max={today()} value={date} onChange={(e) => { setDate(e.target.value); touch(); }} />
           </Field>
           <Field id="stock-note" label={mode === 'adjust' ? 'Reason' : 'Note'} required={mode === 'adjust'}>
             <Textarea id="stock-note" rows={2} value={note} onChange={(e) => { setNote(e.target.value); touch(); }}

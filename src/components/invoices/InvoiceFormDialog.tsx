@@ -1,3 +1,4 @@
+import { DateInput } from "@/components/ui/date-input";
 import { plural } from "@/lib/utils";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -823,9 +824,9 @@ export default function InvoiceFormDialog({ open, onOpenChange, editingInvoice, 
                   </div>
                   <div className="space-y-1">
                     <Label htmlFor="event_date">Event date</Label>
-                    <Input
+                    <DateInput
                       id="event_date"
-                      type="date"
+                      
                       value={form.event_date}
                       onChange={(e) => setField("event_date", e.target.value)}
                     />
@@ -864,9 +865,9 @@ export default function InvoiceFormDialog({ open, onOpenChange, editingInvoice, 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1">
                 <Label htmlFor="issue_date">Issue date</Label>
-                <Input
+                <DateInput
                   id="issue_date"
-                  type="date"
+                  
                   value={form.issue_date}
                   onChange={(e) => setIssueDate(e.target.value)}
                 />
@@ -874,9 +875,9 @@ export default function InvoiceFormDialog({ open, onOpenChange, editingInvoice, 
               {!asInvoice && (
                 <div className="space-y-1">
                   <Label htmlFor="valid_until">Quotation valid until</Label>
-                  <Input
+                  <DateInput
                     id="valid_until"
-                    type="date"
+                    
                     min={form.issue_date || undefined}
                     value={form.valid_until}
                     onChange={(e) => setField("valid_until", e.target.value)}
@@ -904,9 +905,9 @@ export default function InvoiceFormDialog({ open, onOpenChange, editingInvoice, 
               </div>
               <div className="space-y-1">
                 <Label htmlFor="due_date">Due date</Label>
-                <Input
+                <DateInput
                   id="due_date"
-                  type="date"
+                  
                   min={form.issue_date || undefined}
                   value={form.due_date}
                   onChange={(e) => setDueDate(e.target.value)}

@@ -12,6 +12,7 @@
 // days, with a label on the first and last, so a month of fasting does not
 // bury everything else in the grid.
 
+import { DateInput } from '@/components/ui/date-input';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -153,7 +154,7 @@ function DateForm({ state, onChange, onClose, onSave, saving }: {
           <div className="grid grid-cols-2 gap-3">
             <div className="grid gap-2">
               <Label htmlFor="cal-start">Starts</Label>
-              <Input id="cal-start" type="date" value={s.starts_on}
+              <DateInput id="cal-start" value={s.starts_on}
                 onChange={(e) => onChange({
                   ...s, starts_on: e.target.value,
                   ends_on: s.ends_on && s.ends_on < e.target.value ? e.target.value : s.ends_on,
@@ -161,7 +162,7 @@ function DateForm({ state, onChange, onClose, onSave, saving }: {
             </div>
             <div className="grid gap-2">
               <Label htmlFor="cal-end">Ends</Label>
-              <Input id="cal-end" type="date" value={s.ends_on} min={s.starts_on || undefined}
+              <DateInput id="cal-end" value={s.ends_on} min={s.starts_on || undefined}
                 onChange={(e) => onChange({ ...s, ends_on: e.target.value })} />
             </div>
           </div>

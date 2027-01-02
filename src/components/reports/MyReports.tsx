@@ -1,3 +1,4 @@
+import { DateInput } from '@/components/ui/date-input';
 import { Paged } from '@/components/ui/paged';
 import { useNewParam } from '@/hooks/useNewParam';
 import { useMemo, useState } from 'react';
@@ -411,7 +412,7 @@ export default function MyReports() {
               </div>
               <div className="space-y-2">
                 <Label>For date</Label>
-                <Input type="date" value={form.report_date} onChange={e => setForm(f => ({ ...f, report_date: e.target.value }))} />
+                <DateInput value={form.report_date} onChange={e => setForm(f => ({ ...f, report_date: e.target.value }))} />
               </div>
             </div>
 
@@ -531,7 +532,7 @@ export default function MyReports() {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="space-y-2"><Label>Bought from (optional)</Label><Input placeholder="Supplier / person / shop" value={form.source} onChange={e => setForm(f => ({ ...f, source: e.target.value }))} /></div>
-                  <div className="space-y-2"><Label>Due date (optional)</Label><Input type="date" value={form.due_date} onChange={e => setForm(f => ({ ...f, due_date: e.target.value }))} /></div>
+                  <div className="space-y-2"><Label>Due date (optional)</Label><DateInput value={form.due_date} onChange={e => setForm(f => ({ ...f, due_date: e.target.value }))} /></div>
                 </div>
                 <div className="flex items-center justify-between rounded-lg border p-2">
                   <div>

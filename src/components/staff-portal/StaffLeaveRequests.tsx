@@ -1,3 +1,4 @@
+import { DateInput } from '@/components/ui/date-input';
 import { Paged } from '@/components/ui/paged';
 import { useNewParam } from '@/hooks/useNewParam';
 import { useState } from 'react';
@@ -216,11 +217,11 @@ export default function StaffLeaveRequests() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label>Start date</Label>
-                  <Input type="date" value={form.start_date} onChange={e => setForm({ ...form, start_date: e.target.value })} />
+                  <DateInput value={form.start_date} onChange={e => setForm({ ...form, start_date: e.target.value })} />
                 </div>
                 <div className="space-y-2">
                   <Label>End date</Label>
-                  <Input type="date" value={form.end_date} onChange={e => setForm({ ...form, end_date: e.target.value })} />
+                  <DateInput value={form.end_date} onChange={e => setForm({ ...form, end_date: e.target.value })} />
                 </div>
               </div>
               <div className="space-y-2">
